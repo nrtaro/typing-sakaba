@@ -496,18 +496,23 @@ export class MinigameView {
       const dim = game.input.typed.length > 0 && !live;
       const m = live?.matcher ?? new RomajiMatcher(p.word.kana);
       const label = p.word.text + (p.kind === 'rabbit' ? ` ×${procurementReward('hunting', rewardKeys(p.word.kana), false, game.difficulty.id)}` : '');
-      const h = 32;
-      const w = Math.max(60, sc.W(m.typed + m.remaining, 10) + 14, sc.W(label, 12) + 14);
-      const spriteH = p.kind === 'deer' ? 48 : 24;
+      // 大物：札のいちばん上の段に「大物」の札と体力の印を入れる（外に重ねると、残り1発で札が長くなったときに重なる）。
+      // 幅は、残り1発の「大物 肉×○」が入る長さで最初から取っておく（途中で札の幅が変わらないように）
+      const deer = p.kind === 'deer';
+      const meat = deer ? `大物 肉×${procurementReward('hunting', (p.rewardKeys ?? 0) + rewardKeys(p.word.kana), true, game.difficulty.id)}` : '';
+      const head = deer ? sc.W(meat, 8) + 8 + 6 + p.maxHp * 8 + 8 : 0;
+      const h = deer ? 46 : 32;
+      const w = Math.max(60, sc.W(m.typed + m.remaining, 10) + 14, sc.W(label, 12) + 14, head);
+      const spriteH = deer ? 48 : 24;
       // 大物の頭上は中段の小物の走路。ふだんは頭の左横に置き、画面の左端に近づいたら
       // 反対側へ飛ばさずに、少しずつ頭の上へ移していく（札が急に跳ねて大物が戻ったように見えないように）
       const box = p.kind === 'deer' ? deerLabelBox(pos, w, h, spriteH)
         : { x: Math.max(4, Math.min(LW - w - 4, pos.x - w / 2)), y: pos.y - spriteH - h - 8, w, h };
-      return { p, pos, live, dim, m, label, h, w, spriteH, box };
+      return { p, pos, live, dim, m, label, h, w, spriteH, box, meat };
     });
     const boxes = spreadLabels(plans.map((x) => x.box), 4, LW - 4);
     plans.forEach((plan, i) => {
-      const { p, pos, live, dim, m, label, h, w, spriteH } = plan;
+      const { p, pos, live, dim, m, label, h, w, spriteH, meat } = plan;
       const box = boxes[i];
       const deer = p.kind === 'deer';
       const cx = box.x + w / 2;
@@ -523,10 +528,14 @@ export class MinigameView {
       for (let k = 0; k <= n; k++) sc.PR(ax + (tx - ax) * (k / n) - 0.5, ay + (ty - ay) * (k / n) - 0.5, 1, 1, edge, a * 0.8);
       if (live) sc.glow(box.x, box.y, w, h);
       sc.panel(box.x, box.y, w, h, live ? '#4a2c3c' : dim ? '#241820' : '#1e131a', edge, a);
-      sc.T(label, cx, box.y + 2, 12, dim ? '#a89a90' : C.w, 'center');
-      sc.roma(m.typed, m.remaining, cx, box.y + 18, 10, live ? 'active' : dim ? 'dim' : 'idle');
-      for (let i = 0; i < p.maxHp; i++) sc.PR(cx - p.maxHp * 4 + i * 8, box.y - 5, 6, 3, i < p.hp ? C.pink : C.ink);
-      if (p.kind === 'deer') this.tag(sc, p.hp === 1 ? `大物 肉×${procurementReward('hunting', (p.rewardKeys ?? 0) + rewardKeys(p.word.kana), true, game.difficulty.id)}` : '大物', box.x - 4, box.y - 8, C.gold3, C.ink);
+      const top = deer ? box.y + 14 : box.y;
+      if (deer) {
+        // 上の段：左に「大物」（残り1発なら持ち帰る肉の数も）、右に体力の印
+        this.tag(sc, p.hp === 1 ? meat : '大物', box.x + 3, box.y + 3, C.gold3, C.ink);
+        for (let i = 0; i < p.maxHp; i++) sc.PR(box.x + w - 6 - (p.maxHp - i) * 8, box.y + 7, 6, 4, i < p.hp ? C.pink : C.ink);
+      } else for (let i = 0; i < p.maxHp; i++) sc.PR(cx - p.maxHp * 4 + i * 8, box.y - 5, 6, 3, i < p.hp ? C.pink : C.ink);
+      sc.T(label, cx, top + 2, 12, dim ? '#a89a90' : C.w, 'center');
+      sc.roma(m.typed, m.remaining, cx, top + 18, 10, live ? 'active' : dim ? 'dim' : 'idle');
     });
   }
 

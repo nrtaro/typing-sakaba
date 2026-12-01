@@ -104,7 +104,10 @@ export function button(g: Game, it: MenuItem, x: number, y: number, w: number, h
   if (live && total) sc.PR(x + 3, yy + h - 3, (w - 6) * (m.typed.length / total), 2, primary ? '#3f8a6c' : C.teal3);
   if (key && !typing) {
     const kw = sc.W(key, 7) + 7.7;
-    sc.keycap(key, x + w - kw - 8, yy + h / 2 - 6, 7, a);
+    // 札が狭くて文字にかかるときは、札の右上の角に付ける（メニューの札と同じ置き方）
+    const labelRight = x + 12 + Math.max(sc.W(label, size), romaW + (mark ? sc.W(`${mark} `, size) : 0));
+    if (labelRight > x + w - kw - 10) sc.keycap(key, x + w - kw - 2, yy - 7, 6, a);
+    else sc.keycap(key, x + w - kw - 8, yy + h / 2 - 6, 7, a);
   }
   // 合わない札は、透かさずに暗い幕をかけて沈める
   if (dim) sc.PR(x, yy, w, h, '#0e0805', 0.62);

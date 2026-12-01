@@ -696,12 +696,15 @@ export class ShopView {
     const pace = this.run ? null : this.pace;
     const state = pace === null ? 'even' : paceState(pace, this.paceBest);
     const ahead = state === 'ahead';
-    sc.T('売上', 262, pace === null ? 9 : 4, 9, C.cream, 'left', 0.85);
+    sc.T('売上', 262, pace === null || state === 'even' ? 9 : 6, 9, C.cream, 'left', 0.85);
     const sales = `${shop.score.toLocaleString()}円`;
-    sc.TB(sales, 288, 5, sc.fitSize(sales, 14, 82), state === 'even' ? C.gold : ahead ? PACE_AHEAD : PACE_BEHIND, 'left');
+    // 差を出すときは、数字を少し上げて小さくし、下に差の行を入れる
+    const showGap = pace !== null && state !== 'even';
+    sc.TB(sales, 288, showGap ? 2.5 : 5, sc.fitSize(sales, showGap ? 13 : 14, 82), state === 'even' ? C.gold : ahead ? PACE_AHEAD : PACE_BEHIND, 'left');
     if (pace !== null && state !== 'even') {
-      const gap = `ベスト${ahead ? '+' : '−'}${Math.round(Math.abs(pace)).toLocaleString()}`;
-      sc.T(gap, 262, 16, sc.fitSize(gap, 6, 28, 4.5), ahead ? PACE_AHEAD : PACE_BEHIND, 'left');
+      // 売上の数字の下に、ベストとの差（縮めすぎて読めなくならないよう、数字の下の幅を使う）
+      const gap = `ベスト${ahead ? '+' : '−'}${Math.round(Math.abs(pace)).toLocaleString()}円`;
+      sc.T(gap, 288, 17, sc.fitSize(gap, 6.5, 80, 5), ahead ? PACE_AHEAD : PACE_BEHIND, 'left');
     }
     if (shop.combo > 1) {
       const mult = shop.multiplier;

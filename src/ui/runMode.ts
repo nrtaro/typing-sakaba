@@ -1048,14 +1048,18 @@ export class RunUI {
     }
     if (o.newPolicies.length) {
       sc.T('新しい方針が選べるように', 254, y, 8, '#a9f0e4', 'left', a2);
+      // 右の欄の幅で折り返す（1日目の突破と節目が重なると、いくつも開く）
       let cx = 258;
+      let row = 0;
       for (const id of o.newPolicies) {
         const name = `「${policyOf(id).name}」`;
-        sc.T(name, cx, y + 11, 8, C.w, 'left', a2);
-        this.tip(sc, cx, y + 10, sc.W(name, 8), 10, policyTip(id, 1, run.owned));
-        cx += sc.W(name, 8);
+        const w = sc.W(name, 8);
+        if (cx > 258 && cx + w > 456) { cx = 258; row++; }
+        sc.T(name, cx, y + 11 + row * 11, 8, C.w, 'left', a2);
+        this.tip(sc, cx, y + 10 + row * 11, w, 10, policyTip(id, 1, run.owned));
+        cx += w;
       }
-      y += 24;
+      y += 24 + row * 11;
     }
     if (o.achievements.length) this.drawRewards(sc, 252, y, 202, o.achievements, ease((age - 2.1) / 0.3));
     else if (!o.newPairs.length && !o.newSets.length && !o.newPolicies.length) {
