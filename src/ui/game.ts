@@ -17,6 +17,30 @@ import { CandidateInput } from '../core/candidates';
 import { PlaySession, TICK, type SessionTrip } from '../core/session';
 import { Shop, type ServeEvent } from '../core/shop';
 import { duckFor, firstOnly, hitstopFor } from './serveFeel';
+import { LAB_CASES, labRows } from './hitstopLab';
+/** 開発中だけ：ヒットストップの見本の一覧（条件ごとの止める長さ。最後に出した見本は、実際に止まった時間も） */
+function drawHitstopLab(g: Game, scale: number) {
+  const sc = g.sc;
+  const rows = labRows(scale);
+  const x = 8;
+  const y = 36;
+  sc.panel(x, y, 200, 16 + rows.length * 11 + 14, 'rgba(20,12,8,0.92)', '#8a6232');
+  sc.T(`ヒットストップの見本（×${scale}）　数字キーで出す`, x + 6, y + 4, 7, '#ffd98a');
+  rows.forEach((r, i) => {
+    const yy = y + 16 + i * 11;
+    const hot = g.lab.last === r.key;
+    const col = hot ? '#ffe27a' : '#f5e3c4';
+    sc.T(`[${r.key}] ${r.name}`, x + 6, yy, 7, col);
+    sc.T(`${r.frames.toFixed(1)}コマ`, x + 150, yy, 7, col, 'right');
+    sc.T(`${r.ms}ms`, x + 192, yy, 7, col, 'right');
+    // 長さの棒（0.2秒×2 を最大に）
+    sc.PR(x + 6, yy + 8.5, Math.min(186, (r.ms / 400) * 186), 1, hot ? '#ffe27a' : '#8a6232');
+  });
+  const last = g.lab.last ? labRows(scale).find((r) => r.key === g.lab.last) : null;
+  const note = last ? `いま [${last.key}]：計算 ${last.ms}ms／実際 ${g.lab.measured === null ? '…' : `${Math.round(g.lab.measured)}ms`}` : '見本の皿は売上に入らない（止める動きは本番と同じ）';
+  sc.T(note, x + 6, y + 16 + rows.length * 11 + 2, 6.5, '#a9f0e4');
+}
+
 /** 開発中だけ、URL の ?hitstop=0|1|2 でヒットストップの倍率を決める（公開版と、指定がないときは 1） */
 function devHitstopScale(): number {
   if (!import.meta.env.DEV || typeof location === 'undefined') return 1;
@@ -1015,6 +1039,51 @@ export class Game {
     return session.shop.score - paceAt(this.paceBest, session.shop.clock);
   }
 
+  /** 料理を出した音。tiered は銀・金・上限の皿を音で分けるか（繁盛記と、開発中の見本） */
+  serveSounds(ev: ServeEvent, tiered: boolean) {
+    // 繁盛記：ついでの皿は拍子木で順に鳴らし、打った皿だけがいつもの音。効いた方針は系統ごとの音で知らせる
+    if ((ev.chain ?? 0) > 0) this.sound.chainHit(ev.chain!);
+    else {
+      // 大きな皿（上限・金・はじめての発見）のときだけ、それより下の音を少しのあいだ小さくする（打鍵の音は下げない）
+      const top = duckFor(ev);
+      if (top) this.sound.duck(top);
+      this.sound.serve();
+      if (ev.combo >= 1) this.sound.combo(ev.combo);
+      // 大きな倍率の皿は音でも分かるように（金＝硬貨2枚、上限＝硬貨2枚ときらめき）
+      const tier = tiered ? serveTier(ev) : 0;
+      if (tier >= 2) this.sound.jackpot(tier === 3);
+    }
+    if (ev.tags) {
+      const lead = ev.tags.find((t) => t !== 'matome' && t !== 'mouippai');
+      if (lead) this.sound.policy(policyOf(lead).family);
+      if (ev.poured) this.sound.pour();
+      if (ev.set) { this.sound.discover(); this.sound.fever(true); }
+      else if (ev.pair) this.sound.discover();
+      else if (ev.sets) this.sound.pairHit('combo', 3);
+      else if (ev.pairs) this.sound.pairHit(lead ? policyOf(lead).family : 'chain', ev.pairs);
+    }
+  }
+
+  /** 開発中だけ：ヒットストップの見本の一覧を出しているか（F9）と、最後に出した見本・実際に止まった長さ */
+  lab: { on: boolean; last: string | null; startedAt: number; measured: number | null } = { on: false, last: null, startedAt: 0, measured: null };
+
+  /** 開発中だけ：見本の皿を出す（本番と同じ止め・演出・音。売上や時計には触れない） */
+  labServe(key: string): boolean {
+    const c = LAB_CASES.find((x) => x.key === key);
+    const shop = this.shop;
+    if (!c || !shop) return false;
+    const seat = Math.max(0, shop.seats.findIndex((g) => !!g));
+    const ev = { ...c.ev, seat };
+    this.hitstop = 0;
+    this.view.handle(ev, shop);
+    this.hitstopServe(ev);
+    this.serveSounds(ev, true);
+    this.lab.last = key;
+    this.lab.startedAt = performance.now();
+    this.lab.measured = null;
+    return true;
+  }
+
   /** 提供の瞬間に、皿の大きさに合わせて止める（重なったら長いほう） */
   hitstopServe(ev: ServeEvent) {
     this.hitstop = Math.max(this.hitstop, hitstopFor(ev) * (this.hitstopScale ?? 1));
@@ -1114,6 +1183,13 @@ export class Game {
   onKey(e: KeyboardEvent) {
     if (this.nameEntry) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    // 開発中だけ：F9 で見本の一覧を出す／しまう。一覧を出している営業中は、数字キーで見本の皿を出す
+    if (import.meta.env.DEV && e.key === 'F9') { e.preventDefault(); this.lab.on = !this.lab.on; return; }
+    if (import.meta.env.DEV && this.lab?.on && this.mode === 'play' && !this.paused && /^[0-9]$/.test(e.key)) {
+      e.preventDefault();
+      if (this.countdown <= 0) this.labServe(e.key);
+      return;
+    }
     // 開発中だけ：F8 でヒットストップを ×0（なし）→ ×1 → ×2 と切り替えて見比べる
     if (import.meta.env.DEV && e.key === 'F8') {
       e.preventDefault();
@@ -1328,6 +1404,8 @@ export class Game {
     // ヒットストップ：営業の時計・お客の待ち時間は止め、絵もほぼ止める。打ったキーの音と知らせは出す
     if (this.hitstop > 0) {
       this.hitstop = Math.max(0, this.hitstop - dt);
+      // 開発中だけ：見本の皿で、実際に止まっていた時間を測る
+      if (import.meta.env.DEV && this.hitstop === 0 && this.lab?.last && this.lab.measured === null) this.lab.measured = performance.now() - this.lab.startedAt;
       this.view.update(dt * HITSTOP_VIEW_RATE, session.shop);
       this.drainEvents();
       return;
@@ -1390,27 +1468,7 @@ export class Game {
         case 'key': if (ev.ok) this.sound.key(ev.count); else this.sound.miss(); break;
         case 'serve':
           this.hitstopServe(ev);
-          // 繁盛記：ついでの皿は拍子木で順に鳴らし、打った皿だけがいつもの音。効いた方針は系統ごとの音で知らせる
-          if ((ev.chain ?? 0) > 0) this.sound.chainHit(ev.chain!);
-          else {
-            // 大きな皿（上限・金・はじめての発見）のときだけ、それより下の音を少しのあいだ小さくする（打鍵の音は下げない）
-            const top = duckFor(ev);
-            if (top) this.sound.duck(top);
-            this.sound.serve();
-            if (ev.combo >= 1) this.sound.combo(ev.combo);
-            // 繁盛記：大きな倍率の皿は音でも分かるように（金＝硬貨2枚、上限＝硬貨2枚ときらめき）
-            const tier = this.view.run ? serveTier(ev) : 0;
-            if (tier >= 2) this.sound.jackpot(tier === 3);
-          }
-          if (ev.tags) {
-            const lead = ev.tags.find((t) => t !== 'matome' && t !== 'mouippai');
-            if (lead) this.sound.policy(policyOf(lead).family);
-            if (ev.poured) this.sound.pour();
-            if (ev.set) { this.sound.discover(); this.sound.fever(true); }
-            else if (ev.pair) this.sound.discover();
-            else if (ev.sets) this.sound.pairHit('combo', 3);
-            else if (ev.pairs) this.sound.pairHit(lead ? policyOf(lead).family : 'chain', ev.pairs);
-          }
+          this.serveSounds(ev, !!this.view.run);
           break;
         case 'chain': this.sound.chainEnd(ev.count); break;
         case 'fever': this.sound.fever(ev.on); if (session.shop.timeLeft > FINAL_SECONDS) this.sound.setRate(ev.on ? 1.2 : 1); break;
@@ -1516,7 +1574,8 @@ export class Game {
       // 開発中だけ：今のヒットストップの倍率（止めている間は印が光る）
       if (import.meta.env.DEV) {
         const hs = this.hitstopScale ?? 1;
-        sc.T(`ヒットストップ ×${hs}（F8）`, 8, 28, 6, this.hitstop > 0 ? '#ffe27a' : '#bfa888', 'left', 0.9);
+        sc.T(`ヒットストップ ×${hs}（F8）　見本の一覧（F9）`, 8, 28, 6, this.hitstop > 0 ? '#ffe27a' : '#bfa888', 'left', 0.9);
+        if (this.lab?.on) drawHitstopLab(this, hs);
       }
       drawTutorial(this);
       if (this.tutorial?.step === 'done' && !this.paused) drawMenuScreen(this, '練習はおしまい！', '本番は3分間。調達に出ている間も時計は進むので、素材が尽きる前に出かけよう');
