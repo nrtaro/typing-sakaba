@@ -161,6 +161,8 @@ export function goalFor(day: number, loop: number, road: RoadId) {
 
 export interface DayResult {
   sales: number; goal: number; served: number; maxCombo: number; angry: number; maxChain: number; bestServe: number; road: RoadId;
+  /** その日の1皿の最高倍率（古い保存は 0） */
+  bestPaid: number;
 }
 
 export interface RunState {
@@ -252,7 +254,7 @@ const readOwned = (v: unknown): Owned[] => {
 const isRoad = (v: unknown): v is RoadId => typeof v === 'string' && ROAD_BY_ID.has(v as RoadId);
 const readDay = (v: unknown): DayResult => {
   const o = obj(v);
-  return { sales: num(o.sales), goal: num(o.goal), served: num(o.served), maxCombo: num(o.maxCombo), angry: num(o.angry), maxChain: num(o.maxChain), bestServe: num(o.bestServe), road: isRoad(o.road) ? o.road : 'joren' };
+  return { sales: num(o.sales), goal: num(o.goal), served: num(o.served), maxCombo: num(o.maxCombo), angry: num(o.angry), maxChain: num(o.maxChain), bestServe: num(o.bestServe), road: isRoad(o.road) ? o.road : 'joren', bestPaid: typeof o.bestPaid === 'number' && Number.isFinite(o.bestPaid) && o.bestPaid > 0 ? Math.min(o.bestPaid, 1000) : 0 };
 };
 const readYen = (v: unknown) => {
   const out: Partial<Record<PolicyId, number>> = {};
@@ -620,7 +622,7 @@ export function retryDay(run: RunState, meta: RunMeta, f: DayFacts) {
 /** 1日の閉店を反映する（run と meta を書き換える）。目標に届かなければランは終わる */
 export function closeDay(run: RunState, meta: RunMeta, f: DayFacts, now = new Date()): DayOutcome {
   const goal = goalFor(run.day, run.loop, run.road);
-  const result: DayResult = { sales: Math.floor(f.sales), goal, served: f.served, maxCombo: f.maxCombo, angry: f.angry, maxChain: f.build.maxChain, bestServe: f.build.bestServe, road: run.road };
+  const result: DayResult = { sales: Math.floor(f.sales), goal, served: f.served, maxCombo: f.maxCombo, angry: f.angry, maxChain: f.build.maxChain, bestServe: f.build.bestServe, road: run.road, bestPaid: f.build.bestPaid ?? 0 };
   run.days.push(result);
   run.lastSeen = { ...f.build.seen };
   for (const [k, n] of Object.entries(f.build.yen)) if (isPolicy(k)) run.yen[k] = Math.round((run.yen[k] ?? 0) + (n ?? 0));

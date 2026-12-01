@@ -133,7 +133,7 @@ describe('繁盛記：負けた日の画面の流れ', () => {
     m.active.day = 1;
     m.active.stage = 'open';
     m.active.owned = [{ id: 'matome', lv: 1 }];
-    m.active.days = [{ sales: goalFor(0, 1, 'joren'), goal: goalFor(0, 1, 'joren'), served: 1, maxCombo: 1, angry: 0, maxChain: 1, bestServe: 0, road: 'joren' }];
+    m.active.days = [{ sales: goalFor(0, 1, 'joren'), goal: goalFor(0, 1, 'joren'), served: 1, maxCombo: 1, angry: 0, maxChain: 1, bestServe: 0, road: 'joren', bestPaid: 0 }];
     store.saveRun(m);
     const started: unknown[] = [];
     const g: any = {

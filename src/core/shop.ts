@@ -614,6 +614,7 @@ export class Shop {
       const total = Object.values(weight).reduce((a, w) => a + (w ?? 0), 0);
       if (total > 0) for (const [id, w] of Object.entries(weight) as [PolicyId, number][]) st.yen[id] = (st.yen[id] ?? 0) + (extra * w) / total;
       st.bestServe = Math.max(st.bestServe, gain);
+      st.bestPaid = Math.max(st.bestPaid, q.paid);
       this.countSeen(g.dish, chain);
     }
     this.score += gain;

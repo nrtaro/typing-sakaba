@@ -12,6 +12,8 @@ import { drawNameplate } from './nameplate';
 import { MULT_CAP } from '../core/dishPrice';
 import { pairTip, policyTip, setTip, type Tip } from './hover';
 import { RomajiMatcher } from '../core/romaji';
+import { runShareUrl } from './share';
+import { saveRunCard } from './runCard';
 import { INGREDIENT_ORDER } from '../core/shopConfig';
 import { achievementItem, itemById, type Item } from '../core/collection';
 import {
@@ -453,11 +455,18 @@ export class RunUI {
         return [{ text: 'つぎへ', kana: 'つぎへ', act: () => this.toRoad() }, { text: 'ちゅうだん', kana: 'ちゅうだん', act: () => { this.toRoad(true); } }];
       case 'road':
         return this.run ? roadOffers(this.run.seed, this.run.day).map((r) => ({ text: r.name, kana: r.kana, act: () => this.pickRoad(r) })) : [];
-      case 'end':
+      case 'end': {
         // 走りきったあとは、次ののれんへ進む入口に戻る（同じのれんの「もういちど」は出さない）
-        return this.outcome?.summary?.cleared
-          ? [{ text: 'つぎののれんへ', kana: 'つぎへ', act: () => this.open() }, zukan, { text: 'たいとる', kana: 'たいとる', act: () => g.toTitle() }]
-          : [{ text: 'もういちど', kana: 'もういちど', act: () => this.begin() }, zukan, { text: 'たいとる', kana: 'たいとる', act: () => g.toTitle() }];
+        const s = this.outcome?.summary;
+        // 組んだ店を見せる：X にポスト（文）／結果の絵を保存（貼る用）
+        const share = s ? [
+          { text: 'Xにポスト', kana: 'ぽすと', act: () => { window.open(runShareUrl(s, `${location.origin}/`), '_blank', 'noopener,noreferrer'); } },
+          { text: '画像を保存', kana: 'がぞう', act: () => saveRunCard(s) },
+        ] : [];
+        return s?.cleared
+          ? [{ text: 'つぎののれんへ', kana: 'つぎへ', act: () => this.open() }, zukan, { text: 'たいとる', kana: 'たいとる', act: () => g.toTitle() }, ...share]
+          : [{ text: 'もういちど', kana: 'もういちど', act: () => this.begin() }, zukan, { text: 'たいとる', kana: 'たいとる', act: () => g.toTitle() }, ...share];
+      }
       default:
         return [];
     }
@@ -1223,9 +1232,12 @@ export class RunUI {
     else sc.T(`見つけたかけ合わせ ${this.meta.discovered.length}/${PAIRS.length}`, LW / 2, 170, 8.5, C.cream, 'center', a);
     if (age > 1.4) {
       const items = this.menuItems();
+      // 下の段：ずかん・ポスト ｜ 大きな札 ｜ 画像・たいとる
       button(g, items[0], LW / 2 - 80, 226, 160, 36, 'primary', 'Enter');
-      button(g, items[1], 24, 232, 116, 28, 'plain');
-      button(g, items[2], 340, 232, 116, 28, 'plain', 'Esc');
+      button(g, items[1], 8, 232, 72, 28, 'plain');
+      if (items[3]) button(g, items[3], 84, 232, 72, 28, 'plain');
+      if (items[4]) button(g, items[4], 324, 232, 72, 28, 'plain');
+      button(g, items[2], 400, 232, 72, 28, 'plain', 'Esc');
     }
   }
 

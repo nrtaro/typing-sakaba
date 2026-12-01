@@ -606,7 +606,9 @@ export interface BuildStats {
   keikiBoosts: number;
   /** 1皿に重なったかけ合わせの最大数 */
   maxStack: number;
+  /** 1皿で実際に払われた倍率の最大（共有の「一番の皿」に使う） */
+  bestPaid: number;
 }
 export function emptyBuildStats(): BuildStats {
-  return { yen: {}, fired: {}, boosted: {}, maxChain: 1, chainServes: 0, refills: 0, fevers: 0, bestServe: 0, pairs: [], sets: [], maxStack: 0, maxHeat: 1, extended: 0, keiki: 0, keikiBoosts: 0, prep: 0, seen: emptySeen() };
+  return { yen: {}, fired: {}, boosted: {}, maxChain: 1, chainServes: 0, refills: 0, fevers: 0, bestServe: 0, pairs: [], sets: [], maxStack: 0, bestPaid: 0, maxHeat: 1, extended: 0, keiki: 0, keikiBoosts: 0, prep: 0, seen: emptySeen() };
 }

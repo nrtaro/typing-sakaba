@@ -8,7 +8,7 @@ const settle=async()=>{for(let i=0;i<5;i++) await Promise.resolve();};
 function fixture() {
  const data=new Map<string,string>();let fail='';
  const store=new SaveStore({getItem:k=>data.get(k)??null,setItem(k,v){if(fail && k.includes(fail))throw Error('quota');data.set(k,v);},removeItem:k=>{data.delete(k);}});
- const m=store.loadRun();m.active=newRun(m,444,'paid-once');m.active.day=3;m.active.stage='open';m.active.days=[0,1,2].map(d=>({sales:goalFor(d,1,'joren'),goal:goalFor(d,1,'joren'),served:1,maxCombo:1,angry:0,maxChain:1,bestServe:0,road:'joren' as const}));store.saveRun(m);
+ const m=store.loadRun();m.active=newRun(m,444,'paid-once');m.active.day=3;m.active.stage='open';m.active.days=[0,1,2].map(d=>({sales:goalFor(d,1,'joren'),goal:goalFor(d,1,'joren'),served:1,maxCombo:1,angry:0,maxChain:1,bestServe:0,road:'joren' as const,bestPaid:0}));store.saveRun(m);
  const g:any={store,t:0,mode:'play',tutorial:null,menu:{reset(){}},view:{run:{}},sound:new Proxy({}, {get:()=>()=>{}}),refreshCollection(){},session:{shop:{score:76000,stats:{served:1,maxCombo:1,angry:0},buildStats:emptyBuildStats()}}};
  const ui=new RunUI(g);ui.run=ui.meta.active;
  return {ui,g,store,fail:(key:string)=>{fail=key;}};
