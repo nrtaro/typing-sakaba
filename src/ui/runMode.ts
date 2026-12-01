@@ -42,9 +42,34 @@ const KIND_NAME: Record<Item['kind'], string> = { front: '二つ名（前）', b
 const BOOK_TABS = ['実績とごほうび', '型とかけ合わせ', '方針', 'おまけと試練'] as const;
 const ease = (v: number) => 1 - Math.pow(1 - Math.max(0, Math.min(1, v)), 3);
 const yen = (n: number) => `${Math.round(n).toLocaleString()}円`;
-/** 負けた日の助言：遅く打つ人の救いになる方針（予約のみ・まとめ出し）を、持っていなければ知らせる */
-export function lossHint(passed: boolean, owned: Owned[]): string | null {
-  if (passed || owned.some((o) => o.id === 'yoyaku' || o.id === 'matome')) return null;
+/** 負けた日の原因：素材切れで止まった秒数・怒って帰った客・ミス率 */
+export interface LossCause { stuck: number; angry: number; missRate: number }
+/** 【素材切れで止まった秒数の目安】【怒って帰った客の目安】【ミス率の目安】これを越えたら、その原因の助言を出す */
+export const STUCK_HINT = 30;
+export const ANGRY_HINT = 4;
+export const MISS_HINT = 0.1;
+
+/** 営業の数字から、負けた原因を作る */
+export function lossCauseOf(s: { stuck: number; angry: number; correctKeys: number; missKeys: number }): LossCause {
+  const keys = s.correctKeys + s.missKeys;
+  return { stuck: Math.round(s.stuck), angry: s.angry, missRate: keys ? s.missKeys / keys : 0 };
+}
+
+/**
+ * 負けた日の助言。原因（目安をいちばん大きく越えたもの）に合わせて出す。
+ * どれも目安に届かなければ、遅く打つ人の救いになる方針（予約のみ・まとめ出し）を、持っていなければ知らせる
+ */
+export function lossHint(passed: boolean, owned: Owned[], cause?: LossCause | null): string | null {
+  if (passed) return null;
+  if (cause) {
+    const over = [
+      { k: cause.stuck / STUCK_HINT, t: `素材切れで${cause.stuck}秒止まった。素材が減ってきたら、尽きる前に調達へ。素材を増やす方針（こまめな仕込み・大漁旗など）も助けになる` },
+      { k: cause.angry / ANGRY_HINT, t: `お客を${cause.angry}人怒らせた。手が追いつかない日は、お客を絞る「予約のみ」や、まとめて出す「まとめ出し」が強い` },
+      { k: cause.missRate / MISS_HINT, t: `ミスが${Math.round(cause.missRate * 100)}%あった。ミスでコンボが切れると倍率が伸びない。少しゆっくり、正確に打つほうが売上は伸びる` },
+    ].sort((a, b) => b.k - a.k)[0];
+    if (over.k >= 1) return over.t;
+  }
+  if (owned.some((o) => o.id === 'yoyaku' || o.id === 'matome')) return null;
   return '手が追いつかない日は、お客を絞る「予約のみ」や、まとめて出す「まとめ出し」が強い';
 }
 /** 素材を増やした・減らなかった方針の振り返り（円に換えず、個数で見せる） */
@@ -89,6 +114,8 @@ export class RunUI {
   private pickedAt = -10;
   /** 負けた日に、やり直すか店じまいするかを選んでいる間の、その日の数字 */
   lost: { facts: DayFacts; goal: number } | null = null;
+  /** いちばん最近の営業の、負けた原因の数字（負けた日の助言に使う。続きから開いたときは null） */
+  cause: LossCause | null = null;
   /** 入口で選び直して、まだ保存していない枚数（なければ null。保存された枚数を使う） */
   private pickChoice: number | null = null;
 
@@ -147,6 +174,7 @@ export class RunUI {
     this.run = this.meta.active;
     this.pick = null;
     this.outcome = null;
+    this.cause = null;
     this.notice = null;
     if (this.g.settings.playMode !== 'run') { this.g.settings.playMode = 'run'; this.g.store.saveSettings(this.g.settings); }
     this.go('hub');
@@ -294,6 +322,7 @@ export class RunUI {
     if (!run || !session) return;
     const shop = session.shop;
     const facts: DayFacts = { sales: shop.score, served: shop.stats.served, maxCombo: shop.stats.maxCombo, angry: shop.stats.angry, build: shop.buildStats };
+    this.cause = lossCauseOf(shop.stats);
     this.pick = null;
     this.pendingSlot = null;
     g.session = null;
@@ -676,13 +705,15 @@ export class RunUI {
     sc.TB(RUN_NAME, LW / 2, 9, 18, '#ffd98a', 'center', '#3a1408');
     sc.T('方針を選んで店を育てる四日間', LW / 2, 29, 8, '#f3dcb0', 'center');
     sc.panel(18, 46, 270, 160, 'rgba(36,23,14,0.95)', '#8a6232');
+    // いちばん大事な1行を大きく。あとは小さく添える
+    const core = '同じ皿に効く方針は、倍率が掛け算で重なる';
+    sc.TB(core, 28, 52, sc.fitSize(core, 11.5, 252, 8), '#ffe9b4', 'left', '#3a1408');
     const lines: [string, Color][] = [
-      ['朝・昼・夜に「方針」を1つ選んで、店を育てる。', C.cream],
+      [`全部込みで×${MULT_CAP}まで。朝・昼・夜に「方針」を1つずつ選ぶ。`, C.cream],
       ['毎日の売上目標に届かないと、そこで店じまい。', C.cream],
       ['決まった2つの方針がそろって皿に効くと「かけ合わせ」。', '#ffe9b4'],
-      [`同じ皿に効く方針は、倍率が掛け算で重なる（全部込みで×${MULT_CAP}まで）。`, '#ffe9b4'],
     ];
-    lines.forEach(([t, c], i) => sc.T(t, 28, 53 + i * 12, sc.fitSize(t, 8, 252, 6), c));
+    lines.forEach(([t, c], i) => sc.T(t, 28, 69 + i * 11, sc.fitSize(t, 7.5, 252, 6), c));
     sc.PR(28, 103, 250, 1, '#5a3a1c');
     const loop = run?.loop ?? m.pick;
     if (run) {
@@ -1043,7 +1074,7 @@ export class RunUI {
     this.para(sc, `朝に選んだ方針はそのままで、${run.day + 1}日目の開店からもう一度（この挑戦で あと${run.retry}回）。昼・夜の方針と今日の売上は消える`, 54, 107, 8, 372, C.cream, a, 10);
     sc.TB('店じまい', 54, 144, 10, '#c8d4f0', 'left', C.ink, a);
     this.para(sc, 'ここで挑戦を終えて、最終結果へ。越えた日の分のごほうびは貯金箱に入る', 54, 159, 8, 372, C.cream, a, 10);
-    const hint = lossHint(false, run.owned);
+    const hint = lossHint(false, run.owned, this.cause);
     if (hint) this.para(sc, hint, 54, 178, 7, 372, '#a9f0e4', a, 9);
     if (age > RESULT_LOST_READY) {
       const items = this.menuItems();
@@ -1169,7 +1200,7 @@ export class RunUI {
     if (s.pairs.length) py += this.pairList(sc, s.pairs, 254, py, 200, '#ffe9b4', a);
     else { sc.T('かけ合わせは成立しなかった', 254, py, 8, C.gray, 'left', a); py += 11; }
     // 負けた挑戦で、遅く打つ人の救い（予約のみ・まとめ出し）を持っていなければ、その助言を先に出す
-    if (py < (s.first ? 122 : 136)) this.para(sc, lossHint(s.cleared, s.owned) ?? this.hint(s.cleared, s.owned, s.pairs), 254, py + 1, 8, 200, '#a9f0e4', a, 9);
+    if (py < (s.first ? 122 : 136)) this.para(sc, lossHint(s.cleared, s.owned, this.cause) ?? this.hint(s.cleared, s.owned, s.pairs), 254, py + 1, 8, 200, '#a9f0e4', a, 9);
     if (s.first) {
       // ご祝儀は1行を独り立ちさせて、数え上げて見せる
       const gift = firstClearGift(s.loop);

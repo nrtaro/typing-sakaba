@@ -3,7 +3,10 @@ import { C } from '../palette';
 import { LW } from '../screen';
 import { RomajiMatcher } from '../../core/romaji';
 import { dailyConditions, dateLabel, jstDate } from '../../core/daily';
-import { difficultyOf, nextRank, rankFor } from '../../core/shopConfig';
+import { RANKS, difficultyOf, nextRank, rankFor } from '../../core/shopConfig';
+
+/** 繁盛記の目安：通常営業ふつうのベストがこのランクに届いていなければ、札に目安を出す（B） */
+const RUN_GUIDE_MIN = RANKS.find((r) => r.name === 'B')!.min;
 import { goalFor } from '../../core/run';
 import type { Game } from '../game';
 import { button, drawSignboard } from './common';
@@ -98,10 +101,16 @@ export function drawModeSelect(g: Game) {
         const m = g.runUI.meta;
         // 途中の挑戦があればその枚数、なければ次に挑む枚数（入口で選べる）
         const loop = m.active?.loop ?? m.pick;
-        sc.T(`のれん${loop}枚目${m.active ? '（途中）' : ''}`, x + w / 2, y + 96, 9, '#f2efe2', 'center');
+        // 目安：通常営業ふつうのベストが B に届いていなければ、札に出す（遊べなくはしない）
+        const normal = difficultyOf('normal');
+        const best = g.store.loadBest('normal');
+        const guide = !m.clears && (!best || rankFor(best.score, normal).min < RUN_GUIDE_MIN);
+        const gy = guide ? -3 : 0;
+        sc.T(`のれん${loop}枚目${m.active ? '（途中）' : ''}`, x + w / 2, y + 96 + gy, 9, '#f2efe2', 'center');
         const goal = `3分×4日・目標 ${goalFor(0, loop, 'joren').toLocaleString()}円から`;
-        sc.T(goal, x + w / 2, y + 111, sc.fitSize(goal, 7.5, w - 30, 5.5), '#d9e4cf', 'center');
-        sc.T(`クリア ${m.clears}回`, x + w / 2, y + 124, 7.5, '#d9e4cf', 'center');
+        sc.T(goal, x + w / 2, y + 109 + gy * 2, sc.fitSize(goal, 7.5, w - 30, 5.5), '#d9e4cf', 'center');
+        sc.T(`クリア ${m.clears}回`, x + w / 2, y + 121 + gy * 2, 7.5, '#d9e4cf', 'center');
+        if (guide) sc.T('目安：通常営業ふつうでBを取ってから', x + w / 2, y + 130, sc.fitSize('目安：通常営業ふつうでBを取ってから', 7, w - 30, 5), '#ffb4a8', 'center');
       } else {
         const date = jstDate();
         sc.T(`${dateLabel(date)}のお題`, x + w / 2, y + 96, 9, '#f2efe2', 'center');

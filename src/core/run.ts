@@ -224,6 +224,8 @@ export interface RunMeta {
   last: RunSummary | null;
   /** 貯金箱へ足し終えたランのID */
   paid: string[];
+  /** 方針の解放の版（1＝はじめは8つ。これより前の保存には無い） */
+  gate: number;
   /** 今ののれんで続けて負けた回数（クリアで0に戻る） */
   losses: number;
 }
@@ -232,7 +234,7 @@ export function emptyMeta(): RunMeta {
   return {
     v: 1, loop: 1, pick: 1, clears: 0, runs: 0, daysCleared: 0,
     best: { total: 0, day: 0, combo: 0, chain: 0, serve: 0, ratio: 0, stack: 0, late: 0 },
-    discovered: [], sets: [], sigs: [], policies: [], flags: { noAngry: false, max3: false, allPairs: false }, active: null, last: null, paid: [], losses: 0,
+    discovered: [], sets: [], sigs: [], policies: [], flags: { noAngry: false, max3: false, allPairs: false }, active: null, last: null, paid: [], losses: 0, gate: 1,
   };
 }
 
@@ -296,6 +298,8 @@ export function readMeta(raw: unknown): RunMeta {
   const firstAll = PAIRS.slice(0, FIRST_PAIRS).every((p) => m.discovered.includes(pairKey(p.a, p.b)));
   m.flags = { noAngry: f.noAngry === true, max3: f.max3 === true, allPairs: f.allPairs === true || (f.allPairs === undefined && firstAll) };
   m.active = readRun(o.active);
+  // はじめの方針を8つに絞る前の保存で、繁盛記を遊んだことのある人は、以前のはじめの18をすべて選べるままにする
+  if (o.gate === undefined && (m.runs > 0 || m.daysCleared > 0 || m.active)) m.policies = [...new Set([...m.policies, ...FORMER_STARTERS])];
   const l = obj(o.last);
   if (typeof l.at === 'string') {
     m.last = {
@@ -332,6 +336,17 @@ export const aidFor = (losses: number) => AIDS.filter((a) => losses >= a.at).len
 const aidOf = (run: RunState) => (run.aid > 0 ? AIDS[Math.min(AIDS.length, run.aid) - 1] : null);
 
 /** いま選べる方針（最初からのものと、解放したもの） */
+/** はじめの方針を8つに絞る前に、最初から選べた18（今まで遊んだ人には、このまま選べるようにする） */
+export const FORMER_STARTERS: PolicyId[] = [
+  'matome', 'betsubara', 'ryoshusho', 'nushi', 'tairyo', 'mie', 'sekkachi', 'mouippai', 'yobikomi',
+  'aiso', 'shikomi', 'yoyaku', 'omotenashi', 'ippatsu', 'netsu', 'asaichi', 'encho', 'tsuyoki',
+];
+/** 進むと開く方針（2〜3個ずつ）：1日目突破／3日目突破／はじめてのクリア／2回目のクリア */
+export const GATE_DAY1: PolicyId[] = ['betsubara', 'aiso', 'tairyo'];
+export const GATE_DAY3: PolicyId[] = ['omotenashi', 'mie', 'asaichi'];
+export const GATE_CLEAR1: PolicyId[] = ['ippatsu', 'netsu'];
+export const GATE_CLEAR2: PolicyId[] = ['encho', 'tsuyoki'];
+
 export function availablePolicies(m: RunMeta): PolicyId[] {
   return POLICIES.filter((p) => p.starter || m.policies.includes(p.id)).map((p) => p.id);
 }
@@ -559,7 +574,7 @@ export const DAY_RETRIES = 1;
  * その日の営業で見つけたもの・最高記録・方針の解放を、端末の記録（meta）に残す。
  * 閉店でも、負けた日をやり直すときでも呼ぶ（やり直しても、見つけたかけ合わせや記録は消えない）
  */
-function noteDay(meta: RunMeta, f: DayFacts, passed: boolean, day: number) {
+function noteDay(meta: RunMeta, f: DayFacts, passed: boolean, day: number, cleared = false) {
   const newPairs = f.build.pairs.filter((p) => pairOf(p) && !meta.discovered.includes(p));
   meta.discovered.push(...newPairs);
   if (PAIRS.every((p) => meta.discovered.includes(pairKey(p.a, p.b)))) meta.flags.allPairs = true;
@@ -574,6 +589,11 @@ function noteDay(meta: RunMeta, f: DayFacts, passed: boolean, day: number) {
   // 方針の解放
   const before = new Set(meta.policies);
   if (passed && day >= 1) meta.policies.push('oomori');
+  if (passed) meta.policies.push(...GATE_DAY1);
+  if (passed && day >= 2) meta.policies.push(...GATE_DAY3);
+  const clears = meta.clears + (cleared ? 1 : 0);
+  if (clears >= 1) meta.policies.push(...GATE_CLEAR1);
+  if (clears >= 2) meta.policies.push(...GATE_CLEAR2);
   if (b.combo >= 30) meta.policies.push('ooiri');
   if (meta.discovered.length >= 3) meta.policies.push('makanai');
   if (b.combo >= 50) meta.policies.push('hayakuchi');
@@ -614,7 +634,7 @@ export function closeDay(run: RunState, meta: RunMeta, f: DayFacts, now = new Da
     if (run.day >= 2) b.late = Math.max(b.late, Math.floor((result.sales / Math.max(1, goal)) * 100));
     if (run.day >= 2 && f.angry === 0) meta.flags.noAngry = true;
   }
-  const { newPairs, newSets, newPolicies } = noteDay(meta, f, passed, run.day);
+  const { newPairs, newSets, newPolicies } = noteDay(meta, f, passed, run.day, cleared);
   let summary: RunSummary | null = null;
   if (!passed || cleared) {
     const total = runTotal(run);

@@ -4,7 +4,7 @@ import { Rng } from '../src/core/rng';
 import { RomajiMatcher } from '../src/core/romaji';
 import { GatheringGame } from '../src/core/minigames';
 import { SOURCE, TRIPS, type IngredientId } from '../src/core/shopConfig';
-import { modsFor, type PolicyId } from '../src/core/build';
+import { POLICIES, modsFor, type PolicyId } from '../src/core/build';
 import { applyOffer, closeDay, dayPlan, emptyMeta, newRun, offersFor, roadOffers, roadOf, takeRoad, PICKS_PER_DAY, RUN_DAYS, type Offer, type RoadId, type RunMeta, type RunState } from '../src/core/run';
 
 export type Strategy = { name: string; pick: (offers: Offer[], run: RunState, rng: Rng) => { offer: Offer; drop: PolicyId | null } | null; reroll?: (offers: Offer[], run: RunState) => boolean; road?: (ids: RoadId[], run: RunState, rng: Rng) => RoadId };
@@ -55,7 +55,8 @@ export const BUILDS: Strategy[] = [
   prefer('景気の店', ['keiki', 'ooiri', 'ryoshusho', 'matome', 'mie', 'shikomi']),
 ];
 /** 解放が要る方針をすべて解放した記録 */
-export const allMeta = () => { const m = emptyMeta(); m.policies = ['oomori', 'ooiri', 'makanai', 'hayakuchi', 'tema', 'yoippari', 'keiki']; m.daysCleared = 24; return m; };
+/** すべての方針が選べる記録（解放が要るものを全部開けておく） */
+export const allMeta = () => { const m = emptyMeta(); m.policies = POLICIES.filter((p) => !p.starter).map((p) => p.id); m.daysCleared = 24; return m; };
 
 /** ボットが日ごとに数えるもの */
 export interface BotDay {

@@ -121,6 +121,8 @@ export interface ShopStats {
   trips: number;
   sales: number;
   tips: number;
+  /** 素材切れで止まった秒数：調達に出ていないあいだ、待っているお客がいて、どの注文も素材が足りなかった時間（助言に使う） */
+  stuck: number;
 }
 
 /** 一日の営業。時間で進み、打った文字で料理を出したり調達に出たりする */
@@ -134,7 +136,7 @@ export class Shop {
   queue: Guest[] = [];
   away: Trip | null = null;
   ended = false;
-  stats: ShopStats = { served: 0, lateServes: 0, banquetServed: 0, angry: 0, maxCombo: 0, correctKeys: 0, missKeys: 0, trips: 0, sales: 0, tips: 0 };
+  stats: ShopStats = { served: 0, lateServes: 0, banquetServed: 0, angry: 0, maxCombo: 0, correctKeys: 0, missKeys: 0, trips: 0, sales: 0, tips: 0, stuck: 0 };
   readonly input: CandidateInput<TargetData>;
   /** 配膳の係。料理を出すと席へ運び、置いてからお客が食べ始める */
   readonly crew = new Crew<Guest>();
@@ -868,6 +870,17 @@ export class Shop {
       this.events.push({ type: 'banquet', dish });
     }
 
+    // 素材切れで止まった時間（成績には使わない。負けた日の助言だけ）
+    if (!this.away) {
+      let waiting = false;
+      let can = false;
+      for (const g of this.seats) {
+        if (g?.state !== 'wait') continue;
+        waiting = true;
+        if (!this.canMake(g.dish).length) { can = true; break; }
+      }
+      if (waiting && !can) this.stats.stuck += dt;
+    }
     // よびこみ：空席があって列も空なら、次の客が来るまでの時間を早く進める
     const calling = this.rules.callIn && !this.queue.length && this.seats.some((g) => !g);
     this.spawnTimer -= calling ? dt / CALLIN_EVERY_MULT : dt;

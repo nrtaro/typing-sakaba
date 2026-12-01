@@ -17,7 +17,7 @@ import { SaveStore, type KeyValueStore } from '../src/core/save';
 import { readDecoration } from '../src/core/ranking';
 import { PlaySession, replay } from '../src/core/session';
 import { RomajiMatcher } from '../src/core/romaji';
-import { botRun, prefer, NONE, RANDOM } from './runBot';
+import { allMeta, botRun, prefer, NONE, RANDOM } from './runBot';
 
 const dish = (id: string) => DISHES.find((d) => d.id === id)!;
 const guest = (id: string, wait = 20): Guest => ({ id: Math.random(), dish: dish(id), look: 0, wait, maxWait: 30, state: 'wait', t: 0, lack: 0 });
@@ -1013,9 +1013,10 @@ describe('進行', () => {
   it('ボット：方針なしは4日もたない。考えた構成は、でたらめより先まで進む', () => {
     const none = [11, 23, 37].map((s) => botRun(s, NONE, 4.5, 0.06, 1, undefined, false, 0.5));
     expect(none.every((r) => !r.cleared)).toBe(true);
-    const built = [11, 23, 37].map((s) => botRun(s, prefer('調達', ['nushi', 'tairyo', 'mie', 'makanai', 'shikomi', 'mouippai']), 6.5, 0.04, 1, undefined, false, 0.35));
+    // 構成どうしの比べなので、すべての方針が選べる記録で（はじめの8つでは大漁旗・見栄が選べない）
+    const built = [11, 23, 37].map((s) => botRun(s, prefer('調達', ['nushi', 'tairyo', 'mie', 'makanai', 'shikomi', 'mouippai']), 6.5, 0.04, 1, allMeta(), false, 0.35));
     expect(built.filter((r) => r.cleared).length).toBeGreaterThanOrEqual(2);
-    const random = [11, 23, 37].map((s) => botRun(s, RANDOM, 6.5, 0.04, 1, undefined, false, 0.35));
+    const random = [11, 23, 37].map((s) => botRun(s, RANDOM, 6.5, 0.04, 1, allMeta(), false, 0.35));
     expect(built.filter((r) => r.cleared).length).toBeGreaterThan(random.filter((r) => r.cleared).length);
   }, 120000);
 });
@@ -1303,9 +1304,9 @@ describe('第3段：新しい方針の解放', () => {
   const facts = (sales: number, over: Partial<ReturnType<typeof emptyBuildStats>> = {}, maxCombo = 12) => ({ sales, served: 30, maxCombo, angry: 0, build: { ...emptyBuildStats(), ...over } });
   const day = (meta: ReturnType<typeof emptyMeta>, f: ReturnType<typeof facts>) => { const run = newRun(meta, 5, 'r1'); meta.active = run; closeDay(run, meta, f); return meta.policies; };
 
-  it('新しい方針の解放：50コンボ・目標5回・延長・大入りで解放する（強気の値付けは最初から）', () => {
+  it('新しい方針の解放：50コンボ・目標5回・延長・大入りで解放する（強気の値付けは2回目のクリアで開く）', () => {
     const avail = availablePolicies(emptyMeta());
-    expect(avail).toContain('tsuyoki');
+    expect(avail).not.toContain('tsuyoki');
     for (const id of ['hayakuchi', 'tema', 'yoippari', 'keiki'] as const) expect(avail).not.toContain(id);
     expect(day(emptyMeta(), facts(0, {}, 49))).not.toContain('hayakuchi');
     expect(day(emptyMeta(), facts(0, {}, 50))).toContain('hayakuchi');
