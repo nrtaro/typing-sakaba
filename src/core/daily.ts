@@ -36,10 +36,8 @@ export interface DayRules {
   banquets: { at: number; dish: string }[];
   /** 開店前の仕込み：開店前に自分で振り分ける素材の数（0 は仕込みなし） */
   prepBudget: number;
-  /** よびこみ（通常営業の別ルール）：空席があれば客が早く来て、開店直後から何人か並ぶ */
+  /** 客の呼び込み（手すきで呼ぶ）：待っている注文が1つもなく空席があれば客が早く来て、開店直後から何人か並ぶ */
   callIn: boolean;
-  /** 検討中（測定用）：よびこみを「待っている注文が1つもないとき」だけにする */
-  callInIdle?: boolean;
 }
 
 export const NORMAL_RULES: DayRules = {
@@ -48,8 +46,11 @@ export const NORMAL_RULES: DayRules = {
   shinagire: 0, hiden: 0, deliveryDelay: 0, spoilAfter: null, banquets: [], prepBudget: 0, callIn: false,
 };
 
-/** 通常営業の別ルール「よびこみ」：ふつうのルールに、空席に応じた呼び込みだけを足す */
-export const CALLIN_RULES: DayRules = { ...NORMAL_RULES, callIn: true };
+/**
+ * 通常営業・ひがわりの標準（2026-12-01 ユーザー決定）：決まった間隔に、手すきのときの呼び込みを足す。
+ * 繁盛記（目標を決まった間隔で合わせている）と、れんしゅうは NORMAL_RULES のまま
+ */
+export const STANDARD_RULES: DayRules = { ...NORMAL_RULES, callIn: true };
 
 /** ひでんの・予約の宴会の売上の倍率 */
 export const HIDEN_MULT = 2;
@@ -293,7 +294,7 @@ export function dailyConditions(date: string): Condition[] {
 }
 
 export function rulesFor(conds: Condition[], d: DifficultyId, date = ''): DayRules {
-  const r = { ...NORMAL_RULES };
+  const r = { ...STANDARD_RULES };
   for (const c of conds) c.apply(r, d, date);
   return r;
 }

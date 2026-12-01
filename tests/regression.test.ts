@@ -5,7 +5,7 @@ import { Shop } from '../src/core/shop';
 import { Rng } from '../src/core/rng';
 import { RomajiMatcher } from '../src/core/romaji';
 import { DISHES, DIFFICULTIES, type DifficultyId } from '../src/core/shopConfig';
-import { BANQUET_MULT, CONDITIONS, HIDEN_MULT, NORMAL_RULES, rulesFor, type DayRules } from '../src/core/daily';
+import { BANQUET_MULT, CONDITIONS, HIDEN_MULT, NORMAL_RULES, STANDARD_RULES, rulesFor, type DayRules } from '../src/core/daily';
 import { PAIRS, emptyBuildStats, pairKey } from '../src/core/build';
 import { applyOffer, closeDay, dayPlan, earnedAchievements, emptyMeta, newRun, offersFor, readMeta } from '../src/core/run';
 
@@ -17,9 +17,10 @@ function type(s: Shop, kana: string) {
 describe('通常営業・ひがわりは方針の見直しで変わらない', () => {
   const date = '2026-11-23';
   const cases: [string, DifficultyId, DayRules][] = [
-    ['通常・やさしい', 'easy', NORMAL_RULES],
-    ['通常・ふつう', 'normal', NORMAL_RULES],
-    ['通常・むずかしい', 'hard', NORMAL_RULES],
+    // 通常営業は標準のルール（手すきで呼ぶ、2026-12-01〜）で固定する
+    ['通常・やさしい', 'easy', STANDARD_RULES],
+    ['通常・ふつう', 'normal', STANDARD_RULES],
+    ['通常・むずかしい', 'hard', STANDARD_RULES],
     ['ひがわり・宴会', 'normal', rulesFor([CONDITIONS.banquet], 'normal', date)],
     ['ひがわり・おかわり', 'normal', rulesFor([CONDITIONS.refill], 'normal', date)],
     ['ひがわり・秘伝', 'normal', rulesFor([CONDITIONS.hiden], 'normal', date)],

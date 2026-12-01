@@ -90,9 +90,8 @@ export function drawModeSelect(g: Game) {
       if (i === 0) {
         sc.T('営業時間 3:00', x + w / 2, y + 98, 9, '#f2efe2', 'center');
         // 自己ベストと、そのランク・次のランクまでの額（通常営業は、自分のベストを更新する場所）
-        const callIn = g.settings.callIn;
-        const best = g.store.loadBest(diff.id, callIn);
-        const line = `${diff.name}${callIn ? '・よびこみ' : ''}のベスト ${best ? `${best.score.toLocaleString()}円（${rankFor(best.score, diff).name}）` : '―'}`;
+        const best = g.store.loadBest(diff.id);
+        const line = `${diff.name}のベスト ${best ? `${best.score.toLocaleString()}円（${rankFor(best.score, diff).name}）` : '―'}`;
         sc.T(line, x + w / 2, y + 112, sc.fitSize(line, 8, w - 30, 5.5), '#d9e4cf', 'center');
         const up = best ? nextRank(best.score, diff) : null;
         const next = best ? (up ? `${up.name}まで あと${up.need.toLocaleString()}円` : 'いちばん上のランク！') : 'まずは1回、営業してみよう';

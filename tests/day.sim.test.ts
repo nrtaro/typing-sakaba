@@ -90,7 +90,8 @@ export function playDay(seed: number, kps: number, missRate = 0.04, diffId: Diff
 }
 
 describe('一日のバランス', () => {
-  it.each(DIFFICULTIES.map((d) => [d.name, d.id]))('%s：技能別のスコア（参考表示）と、速いほど高得点', (_n, id) => {
+  // 1つの難易度で20日分回すので、全部のテストを並べて流すときは5秒を越えることがある
+  it.each(DIFFICULTIES.map((d) => [d.name, d.id]))('%s：技能別のスコア（参考表示）と、速いほど高得点', { timeout: 60000 }, (_n, id) => {
     const diff = difficultyOf(id as DifficultyId);
     const rows: Record<string, unknown> = {};
     const avg: Record<number, number> = {};

@@ -1,14 +1,15 @@
-// よびこみ：空席があれば客が早く来る、通常営業の別ルール
+// 客の呼び込み（手すきで呼ぶ）：通常営業・ひがわりの標準。待っている注文が1つもなく、空席があれば客が早く来る。繁盛記・れんしゅうは決まった間隔のまま
 import { describe, expect, it } from 'vitest';
 import { Shop } from '../src/core/shop';
 import { Rng } from '../src/core/rng';
 import { DIFFICULTIES, CALLIN_EVERY_MULT, CALLIN_EVERY_MULT_MANY, CALLIN_OPEN_GUESTS } from '../src/core/shopConfig';
-import { NORMAL_RULES, CALLIN_RULES } from '../src/core/daily';
+import { NORMAL_RULES, STANDARD_RULES, rulesFor, CONDITIONS } from '../src/core/daily';
+import { dayPlan, emptyMeta, newRun } from '../src/core/run';
 import { DISHES } from '../src/core/shopConfig';
 
 /** 席を毎コマ空けたまま（すぐ帰す）seconds 秒進めて、来た客の数を数える */
 function arrivals(callIn: boolean, seconds: number, keepFull = false) {
-  const s = new Shop(new Rng(5), DIFFICULTIES[1], callIn ? CALLIN_RULES : NORMAL_RULES);
+  const s = new Shop(new Rng(5), DIFFICULTIES[1], callIn ? STANDARD_RULES : NORMAL_RULES);
   let n = 0;
   for (let t = 0; t < seconds * 60; t++) {
     s.update(1 / 60);
@@ -23,12 +24,12 @@ describe('よびこみのルール', () => {
   it('値：空席があるときの来店間隔は×0.5、開店直後に3人', () => {
     expect(CALLIN_EVERY_MULT).toBe(0.5);
     expect(CALLIN_OPEN_GUESTS).toBe(3);
-    expect(CALLIN_RULES.callIn).toBe(true);
+    expect(STANDARD_RULES.callIn).toBe(true);
     expect(NORMAL_RULES.callIn).toBe(false);
   });
 
   it('開店直後に3人が並んでいる（ふつうのルールは0人）', () => {
-    expect(new Shop(new Rng(5), DIFFICULTIES[1], CALLIN_RULES).queue).toHaveLength(3);
+    expect(new Shop(new Rng(5), DIFFICULTIES[1], STANDARD_RULES).queue).toHaveLength(3);
     expect(new Shop(new Rng(5), DIFFICULTIES[1], NORMAL_RULES).queue).toHaveLength(0);
   });
 
@@ -42,7 +43,7 @@ describe('よびこみのルール', () => {
 
   it('空席が1つだけなら、およそ2倍（×0.5）', () => {
     const run = (callIn: boolean) => {
-      const s = new Shop(new Rng(5), DIFFICULTIES[1], callIn ? CALLIN_RULES : NORMAL_RULES);
+      const s = new Shop(new Rng(5), DIFFICULTIES[1], callIn ? STANDARD_RULES : NORMAL_RULES);
       s.queue.length = 0;
       let n = 0;
       for (let t = 0; t < 60 * 60; t++) {
@@ -61,7 +62,7 @@ describe('よびこみのルール', () => {
   });
 
   it('満席のあいだは早まらない（列が先に埋まるだけ）', () => {
-    const s = new Shop(new Rng(5), DIFFICULTIES[1], CALLIN_RULES);
+    const s = new Shop(new Rng(5), DIFFICULTIES[1], STANDARD_RULES);
     for (const i of s.seats.keys()) s.seats[i] = { id: 900 + i, dish: s.queue[0].dish, look: 0, wait: 999, maxWait: 999, state: 'wait', t: 0, lack: 0 };
     s.queue.length = 0;
     const n = new Shop(new Rng(5), DIFFICULTIES[1], NORMAL_RULES);
@@ -92,53 +93,42 @@ function game() {
   }) as unknown as Game;
   return { g, store };
 }
-const key = (k: string) => ({ key: k, repeat: false, preventDefault() {}, ctrlKey: false, metaKey: false, altKey: false, isComposing: false }) as unknown as KeyboardEvent;
-const rec = (score: number) => ({ score, served: 1, maxCombo: 1, angry: 0, kps: 1, accuracy: 1, finishedAt: '' });
 
-describe('よびこみの選び方と記録', () => {
-  it('はじめは「なし」。難易度の画面で「よびこみ」と打つと切り替わり、保存される', () => {
-    const { g, store } = game();
-    expect(g.settings.callIn).toBe(false);
-    const item = g.menuItems().find((it) => it.kana === 'よびこみ');
-    expect(item?.text).toBe('よびこみ：なし');
-    item!.act();
-    expect(g.settings.callIn).toBe(true);
-    expect(store.loadSettings().callIn).toBe(true);
-    expect(g.menuItems().find((it) => it.kana === 'よびこみ')?.text).toBe('よびこみ：あり');
+describe('通常営業・ひがわりの標準（手すきで呼ぶ）', () => {
+  it('待っている注文があるあいだは早めない（遅い人の店は、決まった間隔と同じ）', () => {
+    const run = (rules: typeof NORMAL_RULES) => {
+      const s = new Shop(new Rng(5), DIFFICULTIES[1], rules);
+      s.queue.length = 0;
+      let n = 0;
+      for (let t = 0; t < 60 * 60; t++) {
+        // 席0には、いつも待っている客がいる。ほかの席は毎コマ空ける
+        s.seats.fill(null);
+        s.seats[0] = { id: 999, dish: DISHES[0], look: 0, wait: 999, maxWait: 999, state: 'wait', t: 0, lack: 0 };
+        s.update(1 / 60);
+        for (const ev of s.drainEvents()) if (ev.type === 'arrive') n++;
+        s.queue.length = 0;
+      }
+      return n;
+    };
+    expect(run(STANDARD_RULES)).toBe(run(NORMAL_RULES));
   });
 
-  it('Tab でも切り替わる', () => {
+  it('通常営業は標準のルールで開店する。切り替えの札はない', () => {
     const { g } = game();
-    g.onKey(key('Tab'));
-    expect(g.settings.callIn).toBe(true);
-  });
-
-  it('ひがわりでは出さず、ルールにも入れない', () => {
-    const { g } = game();
-    g.settings.callIn = true;
-    g.settings.playMode = 'daily';
     expect(g.menuItems().some((it) => it.kana === 'よびこみ')).toBe(false);
     g.start('normal');
-    expect(g.session!.rules.callIn).toBe(false);
-  });
-
-  it('通常営業で「あり」なら、よびこみのルールで開店する', () => {
-    const { g } = game();
-    g.settings.callIn = true;
-    g.start('normal');
     expect(g.session!.rules.callIn).toBe(true);
-    g.settings.callIn = false;
-    g.start('normal');
-    expect(g.session!.rules.callIn).toBe(false);
   });
 
-  it('自己ベストは、ふつうのルールとよびこみで別々に残す', () => {
-    const { store } = game();
-    store.record(rec(5000), 'normal');
-    expect(store.record(rec(3000), 'normal', true)).toBe(true);
-    expect(store.loadBest('normal')!.score).toBe(5000);
-    expect(store.loadBest('normal', true)!.score).toBe(3000);
-    expect(store.record(rec(9000), 'normal', true)).toBe(true);
-    expect(store.loadBest('normal')!.score).toBe(5000);
+  it('ひがわりも標準のルール（お題はその上に重ねる）', () => {
+    expect(rulesFor([CONDITIONS.banquet], 'normal', '2026-12-02').callIn).toBe(true);
+  });
+
+  it('繁盛記とれんしゅうは、決まった間隔のまま', () => {
+    const meta = emptyMeta();
+    expect(dayPlan(newRun(meta, 1, 'r'), meta).rules.callIn).toBe(false);
+    const { g } = game();
+    g.startTutorial();
+    expect(g.session!.rules.callIn).toBe(false);
   });
 });

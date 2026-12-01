@@ -93,7 +93,7 @@ export function drawResult(g: Game) {
   }
   // 通常営業で更新しなかったときは、自己ベストまであといくらかを見せる（通常営業は、自分のベストを更新する場所）
   if (!daily && !r.best && age > 2.3) {
-    const best = g.store.loadBest(r.difficultyId, g.settings.callIn);
+    const best = g.store.loadBest(r.difficultyId);
     if (best) sc.T(`自己ベスト ${best.score.toLocaleString()}円まで あと${(best.score - r.score).toLocaleString()}円`, LW / 2, 116, 9, C.cream2, 'center', ease((age - 2.3) / 0.25));
   }
   // 成績：左から順に浮かび上がる

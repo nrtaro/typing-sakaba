@@ -121,19 +121,12 @@ describe('営業中の記録と比べ', () => {
     expect(g.paceDiff()).not.toBeNull();
   });
 
-  it('ひがわりでは比べない（よびこみは、よびこみのベストと比べる）', () => {
+  it('ひがわりでは比べない', () => {
     const { g, store } = game();
     store.record(rec(9000, [100]), 'normal');
     g.settings.playMode = 'daily';
     open(g);
-    expect(g.paceDiff()).toBeNull();
-    g.settings.playMode = 'normal';
-    g.settings.callIn = true;
-    open(g);
-    expect(g.paceDiff()).toBeNull();
-    store.record(rec(5000, [100]), 'normal', true);
-    open(g);
     g.session!.shop.score = 10;
-    expect(g.paceDiff()).not.toBeNull();
+    expect(g.paceDiff()).toBeNull();
   });
 });

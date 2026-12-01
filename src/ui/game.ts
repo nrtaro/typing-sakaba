@@ -57,7 +57,7 @@ import type { DailyBoard, RankReceipt } from '../core/ranking';
 import { RankingClient } from './rankingClient';
 import { openRankingName } from './rankingName';
 import { shareUrl } from './share';
-import { dailyConditions, defaultPrep, jstDate, prepCap, rulesFor, NORMAL_RULES, CALLIN_RULES, type Condition, type DayRules } from '../core/daily';
+import { dailyConditions, defaultPrep, jstDate, prepCap, rulesFor, NORMAL_RULES, STANDARD_RULES, type Condition, type DayRules } from '../core/daily';
 import { policyOf } from '../core/build';
 import { DAY_LENGTH, DIFFICULTIES, GAME_TITLE, INGREDIENT_ORDER, difficultyOf, rankFor, type Difficulty, type DifficultyId, type IngredientId } from '../core/shopConfig';
 import { drawVolume, drawMenu, drawMenuScreen, drawImeHint, drawClickHint } from './screens/common';
@@ -308,8 +308,6 @@ export class Game {
       case 'difficulty':
         return [
           ...DIFFICULTIES.map((d) => ({ text: d.name, kana: d.kana, act: () => (this.settings.playMode === 'daily' ? this.openDaily(d.id) : this.start(d.id)) })),
-          // 通常営業だけの別ルール：空席があれば客が早く来る（記録は別に残す）
-          ...(this.settings.playMode === 'daily' ? [] : [{ text: `よびこみ：${this.settings.callIn ? 'あり' : 'なし'}`, kana: 'よびこみ', act: () => this.toggleCallIn() }]),
           { text: 'もどる', kana: 'もどる', act: () => { this.mode = 'modeSelect'; } },
         ];
       case 'daily':
@@ -1089,14 +1087,6 @@ export class Game {
     this.hitstop = Math.max(this.hitstop, hitstopFor(ev) * (this.hitstopScale ?? 1));
   }
 
-  /** 通常営業の別ルール「よびこみ」を切り替えて保存する */
-  toggleCallIn() {
-    this.settings.callIn = !this.settings.callIn;
-    this.store.saveSettings(this.settings);
-    this.menu.reset();
-    this.sound.select();
-  }
-
   /** 一時停止から、同じ難易度（ひがわりなら同じお題）で営業をやり直す。数えは短くする */
   retry() {
     // ひがわりで日付が変わっていたら、前の日のお題では開店しない（送れないため）。今日のお題の画面へ
@@ -1116,7 +1106,7 @@ export class Game {
       const date = jstDate();
       this.daily = { date, conds: dailyConditions(date) };
     }
-    const rules = this.daily ? rulesFor(this.daily.conds, difficulty, this.daily.date) : this.settings.callIn ? CALLIN_RULES : NORMAL_RULES;
+    const rules = this.daily ? rulesFor(this.daily.conds, difficulty, this.daily.date) : STANDARD_RULES;
     this.seed = (this.seed * 1103515245 + 12345) >>> 0;
     // 開店前の仕込みの日は、振り分けたとおりの在庫で開店する
     if (rules.prepBudget > 0 && !this.prep) this.prep = { key: `${this.daily?.date}:${difficulty}`, alloc: defaultPrep(rules), sel: 0, changed: null, changedAt: -10 };
@@ -1133,7 +1123,7 @@ export class Game {
     this.countdown = countdown;
     this.hitstop = 0;
     this.pace = [];
-    this.paceBest = this.daily ? null : this.store.loadBest(difficulty, rules.callIn);
+    this.paceBest = this.daily ? null : this.store.loadBest(difficulty);
     this.goShown = 0;
     this.sound.stop();
     this.sound.count(Math.ceil(countdown));
@@ -1248,7 +1238,6 @@ export class Game {
       this.fukubikiKey(k);
       return;
     }
-    if (this.mode === 'difficulty' && k === 'Tab' && this.settings.playMode !== 'daily') { e.preventDefault(); this.toggleCallIn(); return; }
     if (this.mode === 'run' && (k.startsWith('Arrow') || k === 'Enter' || k === 'Tab') && this.runUI?.key(k)) { e.preventDefault(); return; }
     if (this.mode === 'settings' && this.settingsView && k.startsWith('Arrow')) {
       e.preventDefault();
@@ -1509,8 +1498,7 @@ export class Game {
     };
     const diff = shop.difficulty;
     // ひがわりの記録は日付×難易度ごと。通常営業の自己ベストとは混ぜない
-    const callIn = !this.daily && session.rules.callIn;
-    const best = this.daily ? this.store.recordDaily(rec, this.daily.date, diff.id) : this.store.record(rec, diff.id, callIn);
+    const best = this.daily ? this.store.recordDaily(rec, this.daily.date, diff.id) : this.store.record(rec, diff.id);
     const rank = rankFor(rec.score, diff);
     // ランキングでは、サーバーがこの記録どおりに営業をやり直して成績を確かめる
     const play = { seed: session.seed, record: session.record, prep: session.rules.prepBudget > 0 && this.prep ? { ...this.prep.alloc } : null };
@@ -1521,7 +1509,7 @@ export class Game {
     let pullable = false;
     try { ({ unlocked, credited, coins } = this.store.recordPlay(this.playFacts(session))); } catch { unlocked = []; }
     try { pullable = canPull(this.store.loadCollection()); } catch { pullable = false; }
-    this.result = { ...rec, best, rank: rank.name, title: rank.title, trips: sum.trips, difficulty: callIn ? `${diff.name}・よびこみ` : diff.name, difficultyId: diff.id, daily: this.daily, play, unlocked, credited, coins, canPull: pullable };
+    this.result = { ...rec, best, rank: rank.name, title: rank.title, trips: sum.trips, difficulty: diff.name, difficultyId: diff.id, daily: this.daily, play, unlocked, credited, coins, canPull: pullable };
     this.submission = { state: 'idle', receipt: null, message: '' };
     this.mode = 'result';
     this.menu.reset();
