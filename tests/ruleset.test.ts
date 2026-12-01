@@ -46,8 +46,9 @@ describe('点検：版の切り替わりより前の記録は確かめない', (
     const row = realRow(since + 10);
     expect(auditRow({ ...row, score: row.score + 30 }, since).status).toBe('mismatch');
   });
-  it('切り替わりの時刻が決まっていない（公開前）うちは、どれも確かめない', () => {
-    expect(RULESET_SINCE).toBeNull();
-    expect(auditRow(realRow(since)).status).toBe('old');
+  it('切り替わりの時刻は、公開したとき（2026-12-01）に決めた。それより前の記録は確かめず、時刻が決まっていなければどれも確かめない', () => {
+    expect(RULESET_SINCE).toBeGreaterThan(1_764_000_000);
+    expect(auditRow(realRow(RULESET_SINCE! - 1)).status).toBe('old');
+    expect(auditRow(realRow(since), null).status).toBe('old');
   });
 });

@@ -31,7 +31,7 @@ export type AuditResult = { id: number; name: string; score: number; status: 'ok
  * 公開するときに、公開した時刻を入れる。null のあいだ（公開前）は、どの記録も確かめない。
  * 公開のあとに届く古い版の送信は、送信の受け付け（validation.ts の ruleset）ではじいている
  */
-export const RULESET_SINCE: number | null = null;
+export const RULESET_SINCE: number | null = 1796125035;
 
 function readPrep(text: string | null): Record<IngredientId, number> | null | undefined {
   if (text === null) return null;
