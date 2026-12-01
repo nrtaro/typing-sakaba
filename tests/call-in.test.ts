@@ -2,8 +2,9 @@
 import { describe, expect, it } from 'vitest';
 import { Shop } from '../src/core/shop';
 import { Rng } from '../src/core/rng';
-import { DIFFICULTIES, CALLIN_EVERY_MULT, CALLIN_OPEN_GUESTS } from '../src/core/shopConfig';
+import { DIFFICULTIES, CALLIN_EVERY_MULT, CALLIN_EVERY_MULT_MANY, CALLIN_OPEN_GUESTS } from '../src/core/shopConfig';
 import { NORMAL_RULES, CALLIN_RULES } from '../src/core/daily';
+import { DISHES } from '../src/core/shopConfig';
 
 /** 席を毎コマ空けたまま（すぐ帰す）seconds 秒進めて、来た客の数を数える */
 function arrivals(callIn: boolean, seconds: number, keepFull = false) {
@@ -31,11 +32,32 @@ describe('よびこみのルール', () => {
     expect(new Shop(new Rng(5), DIFFICULTIES[1], NORMAL_RULES).queue).toHaveLength(0);
   });
 
-  it('空席があれば、ふつうのおよそ2倍の速さで客が来る', () => {
+  it('空席が2つ以上あれば、ふつうのおよそ3倍の速さで客が来る（【空席が2つ以上のときの来店間隔の倍率】×0.33）', () => {
+    expect(CALLIN_EVERY_MULT_MANY).toBe(0.33);
     const normal = arrivals(false, 40);
     const call = arrivals(true, 40) - CALLIN_OPEN_GUESTS;
-    expect(call / normal).toBeGreaterThan(1.6);
-    expect(call / normal).toBeLessThan(2.5);
+    expect(call / normal).toBeGreaterThan(2.4);
+    expect(call / normal).toBeLessThan(3.8);
+  });
+
+  it('空席が1つだけなら、およそ2倍（×0.5）', () => {
+    const run = (callIn: boolean) => {
+      const s = new Shop(new Rng(5), DIFFICULTIES[1], callIn ? CALLIN_RULES : NORMAL_RULES);
+      s.queue.length = 0;
+      let n = 0;
+      for (let t = 0; t < 60 * 60; t++) {
+        // 席は1つだけ空け、ほかは埋めておく。来た客はすぐ帰す
+        for (let i = 1; i < s.seats.length; i++) s.seats[i] = s.seats[i] ?? { id: 900 + i, dish: s.queue[0]?.dish ?? DISHES[0], look: 0, wait: 999, maxWait: 999, state: 'eat', t: 999, lack: 0 };
+        s.seats[0] = null;
+        s.update(1 / 60);
+        for (const ev of s.drainEvents()) if (ev.type === 'arrive') n++;
+        s.queue.length = 0;
+      }
+      return n;
+    };
+    const ratio = run(true) / run(false);
+    expect(ratio).toBeGreaterThan(1.6);
+    expect(ratio).toBeLessThan(2.5);
   });
 
   it('満席のあいだは早まらない（列が先に埋まるだけ）', () => {

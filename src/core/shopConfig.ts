@@ -182,6 +182,8 @@ export const DAY_LENGTH = PHASES.reduce((a, p) => a + p.length, 0);
 
 /** 【空席があるときの来店間隔の倍率】よびこみのルールで、空席があって列が空のときに次の客が来るまでの間隔に掛ける */
 export const CALLIN_EVERY_MULT = 0.5;
+/** 【空席が2つ以上のときの来店間隔の倍率】よびこみで、空席が2つ以上あるとき（速く打つ人の朝の待ちを減らす） */
+export const CALLIN_EVERY_MULT_MANY = 0.33;
 /** 【開店直後に入る客】よびこみのルールで、開店したときに並んでいる客の数 */
 export const CALLIN_OPEN_GUESTS = 3;
 

@@ -38,6 +38,8 @@ export interface DayRules {
   prepBudget: number;
   /** よびこみ（通常営業の別ルール）：空席があれば客が早く来て、開店直後から何人か並ぶ */
   callIn: boolean;
+  /** 検討中（測定用）：よびこみを「待っている注文が1つもないとき」だけにする */
+  callInIdle?: boolean;
 }
 
 export const NORMAL_RULES: DayRules = {

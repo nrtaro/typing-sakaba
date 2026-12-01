@@ -1,14 +1,16 @@
-// よびこみの測定：速く打つ人が「作れる注文がない」時間と売上（npx vitest run tests/callin.sim.test.ts --silent=false）
+// よびこみの測定：3つの形（決まった間隔／空席があれば呼ぶ／待っている注文がないときだけ呼ぶ）で、待ち時間・売上・怒った客を比べる
+// npx vitest run tests/callin.sim.test.ts --silent=false
 import { it } from 'vitest';
 import { botPlay } from './bot';
-import { NORMAL_RULES, CALLIN_RULES } from '../src/core/daily';
-import { PHASES } from '../src/core/shopConfig';
+import { NORMAL_RULES, CALLIN_RULES, type DayRules } from '../src/core/daily';
 import type { DifficultyId } from '../src/core/shopConfig';
 
-function measure(diff: DifficultyId, kps: number, callIn: boolean, seeds = 12) {
+const FORMS: [string, DayRules][] = [['決まった間隔', NORMAL_RULES], ['空席で呼ぶ', CALLIN_RULES], ['手すきで呼ぶ', { ...CALLIN_RULES, callInIdle: true }]];
+
+function measure(diff: DifficultyId, kps: number, rules: DayRules, seeds = 12) {
   let idle = 0, open = 0, idleMorning = 0, morning = 0, score = 0, served = 0, angry = 0;
   for (let seed = 1; seed <= seeds; seed++) {
-    const s = botPlay(seed, diff, callIn ? CALLIN_RULES : NORMAL_RULES, kps, null, (ss) => {
+    const s = botPlay(seed, diff, rules, kps, null, (ss) => {
       if (ss.trip) return;
       const shop = ss.shop;
       const can = shop.seats.some((g) => g?.state === 'wait' && !shop.canMake(g.dish).length);
@@ -22,15 +24,14 @@ function measure(diff: DifficultyId, kps: number, callIn: boolean, seeds = 12) {
 }
 
 it('よびこみの測定', () => {
-  void PHASES;
-  const rows: string[] = ['難易度 打/秒 ルール | 作れる注文なし(全体/朝) | 売上 | 皿 | 怒り'];
+  const rows: string[] = ['難易度 打/秒 形 | 作れる注文なし(全体/朝) | 売上 | 皿 | 怒り'];
   for (const diff of ['easy', 'normal', 'hard'] as DifficultyId[]) {
-    for (const kps of [3, 5, 7, 9, 12]) {
-      for (const callIn of [false, true]) {
-        const m = measure(diff, kps, callIn);
-        rows.push(`${diff} ${kps} ${callIn ? 'よびこみ' : 'ふつう'} | ${(m.idle * 100).toFixed(0)}% / ${(m.idleMorning * 100).toFixed(0)}% | ${m.score} | ${m.served} | ${m.angry}`);
+    for (const kps of [2, 3, 5, 7, 9, 12]) {
+      for (const [name, rules] of FORMS) {
+        const m = measure(diff, kps, rules);
+        rows.push(`${diff} ${kps} ${name} | ${(m.idle * 100).toFixed(0)}% / ${(m.idleMorning * 100).toFixed(0)}% | ${m.score} | ${m.served} | ${m.angry}`);
       }
     }
   }
   console.log(rows.join('\n'));
-}, 600_000);
+}, 1_200_000);
