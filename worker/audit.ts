@@ -20,9 +20,18 @@ export interface ScoreRow {
   seed: number | null;
   record: string | null;
   prep: string | null;
+  /** 保存した時刻（UNIX 秒） */
+  created_at: number;
 }
 
-export type AuditResult = { id: number; name: string; score: number; status: 'ok' | 'mismatch' | 'noRecord'; reason?: string };
+export type AuditResult = { id: number; name: string; score: number; status: 'ok' | 'mismatch' | 'noRecord' | 'old'; reason?: string };
+
+/**
+ * 今のルールの版（RULESET）を公開した時刻（UNIX 秒）。これより前に保存された記録は、前の版で遊ばれたので、今の版では確かめない（「旧版」）。
+ * 公開するときに、公開した時刻を入れる。null のあいだ（公開前）は、どの記録も確かめない。
+ * 公開のあとに届く古い版の送信は、送信の受け付け（validation.ts の ruleset）ではじいている
+ */
+export const RULESET_SINCE: number | null = null;
 
 function readPrep(text: string | null): Record<IngredientId, number> | null | undefined {
   if (text === null) return null;
@@ -35,9 +44,10 @@ function readPrep(text: string | null): Record<IngredientId, number> | null | un
   }
 }
 
-export function auditRow(row: ScoreRow): AuditResult {
+export function auditRow(row: ScoreRow, since: number | null = RULESET_SINCE): AuditResult {
   const base = { id: row.id, name: row.name, score: row.score };
   if (row.seed === null || row.record === null) return { ...base, status: 'noRecord' };
+  if (since === null || !(row.created_at >= since)) return { ...base, status: 'old' };
   const prep = readPrep(row.prep);
   if (prep === undefined) return { ...base, status: 'mismatch', reason: '仕込みの振り分けを読み取れない' };
   const s: ScoreSubmission = {

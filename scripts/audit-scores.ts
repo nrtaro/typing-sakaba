@@ -27,11 +27,11 @@ if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !difficulties.every((d) => /^(easy|norm
 }
 
 const LABEL: Record<string, string> = { easy: 'やさしい', normal: 'ふつう', hard: 'むずかしい' };
-const STATUS = { ok: '一致', mismatch: '一致しない', noRecord: '記録なし（段階6より前の送信）' };
+const STATUS = { ok: '一致', mismatch: '一致しない', noRecord: '記録なし（段階6より前の送信）', old: '旧版の記録（今の版では確かめない）' };
 const bad: number[] = [];
 
 for (const difficulty of difficulties) {
-  const sql = `SELECT id, date, difficulty, name, score, served, max_combo, angry, accuracy, kps, seed, record, prep
+  const sql = `SELECT id, date, difficulty, name, score, served, max_combo, angry, accuracy, kps, seed, record, prep, created_at
     FROM scores WHERE date = '${date}' AND difficulty = '${difficulty}' ORDER BY score DESC, created_at, player LIMIT ${top}`;
   const out = execSync(`npx wrangler d1 execute typing-sakaba ${where} --json --command "${sql.replace(/\s+/g, ' ')}"`, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
   const rows = (JSON.parse(out) as { results: ScoreRow[] }[])[0]?.results ?? [];

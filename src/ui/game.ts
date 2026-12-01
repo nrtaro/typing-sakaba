@@ -2,7 +2,7 @@ import { ITEMS, LINKS, SERIES, PULL_PRICE, canPull, exchange, itemById, owns, pu
 import { StickerArt, sheetUrl, stickerUrl } from './stickerArt';
 import { drawFukubiki, FUKUBIKI_ANIM, FUKUBIKI_ART, SPIN_END, ROLL_END, RISE_END } from './screens/fukubiki';
 import { drawSettings, SETTING_ROWS } from './screens/settings';
-import { readDecoration, type Decoration } from '../core/ranking';
+import { RULESET, readDecoration, type Decoration } from '../core/ranking';
 import { C } from './palette';
 import { Screen, LW } from './screen';
 import { Sound, VOLUME_NAMES } from './audio';
@@ -951,7 +951,7 @@ export class Game {
         accuracy: result.accuracy, kps: result.kps, conds: result.daily.conds.map(c => c.id),
         // サーバーがこの記録どおりに営業をやり直して、成績を確かめる
         seed: result.play.seed, record: result.play.record, prep: result.play.prep,
-        decoration: this.currentDecoration(),
+        decoration: this.currentDecoration(), ruleset: RULESET,
       }, token);
       if (this.result !== result || this.mode !== 'result') return;
       this.submission = { state: 'sent', receipt, message: '' };

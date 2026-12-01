@@ -1,5 +1,5 @@
 import { BANQUET_MULT, HIDEN_MULT, dailyConditions, jstDate, rulesFor } from '../src/core/daily';
-import { normalizeRankingName, PLAYER_ID, readDecoration, type Decoration, RECORD_FORMAT, RECORD_MAX, type ScoreSubmission } from '../src/core/ranking';
+import { normalizeRankingName, PLAYER_ID, readDecoration, type Decoration, RECORD_FORMAT, RECORD_MAX, RULESET, type ScoreSubmission } from '../src/core/ranking';
 import { DISHES, INGREDIENT_ORDER, SHOP, type DifficultyId, type IngredientId } from '../src/core/shopConfig';
 
 const SCORE_LIMIT: Record<DifficultyId, number> = { easy: 60000, normal: 100000, hard: 120000 };
@@ -63,6 +63,8 @@ export function validateSubmission(input: unknown, now = new Date()): Validation
   if (!input || typeof input !== 'object' || Array.isArray(input)) return invalid('記録を読み取れませんでした');
   const v = input as Record<string, unknown>;
   if (!isBoardDate(v.date) || !submissionDate(v.date, now)) return invalid('この日の送信は終了しました。今日のお題で遊んでください');
+  // 古い版のまま開いていたタブからの送信は、今の版ではやり直せないので受け付けない
+  if (v.ruleset !== RULESET) return invalid('ゲームが新しくなりました。ページを読み込み直して、今日のお題でもう一度遊んでください');
   if (!isDifficulty(v.difficulty)) return invalid('難易度を確かめてください');
   const name = normalizeRankingName(v.name);
   if (!name) return invalid('名前は1〜10文字で入力してください（使えない文字や言葉があります）');
@@ -98,6 +100,6 @@ export function validateSubmission(input: unknown, now = new Date()): Validation
     date: v.date, difficulty: v.difficulty, name, player: v.player.toLowerCase(),
     score: v.score, served: v.served, maxCombo: v.maxCombo, angry: v.angry,
     accuracy: v.accuracy, kps: v.kps, conds: expected, seed: v.seed, record: v.record, prep,
-    decoration: readDecoration(v.decoration),
+    decoration: readDecoration(v.decoration), ruleset: RULESET,
   } };
 }

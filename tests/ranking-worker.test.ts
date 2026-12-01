@@ -6,7 +6,7 @@ import { dailyConditions, defaultPrep, jstDate, rulesFor } from '../src/core/dai
 import { botPlay } from './bot';
 import { checkTurnstile } from '../worker/turnstile';
 import { auditRow, type ScoreRow } from '../worker/audit';
-import type { ScoreSubmission } from '../src/core/ranking';
+import { RULESET, type ScoreSubmission } from '../src/core/ranking';
 import worker from '../worker/index';
 import { readBoard, submitScore } from '../worker/repository';
 
@@ -43,7 +43,7 @@ const player = (n: number) => `12345678-1234-4123-8123-${String(n).padStart(12, 
 function score(n = 1, points = 1000): ScoreSubmission {
   return { date: jstDate(), difficulty: 'normal', name: `店主${n}`, player: player(n), score: points,
     served: 30, maxCombo: 20, angry: 0, accuracy: 1, kps: 5, conds: dailyConditions(jstDate()).map(c => c.id),
-    seed: 1, record: '', prep: null };
+    seed: 1, record: '', prep: null, ruleset: RULESET };
 }
 /** 今日のお題で実際にボットが遊んだ記録（サーバーがやり直して確かめられる本物の記録） */
 const plays = new Map<number, ScoreSubmission>();
@@ -57,7 +57,7 @@ function realScore(n = 1): ScoreSubmission {
   const m = s.summary();
   const value: ScoreSubmission = { date, difficulty: 'normal', name: `店主${n}`, player: player(n),
     score: m.score, served: m.served, maxCombo: m.maxCombo, angry: m.angry, accuracy: m.accuracy, kps: m.kps,
-    conds: dailyConditions(date).map(c => c.id), seed: 100 + n, record: s.record, prep };
+    conds: dailyConditions(date).map(c => c.id), seed: 100 + n, record: s.record, prep, ruleset: RULESET };
   plays.set(n, value);
   return { ...value };
 }
@@ -210,8 +210,8 @@ describe('記録を残して、あとから手元で確かめる', () => {
     expect((await worker.fetch(post({ ...realScore(2), score: realScore(2).score + 30 }), env)).status).toBe(200);
     const [a, b] = rows(sqlite);
     expect(a).toMatchObject({ seed: real.seed, record: real.record, prep: real.prep ? JSON.stringify(real.prep) : null });
-    expect(auditRow(a).status).toBe('ok');
-    expect(auditRow(b)).toMatchObject({ status: 'mismatch', reason: '遊んだ記録と成績が一致しませんでした' });
+    expect(auditRow(a, 0).status).toBe('ok');
+    expect(auditRow(b, 0)).toMatchObject({ status: 'mismatch', reason: '遊んだ記録と成績が一致しませんでした' });
   });
 
   it('段階6より前の記録は「記録なし」。低い記録では、残した記録を書き換えない', async () => {
@@ -220,7 +220,7 @@ describe('記録を残して、あとから手元で確かめる', () => {
     await submitScore(db, { ...score(1, 300), seed: 8, record: '7b' }, 'ip', 1001);
     expect(rows(sqlite)[0]).toMatchObject({ score: 500, seed: 9, record: '5a' });
     sqlite.exec('UPDATE scores SET seed = NULL, record = NULL');
-    expect(auditRow(rows(sqlite)[0]).status).toBe('noRecord');
+    expect(auditRow(rows(sqlite)[0], 0).status).toBe('noRecord');
   });
 });
 

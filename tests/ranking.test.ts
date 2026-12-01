@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dailyConditions } from '../src/core/daily';
-import { normalizeRankingName, readDecoration } from '../src/core/ranking';
+import { RULESET, normalizeRankingName, readDecoration } from '../src/core/ranking';
 import { SaveStore, type KeyValueStore } from '../src/core/save';
 import { validateSubmission } from '../worker/validation';
 
@@ -10,7 +10,7 @@ function score(overrides: Record<string, unknown> = {}) {
     date: '2026-11-07', difficulty: 'normal', name: ' おやじ ',
     player: '12345678-1234-4123-8123-123456789abc', score: 18000, served: 35,
     maxCombo: 20, angry: 2, accuracy: 0.98, kps: 5,
-    conds: dailyConditions('2026-11-07').map(c => c.id), seed: 1, record: '12a0B', prep: null, ...overrides,
+    conds: dailyConditions('2026-11-07').map(c => c.id), seed: 1, record: '12a0B', prep: null, ruleset: RULESET, ...overrides,
   };
 }
 

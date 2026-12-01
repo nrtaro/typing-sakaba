@@ -20,7 +20,15 @@ export interface ScoreSubmission {
   prep: Record<IngredientId, number> | null;
   /** 段階6：付けている二つ名とプレート（古い版の送信にはない） */
   decoration?: Decoration;
+  /** ルールの版（お客の来かた・料理の選び方など、やり直しの結果を変える決まりの版）。今の版と違う送信は受け付けない */
+  ruleset?: number;
 }
+
+/**
+ * 【ルールの版】やり直しの結果が変わる変更（客の来かた・料理・ミニゲームの言葉など）を公開するたびに1つ上げる。
+ * 2：2026-12 の全体の見直し（手すきで呼ぶ、料理96品、言葉の追加、ヒットストップ）
+ */
+export const RULESET = 2;
 
 /** 入力の記録の長さの上限（とても速い人が3分打ち続けても届かない長さ） */
 export const RECORD_MAX = 30000;
