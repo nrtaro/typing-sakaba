@@ -17,6 +17,12 @@ import { CandidateInput } from '../core/candidates';
 import { PlaySession, TICK, type SessionTrip } from '../core/session';
 import { Shop, type ServeEvent } from '../core/shop';
 import { duckFor, firstOnly, hitstopFor } from './serveFeel';
+/** 開発中だけ、URL の ?hitstop=0|1|2 でヒットストップの倍率を決める（公開版と、指定がないときは 1） */
+function devHitstopScale(): number {
+  if (!import.meta.env.DEV || typeof location === 'undefined') return 1;
+  const v = Number(new URLSearchParams(location.search).get('hitstop') ?? '1');
+  return Number.isFinite(v) && v >= 0 ? Math.min(v, 4) : 1;
+}
 /** ヒットストップの間の絵の進み（1＝ふだん。ほぼ止めて、手応えの一瞬を見せる） */
 const HITSTOP_VIEW_RATE = 0.1;
 import { Rng, randomSeed } from '../core/rng';
@@ -169,6 +175,8 @@ export class Game {
   countdown = 0;
   /** 提供の瞬間に止めている残りの秒数（この間は営業の刻みを進めない。キーは受け付ける） */
   hitstop = 0;
+  /** 開発中だけ：ヒットストップの倍率（URL の ?hitstop=0|1|2、または F8 で切り替えて見比べる。公開版では常に 1） */
+  hitstopScale = devHitstopScale();
   /** 通常営業：この営業の10秒ごとの売上（自己ベストになったら一緒に残す） */
   pace: number[] = [];
   /** 比べる自己ベスト（ひがわり・れんしゅう・繁盛記、まだベストがないときは null） */
@@ -1009,7 +1017,7 @@ export class Game {
 
   /** 提供の瞬間に、皿の大きさに合わせて止める（重なったら長いほう） */
   hitstopServe(ev: ServeEvent) {
-    this.hitstop = Math.max(this.hitstop, hitstopFor(ev));
+    this.hitstop = Math.max(this.hitstop, hitstopFor(ev) * (this.hitstopScale ?? 1));
   }
 
   /** 通常営業の別ルール「よびこみ」を切り替えて保存する */
@@ -1106,6 +1114,14 @@ export class Game {
   onKey(e: KeyboardEvent) {
     if (this.nameEntry) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    // 開発中だけ：F8 でヒットストップを ×0（なし）→ ×1 → ×2 と切り替えて見比べる
+    if (import.meta.env.DEV && e.key === 'F8') {
+      e.preventDefault();
+      const steps = [0, 1, 2];
+      this.hitstopScale = steps[(steps.indexOf(this.hitstopScale ?? 1) + 1) % steps.length];
+      this.view.say?.({ text: `ヒットストップ ×${this.hitstopScale}${this.hitstopScale === 0 ? '（なし）' : ''}`, t: 1.4, col: '#ffe27a' }, true);
+      return;
+    }
     this.sound.unlock();
     this.lastInput = this.t;
     this.clickHintAt = -10;
@@ -1497,6 +1513,11 @@ export class Game {
         drawCountdown(this);
       }
       this.runUI?.drawOverlay();
+      // 開発中だけ：今のヒットストップの倍率（止めている間は印が光る）
+      if (import.meta.env.DEV) {
+        const hs = this.hitstopScale ?? 1;
+        sc.T(`ヒットストップ ×${hs}（F8）`, 8, 28, 6, this.hitstop > 0 ? '#ffe27a' : '#bfa888', 'left', 0.9);
+      }
       drawTutorial(this);
       if (this.tutorial?.step === 'done' && !this.paused) drawMenuScreen(this, '練習はおしまい！', '本番は3分間。調達に出ている間も時計は進むので、素材が尽きる前に出かけよう');
       if (this.paused) drawMenuScreen(this, '一時停止中', this.runUI?.inRun ? `中断すると${(this.runUI.run?.day ?? 0) + 1}日目は開店からやり直し。今日の売上と昼・夜の方針は消える` : '');
