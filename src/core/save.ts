@@ -44,6 +44,8 @@ export const DEFAULT_SETTINGS: Settings = { muted: false, bgmVolume: 0.5, seVolu
 
 export interface DayRecord {
   score: number;
+  /** 通常営業：10秒ごとの売上（自己ベストとの比べに使う。古い記録にはない） */
+  pace?: number[];
   served: number;
   maxCombo: number;
   angry: number;

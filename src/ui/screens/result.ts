@@ -7,7 +7,7 @@ import type { Game } from '../game';
 import { chipWidth, drawCondChip } from './conditions';
 import { button } from './common';
 import { ACHIEVEMENTS } from '../../core/achievements';
-import { DIFFICULTIES, type DifficultyId } from '../../core/shopConfig';
+import { DIFFICULTIES, difficultyOf, nextRank, type DifficultyId } from '../../core/shopConfig';
 
 /** 結果画面の演出が終わって、選べるようになるまでの時間 */
 export function resultStep(g: Game) {
@@ -60,12 +60,15 @@ export function drawResult(g: Game) {
     const scale = 2.2 - 1.2 * p;
     const cx = LW / 2 - 70;
     const cy = 92;
-    const col = r.rank === 'S' ? '#ffd27a' : r.rank === 'A' ? '#ff9fbd' : r.rank === 'B' ? '#9cc4f6' : '#e8c9a0';
-    sc.radialGlow(cx, cy, 20 * scale, col, 0.35 * p);
+    const col = r.rank === 'SSS' ? '#fff3c4' : r.rank === 'SS' ? '#ffe08a' : r.rank === 'S' ? '#ffd27a' : r.rank === 'A' ? '#ff9fbd' : r.rank === 'B' ? '#9cc4f6' : '#e8c9a0';
+    sc.radialGlow(cx, cy, 20 * scale * (r.rank.length > 1 ? 1.3 : 1), col, 0.35 * p);
     sc.panel(cx - 14 * scale, cy - 14 * scale, 28 * scale, 28 * scale, '#3a1f18', col, Math.min(1, p * 1.5));
-    sc.TB(r.rank, cx, cy - 11 * scale, 20 * scale, col, 'center', C.ink, Math.min(1, p * 1.5));
+    sc.TB(r.rank, cx, cy - 11 * scale, sc.fitSize(r.rank, 20 * scale, 25 * scale, 8), col, 'center', C.ink, Math.min(1, p * 1.5));
     sc.T(r.difficulty, cx + 26, cy - 11, 9, C.cream2, 'left', p);
     sc.TB(r.title, cx + 26, cy - 1, 13, C.pink, 'left', C.ink, p);
+    // 目の前の目標：ひとつ上のランクまで あと○円（いちばん上なら、その旨）
+    const up = nextRank(r.score, difficultyOf(r.difficultyId));
+    sc.T(up ? `${up.name}まで あと${up.need.toLocaleString()}円` : 'いちばん上のランク！', cx + 26, cy + 13.5, 7, up ? C.gold3 : '#fff3c4', 'left', p);
   }
   // 自己ベスト更新：帯と紙吹雪
   if (r.best && age > 2.3) {
@@ -87,6 +90,11 @@ export function drawResult(g: Game) {
   if (daily && !r.best && age > 2.3) {
     const best = g.store.loadDailyBest(daily.date, g.settings.difficulty);
     if (best) sc.T(`今日のベスト ${best.score.toLocaleString()}円`, LW / 2, 116, 9, C.cream2, 'center', ease((age - 2.3) / 0.25));
+  }
+  // 通常営業で更新しなかったときは、自己ベストまであといくらかを見せる（通常営業は、自分のベストを更新する場所）
+  if (!daily && !r.best && age > 2.3) {
+    const best = g.store.loadBest(r.difficultyId, g.settings.callIn);
+    if (best) sc.T(`自己ベスト ${best.score.toLocaleString()}円まで あと${(best.score - r.score).toLocaleString()}円`, LW / 2, 116, 9, C.cream2, 'center', ease((age - 2.3) / 0.25));
   }
   // 成績：左から順に浮かび上がる
   const stats = [

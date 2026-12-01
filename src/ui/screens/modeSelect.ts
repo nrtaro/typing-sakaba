@@ -3,7 +3,7 @@ import { C } from '../palette';
 import { LW } from '../screen';
 import { RomajiMatcher } from '../../core/romaji';
 import { dailyConditions, dateLabel, jstDate } from '../../core/daily';
-import { difficultyOf } from '../../core/shopConfig';
+import { difficultyOf, nextRank, rankFor } from '../../core/shopConfig';
 import { goalFor } from '../../core/run';
 import type { Game } from '../game';
 import { button, drawSignboard } from './common';
@@ -86,9 +86,14 @@ export function drawModeSelect(g: Game) {
       sc.panel(x + 12, y + 92, w - 24, 48, '#22322a', '#6b4422');
       if (i === 0) {
         sc.T('営業時間 3:00', x + w / 2, y + 98, 9, '#f2efe2', 'center');
-        const best = g.store.loadBest(diff.id);
-        const line = `${diff.name}のベスト ${best ? `${best.score.toLocaleString()}円` : '―'}`;
-        sc.T(line, x + w / 2, y + 118, sc.fitSize(line, 8, w - 30, 6), '#d9e4cf', 'center');
+        // 自己ベストと、そのランク・次のランクまでの額（通常営業は、自分のベストを更新する場所）
+        const callIn = g.settings.callIn;
+        const best = g.store.loadBest(diff.id, callIn);
+        const line = `${diff.name}${callIn ? '・よびこみ' : ''}のベスト ${best ? `${best.score.toLocaleString()}円（${rankFor(best.score, diff).name}）` : '―'}`;
+        sc.T(line, x + w / 2, y + 112, sc.fitSize(line, 8, w - 30, 5.5), '#d9e4cf', 'center');
+        const up = best ? nextRank(best.score, diff) : null;
+        const next = best ? (up ? `${up.name}まで あと${up.need.toLocaleString()}円` : 'いちばん上のランク！') : 'まずは1回、営業してみよう';
+        sc.T(next, x + w / 2, y + 125, sc.fitSize(next, 7.5, w - 30, 5.5), up || !best ? C.gold3 : '#fff3c4', 'center');
       } else if (i === 2) {
         const m = g.runUI.meta;
         // 途中の挑戦があればその枚数、なければ次に挑む枚数（入口で選べる）

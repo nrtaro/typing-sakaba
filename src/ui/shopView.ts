@@ -49,6 +49,10 @@ const FORMULA_SECS = 3;
  * 出した皿の演出の段（札の予告と同じ境目）：0＝ふつう、1＝銀（×PREVIEW_SILVER 以上）、2＝金（×PREVIEW_GOLD 以上）、3＝上限で止まった。
  * ついでの皿はいつも 0（光や揺れを重ねない）
  */
+/** 自己ベストより先・遅れの色 */
+const PACE_AHEAD = '#8ff0b4';
+const PACE_BEHIND = '#ff8f86';
+
 export function serveTier(ev: ServeEvent): 0 | 1 | 2 | 3 {
   if ((ev.chain ?? 0) > 0) return 0;
   if (ev.capped) return 3;
@@ -186,6 +190,8 @@ export class ShopView {
   hover: Hover | null = null;
   /** 演出の強さ（設定の「えんしゅつ」。ひかえめは光・揺れ・粒を減らす） */
   fxScale = 1;
+  /** 通常営業：今の売上と自己ベストの同じ時刻の差（比べないときは null） */
+  pace: number | null = null;
   /** まとめ出しで皿が飛ぶ線・かけ合わせの知らせ・連鎖の掛け声 */
   private links: { from: number; to: number; t: number; delay: number }[] = [];
   private pairNote: { name: string; t: number; set?: boolean } | null = null;
@@ -683,9 +689,16 @@ export class ShopView {
       const glow = 0.4 + 0.45 * beat;
       sc.fade(e.x0, 26, e.w, 26, '#ff3a2a', glow, 0, 'y');
     }
-    sc.T('売上', 262, 9, 9, C.cream, 'left', 0.85);
+    // 自己ベストとの比べ：同じ時刻のベストより先なら緑、遅れていれば赤で、売上と差を出す
+    const pace = this.run ? null : this.pace;
+    const ahead = pace !== null && pace >= 0;
+    sc.T('売上', 262, pace === null ? 9 : 4, 9, C.cream, 'left', 0.85);
     const sales = `${shop.score.toLocaleString()}円`;
-    sc.TB(sales, 288, 5, sc.fitSize(sales, 14, 82), C.gold, 'left');
+    sc.TB(sales, 288, 5, sc.fitSize(sales, 14, 82), pace === null ? C.gold : ahead ? PACE_AHEAD : PACE_BEHIND, 'left');
+    if (pace !== null) {
+      const gap = `ベスト${ahead ? '+' : '−'}${Math.round(Math.abs(pace)).toLocaleString()}`;
+      sc.T(gap, 262, 16, sc.fitSize(gap, 6, 28, 4.5), ahead ? PACE_AHEAD : PACE_BEHIND, 'left');
+    }
     if (shop.combo > 1) {
       const mult = shop.multiplier;
       const label = `${shop.combo}コンボ` + (mult > 1 ? ` ×${mult.toFixed(1)}` : '');

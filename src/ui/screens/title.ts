@@ -144,7 +144,7 @@ export function drawBestBoard(g: Game, x: number, y: number, w: number, h: numbe
     if (best) {
       const rank = rankFor(best.score, d);
       sc.T(best.score.toLocaleString(), x + w - 26, rowY, 10, col, 'right', cur ? 1 : 0.85);
-      sc.T(rank.name, x + w - 13, rowY, 10, rank.name === 'S' ? '#ffd27a' : col, 'center');
+      sc.T(rank.name, x + w - 13, rowY, sc.fitSize(rank.name, 10, 14, 6), rank.name.startsWith('S') ? '#ffd27a' : col, 'center');
     } else sc.T('―', x + w - 26, rowY, 10, col, 'right', 0.6);
   });
 }

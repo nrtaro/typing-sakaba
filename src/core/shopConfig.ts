@@ -206,6 +206,9 @@ export function difficultyOf(id: DifficultyId): Difficulty {
 }
 
 export const RANKS = [
+  // S の上の段（S までの値は以前のまま）。【SSの売上】【SSSの売上】は仮の値
+  { name: 'SSS', min: 18000, title: '語り継がれる伝説の酒場' },
+  { name: 'SS', min: 15000, title: '旅人がめざす名酒場' },
   { name: 'S', min: 12000, title: '荒野いちばんの名店' },
   { name: 'A', min: 9000, title: '街道で評判の酒場' },
   { name: 'B', min: 6000, title: '常連でにぎわう店' },
@@ -214,4 +217,10 @@ export const RANKS = [
 
 export function rankFor(score: number, diff: Difficulty = DIFFICULTIES[1]) {
   return RANKS.find((r) => score >= r.min * diff.rankMult) ?? RANKS[RANKS.length - 1];
+}
+
+/** ひとつ上のランクと、あと何円で届くか（いちばん上なら null） */
+export function nextRank(score: number, diff: Difficulty = DIFFICULTIES[1]): { name: string; need: number } | null {
+  const up = [...RANKS].reverse().find((r) => score < r.min * diff.rankMult);
+  return up ? { name: up.name, need: Math.ceil(up.min * diff.rankMult - score) } : null;
 }

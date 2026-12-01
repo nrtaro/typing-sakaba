@@ -22,13 +22,14 @@ const HITSTOP_VIEW_RATE = 0.1;
 import { Rng, randomSeed } from '../core/rng';
 import { RomajiMatcher } from '../core/romaji';
 import { SaveStore, type DayRecord } from '../core/save';
+import { PACE_STEP, paceAt } from '../core/pace';
 import type { DailyBoard, RankReceipt } from '../core/ranking';
 import { RankingClient } from './rankingClient';
 import { openRankingName } from './rankingName';
 import { shareUrl } from './share';
 import { dailyConditions, defaultPrep, jstDate, prepCap, rulesFor, NORMAL_RULES, CALLIN_RULES, type Condition, type DayRules } from '../core/daily';
 import { policyOf } from '../core/build';
-import { DIFFICULTIES, GAME_TITLE, INGREDIENT_ORDER, difficultyOf, rankFor, type Difficulty, type DifficultyId, type IngredientId } from '../core/shopConfig';
+import { DAY_LENGTH, DIFFICULTIES, GAME_TITLE, INGREDIENT_ORDER, difficultyOf, rankFor, type Difficulty, type DifficultyId, type IngredientId } from '../core/shopConfig';
 import { drawVolume, drawMenu, drawMenuScreen, drawImeHint, drawClickHint } from './screens/common';
 import { demoStep, drawCheers, drawTitle } from './screens/title';
 import { drawDifficulty } from './screens/difficulty';
@@ -168,6 +169,10 @@ export class Game {
   countdown = 0;
   /** 提供の瞬間に止めている残りの秒数（この間は営業の刻みを進めない。キーは受け付ける） */
   hitstop = 0;
+  /** 通常営業：この営業の10秒ごとの売上（自己ベストになったら一緒に残す） */
+  pace: number[] = [];
+  /** 比べる自己ベスト（ひがわり・れんしゅう・繁盛記、まだベストがないときは null） */
+  private paceBest: DayRecord | null = null;
   /** 「開店！」を見せている残り時間 */
   goShown = 0;
   /** 音量を変えたときの表示の残り時間 */
@@ -994,6 +999,13 @@ export class Game {
     return items[0];
   }
 
+  /** 今の売上と、自己ベストの同じ時刻の売上の差（比べないときは null） */
+  paceDiff(): number | null {
+    const session = this.session;
+    if (!session || !this.paceBest || this.tutorial || this.daily) return null;
+    return session.shop.score - paceAt(this.paceBest, session.shop.clock);
+  }
+
   /** 提供の瞬間に、皿の大きさに合わせて止める（重なったら長いほう） */
   hitstopServe(ev: ServeEvent) {
     this.hitstop = Math.max(this.hitstop, hitstopFor(ev, this.settings.fxLevel));
@@ -1040,6 +1052,8 @@ export class Game {
     // 開店まで数える（ふつうは3秒、やり直しは短く）。その間は時間が進まず、打っても反応しない
     this.countdown = countdown;
     this.hitstop = 0;
+    this.pace = [];
+    this.paceBest = this.daily ? null : this.store.loadBest(difficulty, rules.callIn);
     this.goShown = 0;
     this.sound.stop();
     this.sound.count(Math.ceil(countdown));
@@ -1062,6 +1076,8 @@ export class Game {
     this.result = null;
     this.countdown = COUNTDOWN;
     this.hitstop = 0;
+    this.pace = [];
+    this.paceBest = null;
     this.goShown = 0;
     this.lastCall = 0;
     this.menu.reset();
@@ -1298,6 +1314,10 @@ export class Game {
       return;
     }
     session.tick();
+    // 10秒ごとの売上を残す（自己ベストとの比べ）
+    this.pace ??= [];
+    if (session.shop.clock >= (this.pace.length + 1) * PACE_STEP && session.shop.clock <= DAY_LENGTH) this.pace.push(session.shop.score);
+    this.view.pace = this.paceDiff();
     this.finalCall(session.shop.timeLeft);
     if (this.tutorial) tutorialStep(this.tutorial, session, dt);
     this.view.update(dt, session.shop);
@@ -1406,6 +1426,7 @@ export class Game {
     const rec: DayRecord = {
       score: sum.score, served: sum.served, maxCombo: sum.maxCombo, angry: sum.angry,
       kps: sum.kps, accuracy: sum.accuracy, finishedAt: new Date().toISOString(),
+      ...(this.daily ? {} : { pace: [...(this.pace ?? [])] }),
     };
     const diff = shop.difficulty;
     // ひがわりの記録は日付×難易度ごと。通常営業の自己ベストとは混ぜない
