@@ -986,8 +986,11 @@ export class Shop {
     // 繁盛記・のれんの試練：手のかかる料理が、早い時間帯から出る
     const shift = this.build?.dishShift ?? 0;
     const on = (d: Dish) => d.from - shift <= ph;
+    // 同時に出ている注文（席と列）と読みの最初の音が重ならない料理から選ぶ（打ち始めの1文字で、どの注文か分かるように）
+    const busy = new Set([...this.seats, ...this.queue].filter((g): g is Guest => !!g).map((g) => firstMora(g.dish.kana)));
     const open = DISHES.filter((d) => on(d) && !taken.has(d.id));
-    const menu = open.length ? open : DISHES.filter(on);
+    const fresh = open.filter((d) => !busy.has(firstMora(d.kana)));
+    const menu = fresh.length ? fresh : open.length ? open : DISHES.filter(on);
     // 新しく出る料理と、夜のエールを少し多めに
     // 出やすさはレシピ（仲間）ごとに決め、同じレシピの料理で等分する
     const size = new Map<string, number>();
@@ -1005,5 +1008,8 @@ export class Shop {
     return dish;
   }
 }
+
+/** 読みの最初の音（小さい「ゃゅょ」などは前の文字と一緒に数える） */
+export const firstMora = (kana: string) => (/^.[ぁぃぅぇぉゃゅょ]/.test(kana) ? kana.slice(0, 2) : kana.slice(0, 1));
 
 export { INGREDIENT_ORDER };

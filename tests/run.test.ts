@@ -1014,9 +1014,10 @@ describe('進行', () => {
     const none = [11, 23, 37].map((s) => botRun(s, NONE, 4.5, 0.06, 1, undefined, false, 0.5));
     expect(none.every((r) => !r.cleared)).toBe(true);
     // 構成どうしの比べなので、すべての方針が選べる記録で（はじめの8つでは大漁旗・見栄が選べない）
-    const built = [11, 23, 37].map((s) => botRun(s, prefer('調達', ['nushi', 'tairyo', 'mie', 'makanai', 'shikomi', 'mouippai']), 6.5, 0.04, 1, allMeta(), false, 0.35));
+    // 種3つでは引き分けになりやすいので、6つで比べる（料理を96品にしたあと）
+    const built = [11, 23, 37, 41, 53, 67].map((s) => botRun(s, prefer('調達', ['nushi', 'tairyo', 'mie', 'makanai', 'shikomi', 'mouippai']), 6.5, 0.04, 1, allMeta(), false, 0.35));
     expect(built.filter((r) => r.cleared).length).toBeGreaterThanOrEqual(2);
-    const random = [11, 23, 37].map((s) => botRun(s, RANDOM, 6.5, 0.04, 1, allMeta(), false, 0.35));
+    const random = [11, 23, 37, 41, 53, 67].map((s) => botRun(s, RANDOM, 6.5, 0.04, 1, allMeta(), false, 0.35));
     expect(built.filter((r) => r.cleared).length).toBeGreaterThan(random.filter((r) => r.cleared).length);
   }, 120000);
 });

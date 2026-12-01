@@ -261,12 +261,35 @@ describe('出題データ', () => {
     for (const a of words) for (const b of words) if (a !== b) expect(b.startsWith(a)).toBe(false);
   });
 
-  it('単語数が十分にある', () => {
-    expect(DISHES.length).toBeGreaterThanOrEqual(16);
-    expect(REEL_WORDS.length).toBeGreaterThanOrEqual(30);
-    expect(HUNTING_WORDS.length).toBeGreaterThanOrEqual(50);
-    expect(GATHER_GOOD.length).toBeGreaterThanOrEqual(20);
-    expect(ALE_GOODS.length + SPICE_GOODS.length).toBeGreaterThanOrEqual(30);
+  it('単語数が十分にある（段階7で大幅に足した数）', () => {
+    expect(DISHES.length).toBe(96);
+    expect(HOOK_WORDS.length).toBeGreaterThanOrEqual(22);
+    expect(REEL_WORDS.length).toBeGreaterThanOrEqual(75);
+    expect(HUNTING_WORDS.length).toBeGreaterThanOrEqual(115);
+    expect(GATHER_GOOD.length).toBeGreaterThanOrEqual(56);
+    expect(GATHER_BAD.length).toBeGreaterThanOrEqual(16);
+    expect(ALE_GOODS.length).toBeGreaterThanOrEqual(33);
+    expect(SPICE_GOODS.length).toBeGreaterThanOrEqual(34);
+  });
+
+  it('同じ一覧の中で読みが重ならない。毒きのこは食べられるものと重ならない', () => {
+    for (const list of [HOOK_WORDS, REEL_WORDS, HUNTING_WORDS, GATHER_GOOD, GATHER_BAD, [...ALE_GOODS, ...SPICE_GOODS]]) {
+      const kana = list.map((w) => w.kana);
+      expect(kana.filter((k, i) => kana.indexOf(k) !== i)).toEqual([]);
+    }
+    const good = new Set(GATHER_GOOD.map((w) => w.kana));
+    for (const w of GATHER_BAD) expect(good.has(w.kana), w.kana).toBe(false);
+  });
+
+  it('足した言葉で、ご褒美の量の目安（語の長さの平均）が大きく変わらない', () => {
+    const avg = (l: { kana: string }[]) => l.reduce((a, w) => a + defaultRomaji(w.kana).length, 0) / l.length;
+    // 足す前の平均（ローマ字の打鍵数）：かり 5.85・さいしゅ 7.11・しいれ 8.02。±0.6 に収める
+    expect(avg(HUNTING_WORDS)).toBeGreaterThan(5.25);
+    expect(avg(HUNTING_WORDS)).toBeLessThan(6.45);
+    expect(avg(GATHER_GOOD)).toBeGreaterThan(6.51);
+    expect(avg(GATHER_GOOD)).toBeLessThan(7.71);
+    expect(avg([...ALE_GOODS, ...SPICE_GOODS])).toBeGreaterThan(7.42);
+    expect(avg([...ALE_GOODS, ...SPICE_GOODS])).toBeLessThan(8.62);
   });
 });
 

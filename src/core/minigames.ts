@@ -115,6 +115,10 @@ export const HOOK_WORDS: Word[] = [
   { text: 'きた！', kana: 'きた' }, { text: 'えい！', kana: 'えい' }, { text: 'ほら！', kana: 'ほら' }, { text: 'せい！', kana: 'せい' },
   { text: 'そら！', kana: 'そら' }, { text: 'ほれ！', kana: 'ほれ' }, { text: 'おっと！', kana: 'おっと' },
   { text: 'ぐい！', kana: 'ぐい' }, { text: 'ひけ！', kana: 'ひけ' },
+  // 段階7で足した言葉
+  { text: 'いけ！', kana: 'いけ' }, { text: 'とれ！', kana: 'とれ' }, { text: 'あげ！', kana: 'あげ' }, { text: 'こい！', kana: 'こい' },
+  { text: 'はい！', kana: 'はい' }, { text: 'おし！', kana: 'おし' }, { text: 'てい！', kana: 'てい' }, { text: 'ほう！', kana: 'ほう' },
+  { text: 'やあ！', kana: 'やあ' }, { text: 'ぐん！', kana: 'ぐん' },
 ];
 
 /** 巻き上げの語句（短め） */
@@ -130,6 +134,16 @@ export const REEL_WORDS: Word[] = [
   { text: 'もう一息', kana: 'もうひといき' }, { text: '引き寄せろ', kana: 'ひきよせろ' }, { text: '糸を張れ', kana: 'いとをはれ' }, { text: 'もっと', kana: 'もっと' },
   { text: 'いける', kana: 'いける' }, { text: '落ち着いて', kana: 'おちついて' }, { text: '巻き取れ', kana: 'まきとれ' }, { text: '夕焼け', kana: 'ゆうやけ' },
   { text: 'ぐいっと', kana: 'ぐいっと' }, { text: '釣り上げろ', kana: 'つりあげろ' },
+  // 段階7で足した言葉
+  { text: 'ぐっと', kana: 'ぐっと' }, { text: '潮目', kana: 'しおめ' }, { text: '竿を引け', kana: 'さおをひけ' }, { text: '糸鳴り', kana: 'いとなり' },
+  { text: 'まだいける', kana: 'まだいける' }, { text: '力むな', kana: 'りきむな' }, { text: '手首で', kana: 'てくびで' }, { text: 'すいすい', kana: 'すいすい' },
+  { text: '左へ', kana: 'ひだりへ' }, { text: '右へ', kana: 'みぎへ' }, { text: '浮いてきた', kana: 'ういてきた' }, { text: '銀色', kana: 'ぎんいろ' },
+  { text: 'ひと巻き', kana: 'ひとまき' }, { text: 'ふた巻き', kana: 'ふたまき' }, { text: '潜ったぞ', kana: 'もぐったぞ' }, { text: 'よし来た', kana: 'よしきた' },
+  { text: '根に潜る', kana: 'ねにもぐる' }, { text: '止まった', kana: 'とまった' }, { text: '回せ', kana: 'まわせ' }, { text: '今のうち', kana: 'いまのうち' },
+  { text: 'タモを持て', kana: 'たもをもて' }, { text: 'すくえ', kana: 'すくえ' }, { text: 'ばらすな', kana: 'ばらすな' }, { text: '背びれだ', kana: 'せびれだ' },
+  { text: '尾びれだ', kana: 'おびれだ' }, { text: '魚影', kana: 'ぎょえい' }, { text: '大物だ', kana: 'おおものだ' }, { text: '夕まずめ', kana: 'ゆうまずめ' },
+  { text: '朝まずめ', kana: 'あさまずめ' }, { text: '潮が引く', kana: 'しおがひく' }, { text: '風を読め', kana: 'かぜをよめ' }, { text: 'ためて', kana: 'ためて' },
+  { text: 'しゃくれ', kana: 'しゃくれ' }, { text: 'じわじわ', kana: 'じわじわ' }, { text: 'ぐるぐる', kana: 'ぐるぐる' }, { text: 'くるくる', kana: 'くるくる' },
 ];
 /** 互換のための別名（出題データの確認に使う） */
 export const FISHING_PHRASES = REEL_WORDS;
@@ -284,6 +298,19 @@ export const HUNTING_WORDS: Word[] = [
   { text: '狩場', kana: 'かりば' }, { text: '夕暮れ', kana: 'ゆうぐれ' }, { text: '気配', kana: 'けはい' }, { text: '急げ', kana: 'いそげ' },
   { text: '仕掛け', kana: 'しかけ' }, { text: '枯れ草', kana: 'かれくさ' }, { text: '砂利', kana: 'じゃり' }, { text: '鉄くず', kana: 'てつくず' },
   { text: '廃線', kana: 'はいせん' }, { text: '線路', kana: 'せんろ' }, { text: '見張り', kana: 'みはり' }, { text: '一撃', kana: 'いちげき' },
+  // 段階7で足した言葉
+  { text: '砂煙', kana: 'すなけむり' }, { text: '風下', kana: 'かざしも' }, { text: '足元', kana: 'あしもと' }, { text: '崖', kana: 'がけ' },
+  { text: '谷', kana: 'たに' }, { text: '丘', kana: 'おか' }, { text: '川辺', kana: 'かわべ' }, { text: '林', kana: 'はやし' },
+  { text: '枯れ木', kana: 'かれき' }, { text: '矢', kana: 'や' }, { text: '弦', kana: 'つる' }, { text: '矢じり', kana: 'やじり' },
+  { text: '狙撃', kana: 'そげき' }, { text: '羽', kana: 'はね' }, { text: '素早く', kana: 'すばやく' }, { text: '射抜け', kana: 'いぬけ' },
+  { text: '逃がすな', kana: 'にがすな' }, { text: '餌', kana: 'えさ' }, { text: '角', kana: 'つの' }, { text: 'ひづめ', kana: 'ひづめ' },
+  { text: '羽音', kana: 'はおと' }, { text: '鳴き声', kana: 'なきごえ' }, { text: '匂い', kana: 'におい' }, { text: '風向き', kana: 'かざむき' },
+  { text: '巣穴', kana: 'すあな' }, { text: '月夜', kana: 'つきよ' }, { text: '爪', kana: 'つめ' }, { text: '朝もや', kana: 'あさもや' },
+  { text: '霧', kana: 'きり' }, { text: '砂山', kana: 'すなやま' }, { text: '貨車', kana: 'かしゃ' }, { text: '鉄橋', kana: 'てっきょう' },
+  { text: '瓦礫', kana: 'がれき' }, { text: '看板', kana: 'かんばん' }, { text: '星', kana: 'ほし' }, { text: '風車', kana: 'ふうしゃ' },
+  { text: '柵', kana: 'さく' }, { text: '小屋', kana: 'こや' }, { text: '焚き火', kana: 'たきび' }, { text: '野うさぎ', kana: 'のうさぎ' },
+  { text: '若鹿', kana: 'わかじか' }, { text: '猪', kana: 'いのしし' }, { text: '鴨', kana: 'かも' }, { text: '雉', kana: 'きじ' },
+  { text: '奇襲', kana: 'きしゅう' }, { text: '連携', kana: 'れんけい' }, { text: '合図', kana: 'あいず' }, { text: '伏兵', kana: 'ふくへい' },
 ];
 
 export const HUNTING = {
@@ -414,11 +441,23 @@ export const GATHER_GOOD: (Word & { ing: IngredientId })[] = [
   { text: 'セロリ', kana: 'せろり', ing: 'veg' }, { text: 'とうもろこし', kana: 'とうもろこし', ing: 'veg' }, { text: 'はくさい', kana: 'はくさい', ing: 'veg' }, { text: 'アスパラ', kana: 'あすぱら', ing: 'veg' },
   { text: 'ひらたけ', kana: 'ひらたけ', ing: 'mush' }, { text: 'ポルチーニ', kana: 'ぽるちーに', ing: 'mush' }, { text: 'トリュフ', kana: 'とりゅふ', ing: 'mush' }, { text: 'くりたけ', kana: 'くりたけ', ing: 'mush' },
   { text: 'はなびらたけ', kana: 'はなびらたけ', ing: 'mush' },
+  // 段階7で足した言葉
+  { text: 'こまつな', kana: 'こまつな', ing: 'veg' }, { text: 'みずな', kana: 'みずな', ing: 'veg' }, { text: 'しそ', kana: 'しそ', ing: 'veg' },
+  { text: 'みょうが', kana: 'みょうが', ing: 'veg' }, { text: 'ししとう', kana: 'ししとう', ing: 'veg' }, { text: 'ズッキーニ', kana: 'ずっきーに', ing: 'veg' },
+  { text: 'パプリカ', kana: 'ぱぷりか', ing: 'veg' }, { text: 'いんげん', kana: 'いんげん', ing: 'veg' }, { text: 'えだまめ', kana: 'えだまめ', ing: 'veg' },
+  { text: 'そらまめ', kana: 'そらまめ', ing: 'veg' }, { text: 'さといも', kana: 'さといも', ing: 'veg' }, { text: 'やまいも', kana: 'やまいも', ing: 'veg' },
+  { text: 'かいわれ', kana: 'かいわれ', ing: 'veg' }, { text: 'もやし', kana: 'もやし', ing: 'veg' }, { text: 'チンゲンサイ', kana: 'ちんげんさい', ing: 'veg' },
+  { text: 'ゴーヤ', kana: 'ごーや', ing: 'veg' }, { text: 'ルッコラ', kana: 'るっこら', ing: 'veg' }, { text: 'ラディッシュ', kana: 'らでぃっしゅ', ing: 'veg' },
+  { text: 'ぶなしめじ', kana: 'ぶなしめじ', ing: 'mush' }, { text: 'あんず茸', kana: 'あんずたけ', ing: 'mush' }, { text: 'ならたけ', kana: 'ならたけ', ing: 'mush' },
+  { text: 'むきたけ', kana: 'むきたけ', ing: 'mush' }, { text: 'ひらきのこ', kana: 'ひらきのこ', ing: 'mush' }, { text: 'やまぶしたけ', kana: 'やまぶしたけ', ing: 'mush' },
 ];
 export const GATHER_BAD: Word[] = [
   { text: 'べにてんぐたけ', kana: 'べにてんぐたけ' }, { text: 'つきよたけ', kana: 'つきよたけ' }, { text: 'かえんたけ', kana: 'かえんたけ' },
   { text: 'どくつるたけ', kana: 'どくつるたけ' }, { text: 'にがくりたけ', kana: 'にがくりたけ' }, { text: 'てんぐたけ', kana: 'てんぐたけ' },
   { text: 'どくささこ', kana: 'どくささこ' }, { text: 'かきしめじ', kana: 'かきしめじ' }, { text: 'にせくろはつ', kana: 'にせくろはつ' }, { text: 'ひかげしびれたけ', kana: 'ひかげしびれたけ' },
+  // 段階7で足した言葉
+  { text: 'どくささこもどき', kana: 'どくささこもどき' }, { text: 'くさうらべにたけ', kana: 'くさうらべにたけ' }, { text: 'にがくりもどき', kana: 'にがくりもどき' }, { text: 'しびれたけ', kana: 'しびれたけ' },
+  { text: 'ころりたけ', kana: 'ころりたけ' }, { text: 'ふくろつるたけ', kana: 'ふくろつるたけ' }, { text: 'どくべにたけ', kana: 'どくべにたけ' }, { text: 'あせたけ', kana: 'あせたけ' },
 ];
 
 export interface Sprout {
@@ -501,6 +540,10 @@ export const ALE_GOODS: Word[] = [
   { text: '地ビール', kana: 'じびーる' }, { text: '梅酒', kana: 'うめしゅ' },
   { text: 'シードル', kana: 'しーどる' }, { text: 'ポートワイン', kana: 'ぽーとわいん' }, { text: 'どぶろく', kana: 'どぶろく' }, { text: 'スタウト', kana: 'すたうと' },
   { text: '桃の酒', kana: 'もものさけ' }, { text: '薬草酒', kana: 'やくそうしゅ' }, { text: '麦の酒', kana: 'むぎのさけ' },
+  // 段階7で足した言葉
+  { text: 'ハイボール', kana: 'はいぼーる' }, { text: 'ジン', kana: 'じん' }, { text: 'ウォッカ', kana: 'うぉっか' }, { text: 'テキーラ', kana: 'てきーら' },
+  { text: 'ブランデー', kana: 'ぶらんでー' }, { text: '芋焼酎', kana: 'いもじょうちゅう' }, { text: '麦焼酎', kana: 'むぎじょうちゅう' }, { text: '甘酒', kana: 'あまざけ' },
+  { text: 'にごり酒', kana: 'にごりざけ' }, { text: '古酒', kana: 'こしゅ' }, { text: '蜂蜜酒', kana: 'みーど' }, { text: '杏の酒', kana: 'あんずのさけ' },
 ];
 export const SPICE_GOODS: Word[] = [
   { text: '胡椒', kana: 'こしょう' }, { text: '唐辛子', kana: 'とうがらし' }, { text: '山椒', kana: 'さんしょう' },
@@ -510,6 +553,10 @@ export const SPICE_GOODS: Word[] = [
   { text: 'ローズマリー', kana: 'ろーずまりー' }, { text: 'クミン', kana: 'くみん' }, { text: '八角', kana: 'はっかく' },
   { text: 'ターメリック', kana: 'たーめりっく' }, { text: 'カルダモン', kana: 'かるだもん' }, { text: 'クローブ', kana: 'くろーぶ' }, { text: 'パプリカ', kana: 'ぱぷりか' },
   { text: 'オレガノ', kana: 'おれがの' }, { text: '岩塩', kana: 'がんえん' }, { text: '柚子胡椒', kana: 'ゆずこしょう' },
+  // 段階7で足した言葉
+  { text: 'コリアンダー', kana: 'こりあんだー' }, { text: 'ディル', kana: 'でぃる' }, { text: 'タイム', kana: 'たいむ' }, { text: 'セージ', kana: 'せーじ' },
+  { text: 'ミント', kana: 'みんと' }, { text: '陳皮', kana: 'ちんぴ' }, { text: '花椒', kana: 'ほあじゃお' }, { text: 'ガラムマサラ', kana: 'がらむまさら' },
+  { text: '五香粉', kana: 'うーしゃんふぇん' }, { text: '月桂樹', kana: 'げっけいじゅ' }, { text: '赤山椒', kana: 'あかざんしょう' }, { text: '黒糖', kana: 'こくとう' },
 ];
 /** 互換のための別名（出題データの確認に使う） */
 export const TRADE_PHRASES = [...ALE_GOODS, ...SPICE_GOODS];

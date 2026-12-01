@@ -5,6 +5,7 @@ import { Rng } from '../src/core/rng';
 import { DAY_LENGTH, DIFFICULTIES, DISHES, SHOP, TRIPS, dishGroup } from '../src/core/shopConfig';
 import { defaultRomaji } from '../src/core/romaji';
 import { SaveStore } from '../src/core/save';
+import { NORMAL_RULES } from '../src/core/daily';
 
 const dish = (id: string) => DISHES.find((d) => d.id === id)!;
 
@@ -281,14 +282,36 @@ describe('料理の出題', () => {
   /** 読みの最初の音（小さい「ゃゅょ」などは前の文字と一緒に数える） */
   const firstMora = (kana: string) => (/^.[ぁぃぅぇぉゃゅょ]/.test(kana) ? kana.slice(0, 2) : kana.slice(0, 1));
 
-  it('料理の読みの最初の音は重ならず、調達の言葉とも重ならない', () => {
-    const seen = new Map<string, string>();
+  it('料理は同じレシピの6品ずつ。同じレシピの中では読みの最初の音が重ならず、どの料理も調達の言葉の音で始まらない', () => {
+    const groups = new Map<string, Set<string>>();
     for (const d of DISHES) {
+      const set = groups.get(dishGroup(d)) ?? new Set<string>();
       const m = firstMora(d.kana);
-      expect(seen.get(m), `${d.text} と ${seen.get(m)}`).toBeUndefined();
-      seen.set(m, d.text);
+      expect(set.has(m), `${d.text}（${dishGroup(d)}）`).toBe(false);
+      set.add(m);
+      groups.set(dishGroup(d), set);
     }
-    for (const t of TRIPS) expect(seen.has(firstMora(t.kana)), t.text).toBe(false);
+    expect(groups.size).toBe(16);
+    for (const set of groups.values()) expect(set.size).toBe(6);
+    const trips = new Set(TRIPS.map((t) => firstMora(t.kana)));
+    for (const d of DISHES) expect(trips.has(firstMora(d.kana)), d.text).toBe(false);
+    expect(new Set(DISHES.map((d) => d.id)).size).toBe(DISHES.length);
+    expect(new Set(DISHES.map((d) => d.kana)).size).toBe(DISHES.length);
+  });
+
+  it('同時に出ている注文（席と列）どうしは、読みの最初の音が重ならない', () => {
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      for (const diff of DIFFICULTIES) {
+        const s = new Shop(new Rng(seed), diff, NORMAL_RULES);
+        for (let i = 0; i < DAY_LENGTH * 60; i += 1) {
+          s.update(1 / 60);
+          // 料理を出したことにして、ときどき席を空ける（客の入れ替わりを早める）
+          if (i % 90 === 0) s.seats[i % s.seats.length] = null;
+          const on = [...s.seats, ...s.queue].filter((g): g is NonNullable<typeof g> => !!g).map((g) => firstMora(g.dish.kana));
+          expect(new Set(on).size, `seed ${seed} ${diff.id} ${i}`).toBe(on.length);
+        }
+      }
+    }
   });
 
   it('同じレシピの料理は材料・値段・時間帯が同じ', () => {
