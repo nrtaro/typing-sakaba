@@ -3,6 +3,7 @@ import type { ServeEvent } from '../core/shop';
 import { MULT_CAP, PREVIEW_GOLD, PREVIEW_SILVER } from '../core/dishPrice';
 import { pairKey, setKey, SETS } from '../core/build';
 import { hitstopFor } from './serveFeel';
+import type { Game } from './game';
 
 export interface LabCase { key: string; name: string; ev: ServeEvent }
 
@@ -30,4 +31,21 @@ export function labRows(scale: number) {
     const sec = hitstopFor(c.ev) * scale;
     return { key: c.key, name: c.name, frames: sec * 60, ms: Math.round(sec * 1000) };
   });
+}
+
+/** 見本の皿を出す（本番と同じ止め・演出・音。売上や時計には触れない）。開発中のキー入力からだけ呼ぶ（公開版のビルドには入らない） */
+export function labServe(g: Game, key: string): boolean {
+  const c = LAB_CASES.find((x) => x.key === key);
+  const shop = g.shop;
+  if (!c || !shop) return false;
+  const seat = Math.max(0, shop.seats.findIndex((x) => !!x));
+  const ev = { ...c.ev, seat };
+  g.hitstop = 0;
+  g.view.handle(ev, shop);
+  g.hitstopServe(ev);
+  g.serveSounds(ev, true);
+  g.lab.last = key;
+  g.lab.startedAt = performance.now();
+  g.lab.measured = null;
+  return true;
 }

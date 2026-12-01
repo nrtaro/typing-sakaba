@@ -17,7 +17,7 @@ import { CandidateInput } from '../core/candidates';
 import { PlaySession, TICK, type SessionTrip } from '../core/session';
 import { Shop, type ServeEvent } from '../core/shop';
 import { duckFor, firstOnly, hitstopFor } from './serveFeel';
-import { LAB_CASES, labRows } from './hitstopLab';
+import { labRows, labServe } from './hitstopLab';
 /** 開発中だけ：ヒットストップの見本の一覧（条件ごとの止める長さ。最後に出した見本は、実際に止まった時間も） */
 function drawHitstopLab(g: Game, scale: number) {
   const sc = g.sc;
@@ -1065,23 +1065,6 @@ export class Game {
   /** 開発中だけ：ヒットストップの見本の一覧を出しているか（F9）と、最後に出した見本・実際に止まった長さ */
   lab: { on: boolean; last: string | null; startedAt: number; measured: number | null } = { on: false, last: null, startedAt: 0, measured: null };
 
-  /** 開発中だけ：見本の皿を出す（本番と同じ止め・演出・音。売上や時計には触れない） */
-  labServe(key: string): boolean {
-    const c = LAB_CASES.find((x) => x.key === key);
-    const shop = this.shop;
-    if (!c || !shop) return false;
-    const seat = Math.max(0, shop.seats.findIndex((g) => !!g));
-    const ev = { ...c.ev, seat };
-    this.hitstop = 0;
-    this.view.handle(ev, shop);
-    this.hitstopServe(ev);
-    this.serveSounds(ev, true);
-    this.lab.last = key;
-    this.lab.startedAt = performance.now();
-    this.lab.measured = null;
-    return true;
-  }
-
   /** 提供の瞬間に、皿の大きさに合わせて止める（重なったら長いほう） */
   hitstopServe(ev: ServeEvent) {
     this.hitstop = Math.max(this.hitstop, hitstopFor(ev) * (this.hitstopScale ?? 1));
@@ -1177,7 +1160,7 @@ export class Game {
     if (import.meta.env.DEV && e.key === 'F9') { e.preventDefault(); this.lab.on = !this.lab.on; return; }
     if (import.meta.env.DEV && this.lab?.on && this.mode === 'play' && !this.paused && /^[0-9]$/.test(e.key)) {
       e.preventDefault();
-      if (this.countdown <= 0) this.labServe(e.key);
+      if (this.countdown <= 0) labServe(this, e.key);
       return;
     }
     // 開発中だけ：F8 でヒットストップを ×0（なし）→ ×1 → ×2 と切り替えて見比べる
