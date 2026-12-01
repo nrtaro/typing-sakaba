@@ -61,7 +61,9 @@ export type ShopEvent =
       /** 掛ける前の額・上限の前の倍率・実際に払われた倍率・上限で止まったか・効いた倍率 */
       base?: number; raw?: number; paid?: number; capped?: boolean; factors?: Factor[];
       /** 型：この皿で初めて成立した型／この皿に効いた型の数／一発勝負の結果（true＝ミスなし、false＝ミスあり）／連打の熱の倍率 */
-      set?: string; sets?: number; clean?: boolean; heat?: number }
+      set?: string; sets?: number; clean?: boolean; heat?: number;
+      /** この皿でその日はじめて成立したかけ合わせ・型のすべて（pair・set はその先頭） */
+      newPairs?: string[]; newSets?: string[] }
   /** 繁盛記：延長営業で閉店が延びた */
   | { type: 'extend'; secs: number }
   /** 繁盛記：1回の入力でいっしょに出た皿の数と合計 */
@@ -671,8 +673,8 @@ export class Shop {
     ev.pairs = found.length;
     ev.sets = setsHit.length;
     st.maxStack = Math.max(st.maxStack, found.length);
-    for (const key of found) if (!st.pairs.includes(key)) { st.pairs.push(key); ev.pair ??= key; }
-    for (const x of setsHit) if (!st.sets.includes(setKey(x))) { st.sets.push(setKey(x)); ev.set ??= setKey(x); }
+    for (const key of found) if (!st.pairs.includes(key)) { st.pairs.push(key); ev.pair ??= key; (ev.newPairs ??= []).push(key); }
+    for (const x of setsHit) if (!st.sets.includes(setKey(x))) { st.sets.push(setKey(x)); ev.set ??= setKey(x); (ev.newSets ??= []).push(setKey(x)); }
   }
   /** 景気づけ：この KEIKI_EVERY 皿で実際に倉庫から減らした素材の数 */
   private keikiUsed: Partial<Record<IngredientId, number>> = {};
@@ -962,7 +964,8 @@ export class Shop {
   private makeGuest(): Guest {
     const ph = this.phaseIndex;
     // 今テーブルにある注文・並んでいる客と同じ料理は出さない（全部出ている時だけ重複を許す）
-    const taken = new Set([...this.seats, ...this.queue].filter((g): g is Guest => !!g).map((g) => g.dish.id));
+    // おかわりで後から出る2品目も、もう決まった注文として数える
+    const taken = new Set([...this.seats, ...this.queue].filter((g): g is Guest => !!g).flatMap((g) => (g.extra ? [g.dish.id, g.extra.id] : [g.dish.id])));
     let dish = this.pickDish(taken);
     let maxWait = PHASES[ph].maxWait * this.difficulty.waitMult * (this.build?.waitMult ?? 1);
     const b = this.build;
@@ -976,19 +979,22 @@ export class Shop {
     if (big) { guest.big = true; guest.bigMult = b!.bigMult; guest.bigFrom = b!.levels.oomori ? 'policy' : 'road'; }
     if (hasty) guest.hasty = true;
     // おかわり注文の日だけ乱数を使う（通常営業のお客の並びは変えない）
-    if (this.rules.refillChance > 0 && this.rng.next() < this.rules.refillChance) guest.extra = this.pickDish(new Set([...taken, dish.id]));
+    if (this.rules.refillChance > 0 && this.rng.next() < this.rules.refillChance) guest.extra = this.pickDish(new Set([...taken, dish.id]), dish);
     // 繁盛記：〆は別腹（方針用の乱数で決める）
-    if (!guest.extra && this.build && this.build.refillChance > 0 && this.brng!.next() < this.build.refillChance) guest.extra = this.pickDish(new Set([...taken, dish.id]));
+    if (!guest.extra && this.build && this.build.refillChance > 0 && this.brng!.next() < this.build.refillChance) guest.extra = this.pickDish(new Set([...taken, dish.id]), dish);
     return guest;
   }
 
-  private pickDish(taken: Set<string>): Dish {
+  /** also：まだ席にも列にもいないが、同じ時に出る注文（おかわりを決めるときの1品目） */
+  private pickDish(taken: Set<string>, also?: Dish): Dish {
     const ph = this.phaseIndex;
     // 繁盛記・のれんの試練：手のかかる料理が、早い時間帯から出る
     const shift = this.build?.dishShift ?? 0;
     const on = (d: Dish) => d.from - shift <= ph;
     // 同時に出ている注文（席と列）と読みの最初の音が重ならない料理から選ぶ（打ち始めの1文字で、どの注文か分かるように）
-    const busy = new Set([...this.seats, ...this.queue].filter((g): g is Guest => !!g).map((g) => firstMora(g.dish.kana)));
+    // おかわりの2品目（後から注文になる）も含める
+    const busy = new Set([...this.seats, ...this.queue].filter((g): g is Guest => !!g).flatMap((g) => (g.extra ? [g.dish, g.extra] : [g.dish])).map((d) => firstMora(d.kana)));
+    if (also) busy.add(firstMora(also.kana));
     const open = DISHES.filter((d) => on(d) && !taken.has(d.id));
     const fresh = open.filter((d) => !busy.has(firstMora(d.kana)));
     const menu = fresh.length ? fresh : open.length ? open : DISHES.filter(on);

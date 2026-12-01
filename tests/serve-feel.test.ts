@@ -88,6 +88,12 @@ describe('かけ合わせ・型の演出は、はじめて見つけた1回だけ
     expect(out.sets ?? 0).toBe(0);
   });
 
+  it('同じ皿で2つ成立し、先の1つだけ見つけ済みなら、もう1つを知らせる（Codex の指摘）', () => {
+    const out = firstOnly(serve({ pair: 'a+b', newPairs: ['a+b', 'c+d'], set: 's', newSets: ['s', 't'] }), ['a+b'], ['s']);
+    expect(out.pair).toBe('c+d');
+    expect(out.set).toBe('t');
+  });
+
   it('はじめてのものは残す。元のイベントは書き換えない', () => {
     const ev = serve({ pair: 'c+d', set: 't' });
     const out = firstOnly(ev, ['a+b'], []);

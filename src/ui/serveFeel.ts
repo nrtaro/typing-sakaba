@@ -77,10 +77,13 @@ export function duckFor(ev: ServeEvent): DishTop | null {
  * もう見つけているもの（discovered・sets）と、効いているだけの合図（pairs・sets の数）を外した写しを返す
  */
 export function firstOnly(ev: ServeEvent, discovered: readonly string[], sets: readonly string[]): ServeEvent {
+  // 同じ皿で2つ以上はじめて成立したら、まだ見つけていない最初のものを知らせる
+  const pairs = ev.newPairs ?? (ev.pair ? [ev.pair] : []);
+  const setList = ev.newSets ?? (ev.set ? [ev.set] : []);
   return {
     ...ev,
-    pair: ev.pair && !discovered.includes(ev.pair) ? ev.pair : undefined,
-    set: ev.set && !sets.includes(ev.set) ? ev.set : undefined,
+    pair: pairs.find((k) => !discovered.includes(k)),
+    set: setList.find((k) => !sets.includes(k)),
     pairs: 0,
     sets: 0,
   };
