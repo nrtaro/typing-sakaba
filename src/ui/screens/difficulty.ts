@@ -15,6 +15,8 @@ export function drawDifficulty(g: Game) {
   const e = sc.ext;
   const typing = g.menu.typed.length > 0;
   const crowds = ['のんびり', 'ほどよく忙しい', '次々に注文'];
+  // 通常営業の別ルール「よびこみ」：札のベストも、そのルールの記録を見せる
+  const callIn = g.settings.playMode !== 'daily' && g.settings.callIn;
   sc.shifted(0, e.y0 / 2, () => {
     drawSignboard(g, 160, 6, 160, 34);
     sc.TB('難易度をえらぶ', LW / 2, 13, 16, '#ffd98a', 'center', '#3a1408');
@@ -53,7 +55,7 @@ export function drawDifficulty(g: Game) {
         g.art.drawFrame(sc, 'guests-seated', j * 4, x + w / 2 - i * 17 + j * 34, y + 122, g.art.scaleFor('guests-seated', j * 4, 24));
       }
       // ベスト：黒板の帯
-      const best = g.store.loadBest(d.id);
+      const best = g.store.loadBest(d.id, callIn);
       sc.panel(x + 12, y + 127, w - 24, 15, '#22322a', '#6b4422');
       sc.T(best ? `ベスト ${best.score.toLocaleString()}` : 'ベスト ―', x + w / 2, y + 130, 8, '#f2efe2', 'center');
       if (last && !typing) sc.keycap('Enter', x + w - 38, y + 10, 7);
@@ -68,5 +70,11 @@ export function drawDifficulty(g: Game) {
   sc.shifted(0, (e.y1 - 270) / 2, () => {
     const items = g.menuItems();
     button(g, items[items.length - 1], 26, 228, 120, 30, 'plain', 'Esc', '◀');
+    const call = items.find((it) => it.kana === 'よびこみ');
+    if (call) {
+      button(g, call, 166, 228, 138, 30, 'plain', 'Tab');
+      sc.T(callIn ? '空席があれば、お客がすぐ来る' : 'お客は決まった間隔で来る', 314, 231, 8, callIn ? '#ffd98a' : '#d9c2a0', 'left');
+      sc.T(callIn ? '開店直後から3人。速く打つほど忙しい' : 'Tab で「よびこみ」に切り替え', 314, 243, 7, '#bfa888', 'left');
+    }
   });
 }

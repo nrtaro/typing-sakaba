@@ -7,13 +7,14 @@ import { GatheringGame } from '../src/core/minigames';
 import { SOURCE, difficultyOf, type DifficultyId, type IngredientId } from '../src/core/shopConfig';
 
 /** 1秒に kps 回、それらしいキーを押すボット。ミス・打ち直し・途中帰還もときどき混ぜる */
-export function botPlay(seed: number, diff: DifficultyId, rules: DayRules, kps = 5, prep: Record<IngredientId, number> | null = null) {
+export function botPlay(seed: number, diff: DifficultyId, rules: DayRules, kps = 5, prep: Record<IngredientId, number> | null = null, onTick?: (s: PlaySession) => void) {
   const s = new PlaySession(seed, difficultyOf(diff), rules, prep);
   const rng = new Rng(seed * 31 + 7);
   let acc = 0;
   while (!s.finished) {
     s.tick();
     s.drain();
+    onTick?.(s);
     acc += kps / 60;
     while (acc >= 1 && !s.finished) {
       acc -= 1;

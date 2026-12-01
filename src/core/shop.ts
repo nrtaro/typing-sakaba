@@ -9,6 +9,7 @@ import { entryDistance, TAVERN_SEATS, WALK_SPEED } from './tavernNavigation';
 import {
   DAY_LENGTH, DIFFICULTIES, DISHES, INGREDIENT_ORDER, PHASES, SHOP, TRIPS, dishGroup,
   type Difficulty, type Dish, type IngredientId, type Trip, type TripId,
+  CALLIN_EVERY_MULT, CALLIN_OPEN_GUESTS,
 } from './shopConfig';
 
 export const LOOK_COUNT = 7;
@@ -193,6 +194,7 @@ export class Shop {
     if (rules.storageCap !== null) for (const id of INGREDIENT_ORDER) this.stock[id] = Math.min(this.stock[id], rules.storageCap);
     if (rules.spoilAfter !== null) for (const id of INGREDIENT_ORDER) if (this.stock[id] > 0) this.lots.push({ ing: id, n: this.stock[id], at: 0 });
     this.banquetsLeft = [...rules.banquets].sort((a, b) => a.at - b.at);
+    if (rules.callIn) for (let i = 0; i < CALLIN_OPEN_GUESTS; i++) this.queue.push(this.makeGuest());
     this.input = new CandidateInput(() => this.targets());
   }
 
@@ -866,7 +868,9 @@ export class Shop {
       this.events.push({ type: 'banquet', dish });
     }
 
-    this.spawnTimer -= dt;
+    // よびこみ：空席があって列も空なら、次の客が来るまでの時間を早く進める
+    const calling = this.rules.callIn && !this.queue.length && this.seats.some((g) => !g);
+    this.spawnTimer -= calling ? dt / CALLIN_EVERY_MULT : dt;
     if (this.spawnTimer <= 0) {
       this.spawnTimer = PHASES[ph].every * this.difficulty.everyMult * (this.build?.everyMult ?? 1) * this.rng.range(0.75, 1.25);
       if (this.queue.length < SHOP.queueMax) this.queue.push(this.makeGuest());

@@ -36,13 +36,18 @@ export interface DayRules {
   banquets: { at: number; dish: string }[];
   /** 開店前の仕込み：開店前に自分で振り分ける素材の数（0 は仕込みなし） */
   prepBudget: number;
+  /** よびこみ（通常営業の別ルール）：空席があれば客が早く来て、開店直後から何人か並ぶ */
+  callIn: boolean;
 }
 
 export const NORMAL_RULES: DayRules = {
   comboMissAllowance: null, angryPenaltyMult: 1, storageCap: null, awayWaitRate: 0,
   luckyTrips: null, luckyMult: 1, unluckyMult: 1, spillEvery: null, refillChance: 0,
-  shinagire: 0, hiden: 0, deliveryDelay: 0, spoilAfter: null, banquets: [], prepBudget: 0,
+  shinagire: 0, hiden: 0, deliveryDelay: 0, spoilAfter: null, banquets: [], prepBudget: 0, callIn: false,
 };
+
+/** 通常営業の別ルール「よびこみ」：ふつうのルールに、空席に応じた呼び込みだけを足す */
+export const CALLIN_RULES: DayRules = { ...NORMAL_RULES, callIn: true };
 
 /** ひでんの・予約の宴会の売上の倍率 */
 export const HIDEN_MULT = 2;

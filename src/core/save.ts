@@ -36,9 +36,11 @@ export interface Settings {
   rankingName: string;
   /** 演出の強さ（0=ひかえめ、1=ふつう）。光・揺れ・紙吹雪の量を変える */
   fxLevel: number;
+  /** 通常営業の別ルール「よびこみ」（空席があれば客が早く来る）を使うか */
+  callIn: boolean;
 }
 
-export const DEFAULT_SETTINGS: Settings = { muted: false, bgmVolume: 0.5, seVolume: 0.7, difficulty: 'normal', guided: false, volume: 3, playMode: 'normal', rankingName: '', tutorialDone: false, introDone: false, bgmLevel: 8, seLevel: 8, keyLevel: 8, fxLevel: 1 };
+export const DEFAULT_SETTINGS: Settings = { muted: false, bgmVolume: 0.5, seVolume: 0.7, difficulty: 'normal', guided: false, volume: 3, playMode: 'normal', rankingName: '', tutorialDone: false, introDone: false, bgmLevel: 8, seLevel: 8, keyLevel: 8, fxLevel: 1, callIn: false };
 
 export interface DayRecord {
   score: number;
@@ -245,13 +247,14 @@ export class SaveStore {
     this.write(this.keys.settings, s);
   }
 
-  /** 自己ベストは難易度ごと（ふつうは以前の記録と同じ場所） */
-  private bestKey(difficulty: string) {
-    return difficulty === 'normal' ? this.keys.best : `${this.keys.best}.${difficulty}`;
+  /** 自己ベストは難易度ごと（ふつうは以前の記録と同じ場所）。よびこみのルールは、さらに別の場所 */
+  private bestKey(difficulty: string, callIn = false) {
+    const base = difficulty === 'normal' ? this.keys.best : `${this.keys.best}.${difficulty}`;
+    return callIn ? `${base}.yobikomi` : base;
   }
 
-  loadBest(difficulty = 'normal'): DayRecord | null {
-    const d = this.read<DayRecord>(this.bestKey(difficulty));
+  loadBest(difficulty = 'normal', callIn = false): DayRecord | null {
+    const d = this.read<DayRecord>(this.bestKey(difficulty, callIn));
     return d && typeof d.score === 'number' ? d : null;
   }
 
@@ -261,11 +264,11 @@ export class SaveStore {
   }
 
   /** 結果を記録し、自己ベストを更新したら true */
-  record(r: DayRecord, difficulty = 'normal'): boolean {
+  record(r: DayRecord, difficulty = 'normal', callIn = false): boolean {
     this.write(this.keys.last, r);
-    const best = this.loadBest(difficulty);
+    const best = this.loadBest(difficulty, callIn);
     if (!best || r.score > best.score) {
-      this.write(this.bestKey(difficulty), r);
+      this.write(this.bestKey(difficulty, callIn), r);
       return true;
     }
     return false;

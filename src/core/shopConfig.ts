@@ -131,6 +131,11 @@ export const PHASES: Phase[] = [
 
 export const DAY_LENGTH = PHASES.reduce((a, p) => a + p.length, 0);
 
+/** 【空席があるときの来店間隔の倍率】よびこみのルールで、空席があって列が空のときに次の客が来るまでの間隔に掛ける */
+export const CALLIN_EVERY_MULT = 0.5;
+/** 【開店直後に入る客】よびこみのルールで、開店したときに並んでいる客の数 */
+export const CALLIN_OPEN_GUESTS = 3;
+
 export const SHOP = {
   seats: 8,
   queueMax: 6,
