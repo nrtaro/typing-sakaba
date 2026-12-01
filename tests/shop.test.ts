@@ -299,7 +299,8 @@ describe('料理の出題', () => {
     expect(new Set(DISHES.map((d) => d.kana)).size).toBe(DISHES.length);
   });
 
-  it('同時に出ている注文（席と列）どうしは、読みの最初の音が重ならない', () => {
+  // 6つの種×3つの難易度で1日ずつ回すので、全部のテストを並べて流すときは5秒を越えることがある
+  it('同時に出ている注文（席と列）どうしは、読みの最初の音が重ならない', { timeout: 60000 }, () => {
     for (const seed of [1, 2, 3, 4, 5, 6]) {
       for (const diff of DIFFICULTIES) {
         const s = new Shop(new Rng(seed), diff, NORMAL_RULES);
