@@ -11,8 +11,8 @@ vi.mock('../src/ui/sprites', () => ({ FAM: {}, ICON: {}, PORTRAIT: {}, WALKERS: 
 const serve = (o: Partial<ServeEvent> = {}): ServeEvent => ({ type: 'serve', seat: 0, gain: 100, combo: 1, ...o });
 
 describe('ヒットストップの強さ', () => {
-  it('ふつうの1皿は【提供のヒットストップ】（約2コマ）', () => {
-    expect(HITSTOP_BASE).toBeCloseTo(2 / 60, 5);
+  it('ふつうの1皿は【提供のヒットストップ】（4コマ。ユーザーが見本で決めた、最初の仮の値の2倍）', () => {
+    expect(HITSTOP_BASE).toBeCloseTo(4 / 60, 5);
     expect(hitstopFor(serve())).toBeCloseTo(HITSTOP_BASE, 5);
   });
 
@@ -44,7 +44,7 @@ describe('ヒットストップの強さ', () => {
   });
 
   it('全部重なっても【ヒットストップの上限】まで', () => {
-    expect(HITSTOP_MAX).toBeCloseTo(0.2, 5);
+    expect(HITSTOP_MAX).toBeCloseTo(0.4, 5);
     expect(hitstopFor(serve({ combo: 30, paid: 30, capped: true, hiden: true, banquet: true, set: 's' }))).toBeCloseTo(HITSTOP_MAX, 5);
     expect(HITSTOP_CAP).toBeGreaterThan(0);
   });

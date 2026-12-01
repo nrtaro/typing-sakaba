@@ -33,8 +33,8 @@ function drawHitstopLab(g: Game, scale: number) {
     sc.T(`[${r.key}] ${r.name}`, x + 6, yy, 7, col);
     sc.T(`${r.frames.toFixed(1)}コマ`, x + 150, yy, 7, col, 'right');
     sc.T(`${r.ms}ms`, x + 192, yy, 7, col, 'right');
-    // 長さの棒（0.2秒×2 を最大に）
-    sc.PR(x + 6, yy + 8.5, Math.min(186, (r.ms / 400) * 186), 1, hot ? '#ffe27a' : '#8a6232');
+    // 長さの棒（上限0.4秒の ×2 を最大に）
+    sc.PR(x + 6, yy + 8.5, Math.min(186, (r.ms / 800) * 186), 1, hot ? '#ffe27a' : '#8a6232');
   });
   const last = g.lab.last ? labRows(scale).find((r) => r.key === g.lab.last) : null;
   const note = last ? `いま [${last.key}]：計算 ${last.ms}ms／実際 ${g.lab.measured === null ? '…' : `${Math.round(g.lab.measured)}ms`}` : '見本の皿は売上に入らない（止める動きは本番と同じ）';

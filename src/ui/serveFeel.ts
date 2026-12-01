@@ -4,24 +4,25 @@ import type { ServeEvent } from '../core/shop';
 import { PREVIEW_GOLD, PREVIEW_SILVER } from '../core/dishPrice';
 import { comboLevel, COMBO_MAX } from './comboFx';
 
-/** 【提供のヒットストップ】ふつうの1皿で止める秒数（2コマ） */
-export const HITSTOP_BASE = 2 / 60;
+// 2026-12-01 ユーザーが見本で見比べて「2倍でよい」と決めた値（最初の仮の値の2倍）
+/** 【提供のヒットストップ】ふつうの1皿で止める秒数（4コマ） */
+export const HITSTOP_BASE = 4 / 60;
 /** 【銀の皿の上乗せ】×3 以上の皿 */
-export const HITSTOP_SILVER = 1 / 60;
+export const HITSTOP_SILVER = 2 / 60;
 /** 【金の皿の上乗せ】×10 以上の皿 */
-export const HITSTOP_GOLD = 3 / 60;
+export const HITSTOP_GOLD = 6 / 60;
 /** 【上限の皿の上乗せ】×30 で止まった皿 */
-export const HITSTOP_CAP = 5 / 60;
+export const HITSTOP_CAP = 10 / 60;
 /** 【コンボ1段あたりの上乗せ】コンボの演出の段（0〜10）ごと */
-export const HITSTOP_COMBO_STEP = 0.004;
+export const HITSTOP_COMBO_STEP = 0.008;
 /** 【秘伝・宴会の上乗せ】 */
-export const HITSTOP_BONUS = 2 / 60;
+export const HITSTOP_BONUS = 4 / 60;
 /** 【かけ合わせをはじめて見つけた上乗せ】 */
-export const HITSTOP_PAIR = 3 / 60;
+export const HITSTOP_PAIR = 6 / 60;
 /** 【型をはじめて見つけた上乗せ】 */
-export const HITSTOP_SET = 5 / 60;
+export const HITSTOP_SET = 10 / 60;
 /** 【ヒットストップの上限】どれだけ重なっても、これより長く止めない */
-export const HITSTOP_MAX = 0.2;
+export const HITSTOP_MAX = 0.4;
 
 /** 皿の段：0＝ふつう、1＝銀、2＝金、3＝上限（ついでの皿は 0） */
 function tierOf(ev: ServeEvent): 0 | 1 | 2 | 3 {
