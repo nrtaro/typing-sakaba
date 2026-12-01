@@ -1,0 +1,103 @@
+// 提供の手応え：ヒットストップの強さ・皿の音のいちばん上・かけ合わせと型の演出は初回だけ
+import { describe, expect, it, vi } from 'vitest';
+import {
+  HITSTOP_BASE, HITSTOP_CAP, HITSTOP_MAX, HITSTOP_SOFT, dishTop, firstOnly, hitstopFor,
+} from '../src/ui/serveFeel';
+import type { ServeEvent } from '../src/core/shop';
+import { PREVIEW_GOLD, PREVIEW_SILVER } from '../src/core/dishPrice';
+
+vi.mock('../src/ui/sprites', () => ({ FAM: {}, ICON: {}, PORTRAIT: {}, WALKERS: [], guestSprite: () => null }));
+
+const serve = (o: Partial<ServeEvent> = {}): ServeEvent => ({ type: 'serve', seat: 0, gain: 100, combo: 1, ...o });
+
+describe('ヒットストップの強さ', () => {
+  it('ふつうの1皿は【提供のヒットストップ】（約2コマ）', () => {
+    expect(HITSTOP_BASE).toBeCloseTo(2 / 60, 5);
+    expect(hitstopFor(serve(), 1)).toBeCloseTo(HITSTOP_BASE, 5);
+  });
+
+  it('結果が大きい皿ほど長い：銀 < 金 < 上限', () => {
+    const plain = hitstopFor(serve(), 1);
+    const silver = hitstopFor(serve({ paid: PREVIEW_SILVER }), 1);
+    const gold = hitstopFor(serve({ paid: PREVIEW_GOLD }), 1);
+    const cap = hitstopFor(serve({ paid: 30, capped: true }), 1);
+    expect(silver).toBeGreaterThan(plain);
+    expect(gold).toBeGreaterThan(silver);
+    expect(cap).toBeGreaterThan(gold);
+  });
+
+  it('コンボの演出が豪華なほど長い', () => {
+    expect(hitstopFor(serve({ combo: 15 }), 1)).toBeGreaterThan(hitstopFor(serve({ combo: 7 }), 1));
+    expect(hitstopFor(serve({ combo: 7 }), 1)).toBeGreaterThan(hitstopFor(serve({ combo: 2 }), 1));
+  });
+
+  it('秘伝・宴会、はじめての発見（型は、かけ合わせより大きい）でも長くなる', () => {
+    const plain = hitstopFor(serve(), 1);
+    expect(hitstopFor(serve({ hiden: true }), 1)).toBeGreaterThan(plain);
+    const pair = hitstopFor(serve({ pair: 'a+b' }), 1);
+    expect(pair).toBeGreaterThan(plain);
+    expect(hitstopFor(serve({ set: 'set:x' }), 1)).toBeGreaterThan(pair);
+  });
+
+  it('まとめ出しのついでの皿では止めない（打った皿だけ）', () => {
+    expect(hitstopFor(serve({ chain: 1, paid: PREVIEW_GOLD }), 1)).toBe(0);
+  });
+
+  it('全部重なっても【ヒットストップの上限】まで', () => {
+    expect(HITSTOP_MAX).toBeCloseTo(0.2, 5);
+    expect(hitstopFor(serve({ combo: 30, paid: 30, capped: true, hiden: true, banquet: true, set: 's' }), 1)).toBeCloseTo(HITSTOP_MAX, 5);
+    expect(HITSTOP_CAP).toBeGreaterThan(0);
+  });
+
+  it('演出「ひかえめ」では半分', () => {
+    expect(HITSTOP_SOFT).toBe(0.5);
+    expect(hitstopFor(serve({ paid: PREVIEW_GOLD }), 0)).toBeCloseTo(hitstopFor(serve({ paid: PREVIEW_GOLD }), 1) * 0.5, 5);
+  });
+});
+
+describe('皿の音のいちばん上（上限 ＞ 金 ＞ はじめての発見 ＞ コンボ ＞ 方針 ＞ ふつうの提供）', () => {
+  it('順に判定する', () => {
+    expect(dishTop(serve({ capped: true, paid: 30, pair: 'a+b', combo: 9, tags: ['matome'] }))).toBe('cap');
+    expect(dishTop(serve({ paid: PREVIEW_GOLD, pair: 'a+b', combo: 9 }))).toBe('gold');
+    expect(dishTop(serve({ pair: 'a+b', combo: 9, tags: ['matome'] }))).toBe('discover');
+    expect(dishTop(serve({ set: 's', combo: 9 }))).toBe('discover');
+    expect(dishTop(serve({ combo: 4, tags: ['matome'] }))).toBe('combo');
+    expect(dishTop(serve({ combo: 1, tags: ['matome'] }))).toBe('policy');
+    expect(dishTop(serve({ combo: 1 }))).toBe('serve');
+  });
+});
+
+describe('かけ合わせ・型の演出は、はじめて見つけた1回だけ', () => {
+  it('もう見つけているかけ合わせ・型は、知らせを外す', () => {
+    const ev = serve({ pair: 'a+b', set: 's', pairs: 2, sets: 1 });
+    const out = firstOnly(ev, ['a+b'], ['s']);
+    expect(out.pair).toBeUndefined();
+    expect(out.set).toBeUndefined();
+  });
+
+  it('効いているだけの合図（何度も鳴る）も外す', () => {
+    const out = firstOnly(serve({ pairs: 2, sets: 1 }), [], []);
+    expect(out.pairs ?? 0).toBe(0);
+    expect(out.sets ?? 0).toBe(0);
+  });
+
+  it('はじめてのものは残す。元のイベントは書き換えない', () => {
+    const ev = serve({ pair: 'c+d', set: 't' });
+    const out = firstOnly(ev, ['a+b'], []);
+    expect(out.pair).toBe('c+d');
+    expect(out.set).toBe('t');
+    expect(firstOnly(serve({ pairs: 2 }), [], []) ).not.toBe(ev);
+  });
+});
+
+import { duckTargets, DUCK_LEVEL } from '../src/ui/audio';
+describe('下の音を小さくする出口', () => {
+  it('いちばん上より下の種類だけを小さくする', () => {
+    expect(duckTargets('serve')).toEqual([]);
+    expect(duckTargets('combo')).toEqual(['policy', 'chain', 'serve']);
+    expect(duckTargets('cap')).toEqual(['coin', 'discover', 'combo', 'policy', 'chain', 'serve']);
+    expect(duckTargets('gold')).not.toContain('coin');
+    expect(DUCK_LEVEL).toBeGreaterThan(0);
+    expect(DUCK_LEVEL).toBeLessThan(1);
+  });
+});

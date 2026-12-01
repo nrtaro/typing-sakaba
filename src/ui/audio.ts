@@ -1,11 +1,23 @@
 import { comboFx } from './comboFx';
 // 効果音は Web Audio で合成し、BGM は場面ごとの音源を再生する。
 import type { Settings } from '../core/save';
+import { DISH_SOUND_ORDER, type DishTop } from './serveFeel';
 
 const SCALE = [0, 2, 4, 7, 9]; // ハ長調のペンタトニック（打鍵音・コンボに使う）
 const BASE = 261.63;
 
 /** 音量の段階（なし・小・中・大） */
+/** 皿の音の種類ごとの出口（上ほど大事。DISH_SOUND_ORDER と同じ並び） */
+const DISH_BUSES: Record<DishTop, string[]> = { cap: ['sparkle'], gold: ['coin'], discover: ['discover'], combo: ['combo'], policy: ['policy', 'chain'], serve: ['serve'] };
+/** 【下の音の大きさ】いちばん大事な音が鳴るとき、それより下の皿の音をこの倍率に下げる */
+export const DUCK_LEVEL = 0.4;
+/** 【下の音を下げておく秒数】 */
+export const DUCK_HOLD = 0.35;
+/** いちばん大事な音が top のとき、小さくする出口 */
+export function duckTargets(top: DishTop): string[] {
+  return DISH_SOUND_ORDER.slice(DISH_SOUND_ORDER.indexOf(top) + 1).flatMap((k) => DISH_BUSES[k]);
+}
+
 export const VOLUME_LEVELS = [0, 0.35, 0.65, 1];
 export const VOLUME_NAMES = ['なし', '小', '中', '大'];
 /** BGM・効果音・打鍵音の音量の初期値（0〜10。8 がこれまでの大きさ） */
@@ -116,8 +128,11 @@ export class Sound {
     limit.attack.value = 0.002;
     limit.release.value = 0.2;
     this.sfx.connect(this.master);
+    // 打鍵の音はいちばん大事な手応え：全体のリミッターを通さずに出し、ほかの効果音が重なっても押しつぶされないようにする
     this.keyBus = ac.createGain();
-    this.keyBus.connect(this.master);
+    const keyOut = ac.createGain();
+    keyOut.gain.value = this.master.gain.value;
+    this.keyBus.connect(keyOut).connect(ac.destination);
     this.fxBus.clear();
     this.music.connect(this.master);
     this.master.connect(limit).connect(ac.destination);
@@ -266,6 +281,19 @@ export class Sound {
   }
 
   // ---------- 店 ----------
+
+  /** 皿の音：いちばん大事な音（top）より下の種類を、少しのあいだ小さくする */
+  duck(top: DishTop) {
+    if (!this.ok) return;
+    const t = this.now;
+    for (const name of duckTargets(top)) {
+      const g = this.fx(name).gain;
+      const base = FX_GAIN[name] ?? 1;
+      g.cancelScheduledValues(t);
+      g.setValueAtTime(base * DUCK_LEVEL, t);
+      g.setTargetAtTime(base, t + DUCK_HOLD, 0.08);
+    }
+  }
 
   /** 料理を出した：皿を置く音と、硬貨の音 */
   serve() {

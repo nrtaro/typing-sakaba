@@ -1,0 +1,78 @@
+// 提供の瞬間の手応え：ヒットストップの長さ・皿の音のいちばん上・くり返しの知らせを外す
+// （画面・音を持たない計算だけ。営業の中身＝記録の再現には関わらない）
+import type { ServeEvent } from '../core/shop';
+import { PREVIEW_GOLD, PREVIEW_SILVER } from '../core/dishPrice';
+import { comboLevel, COMBO_MAX } from './comboFx';
+
+/** 【提供のヒットストップ】ふつうの1皿で止める秒数（2コマ） */
+export const HITSTOP_BASE = 2 / 60;
+/** 【銀の皿の上乗せ】×3 以上の皿 */
+export const HITSTOP_SILVER = 1 / 60;
+/** 【金の皿の上乗せ】×10 以上の皿 */
+export const HITSTOP_GOLD = 3 / 60;
+/** 【上限の皿の上乗せ】×30 で止まった皿 */
+export const HITSTOP_CAP = 5 / 60;
+/** 【コンボ1段あたりの上乗せ】コンボの演出の段（0〜10）ごと */
+export const HITSTOP_COMBO_STEP = 0.004;
+/** 【秘伝・宴会の上乗せ】 */
+export const HITSTOP_BONUS = 2 / 60;
+/** 【かけ合わせをはじめて見つけた上乗せ】 */
+export const HITSTOP_PAIR = 3 / 60;
+/** 【型をはじめて見つけた上乗せ】 */
+export const HITSTOP_SET = 5 / 60;
+/** 【ヒットストップの上限】どれだけ重なっても、これより長く止めない */
+export const HITSTOP_MAX = 0.2;
+/** 【演出ひかえめの倍率】 */
+export const HITSTOP_SOFT = 0.5;
+
+/** 皿の段：0＝ふつう、1＝銀、2＝金、3＝上限（ついでの皿は 0） */
+function tierOf(ev: ServeEvent): 0 | 1 | 2 | 3 {
+  if ((ev.chain ?? 0) > 0) return 0;
+  if (ev.capped) return 3;
+  const p = ev.paid ?? 0;
+  return p >= PREVIEW_GOLD ? 2 : p >= PREVIEW_SILVER ? 1 : 0;
+}
+
+/**
+ * その皿で止める秒数。結果・演出・音が大きい皿ほど長い（足し算して上限で止める）。
+ * まとめ出しのついでの皿は止めない（打った皿の1回だけ）。fxLevel は演出の設定（0＝ひかえめ）
+ */
+export function hitstopFor(ev: ServeEvent, fxLevel: number): number {
+  if ((ev.chain ?? 0) > 0) return 0;
+  let s = HITSTOP_BASE;
+  s += [0, HITSTOP_SILVER, HITSTOP_GOLD, HITSTOP_CAP][tierOf(ev)];
+  s += comboLevel(Math.max(1, Math.min(ev.combo, COMBO_MAX))) * HITSTOP_COMBO_STEP;
+  if (ev.hiden || ev.banquet) s += HITSTOP_BONUS;
+  if (ev.set) s += HITSTOP_SET;
+  else if (ev.pair) s += HITSTOP_PAIR;
+  return Math.min(HITSTOP_MAX, s) * (fxLevel === 0 ? HITSTOP_SOFT : 1);
+}
+
+/** 皿の音の順位（上ほど大事）。上の音が鳴るときは、下の音を小さくする */
+export const DISH_SOUND_ORDER = ['cap', 'gold', 'discover', 'combo', 'policy', 'serve'] as const;
+export type DishTop = (typeof DISH_SOUND_ORDER)[number];
+
+/** その皿で鳴る音のうち、いちばん大事なもの */
+export function dishTop(ev: ServeEvent): DishTop {
+  const tier = tierOf(ev);
+  if (tier === 3) return 'cap';
+  if (tier === 2) return 'gold';
+  if (ev.pair || ev.set) return 'discover';
+  if (comboLevel(Math.max(1, Math.min(ev.combo, COMBO_MAX))) > 0) return 'combo';
+  if (ev.tags?.length || ev.poured) return 'policy';
+  return 'serve';
+}
+
+/**
+ * かけ合わせ・型の知らせは、はじめて見つけた1回だけ。
+ * もう見つけているもの（discovered・sets）と、効いているだけの合図（pairs・sets の数）を外した写しを返す
+ */
+export function firstOnly(ev: ServeEvent, discovered: readonly string[], sets: readonly string[]): ServeEvent {
+  return {
+    ...ev,
+    pair: ev.pair && !discovered.includes(ev.pair) ? ev.pair : undefined,
+    set: ev.set && !sets.includes(ev.set) ? ev.set : undefined,
+    pairs: 0,
+    sets: 0,
+  };
+}

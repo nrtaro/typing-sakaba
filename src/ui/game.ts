@@ -15,7 +15,10 @@ import { drawLights, drawRoomLive, roomLayer } from './room';
 import { Art } from './amber/art';
 import { CandidateInput } from '../core/candidates';
 import { PlaySession, TICK, type SessionTrip } from '../core/session';
-import { Shop } from '../core/shop';
+import { Shop, type ServeEvent } from '../core/shop';
+import { dishTop, firstOnly, hitstopFor } from './serveFeel';
+/** ヒットストップの間の絵の進み（1＝ふだん。ほぼ止めて、手応えの一瞬を見せる） */
+const HITSTOP_VIEW_RATE = 0.1;
 import { Rng, randomSeed } from '../core/rng';
 import { RomajiMatcher } from '../core/romaji';
 import { SaveStore, type DayRecord } from '../core/save';
@@ -163,6 +166,8 @@ export class Game {
   resultFx = { tick: 0, stamped: false, sparkled: false, unlocked: false };
   /** 開店までの残り秒数（0 なら営業中） */
   countdown = 0;
+  /** 提供の瞬間に止めている残りの秒数（この間は営業の刻みを進めない。キーは受け付ける） */
+  hitstop = 0;
   /** 「開店！」を見せている残り時間 */
   goShown = 0;
   /** 音量を変えたときの表示の残り時間 */
@@ -989,6 +994,11 @@ export class Game {
     return items[0];
   }
 
+  /** 提供の瞬間に、皿の大きさに合わせて止める（重なったら長いほう） */
+  hitstopServe(ev: ServeEvent) {
+    this.hitstop = Math.max(this.hitstop, hitstopFor(ev, this.settings.fxLevel));
+  }
+
   /** 通常営業の別ルール「よびこみ」を切り替えて保存する */
   toggleCallIn() {
     this.settings.callIn = !this.settings.callIn;
@@ -1029,6 +1039,7 @@ export class Game {
     this.result = null;
     // 開店まで数える（ふつうは3秒、やり直しは短く）。その間は時間が進まず、打っても反応しない
     this.countdown = countdown;
+    this.hitstop = 0;
     this.goShown = 0;
     this.sound.stop();
     this.sound.count(Math.ceil(countdown));
@@ -1050,6 +1061,7 @@ export class Game {
     this.mode = 'play';
     this.result = null;
     this.countdown = COUNTDOWN;
+    this.hitstop = 0;
     this.goShown = 0;
     this.lastCall = 0;
     this.menu.reset();
@@ -1278,6 +1290,13 @@ export class Game {
     if (session.trip?.phase === 'intro' && session.trip.t <= TICK && this.tripView.art && !this.tripView.art.hasTrip(session.trip.game.kind)) return;
     // 繁盛記：方針を選んでいるあいだは、営業の時計もお客も止まる（見た目の演出だけ進める）
     if (this.runUI?.step(dt)) { this.view.update(dt); return; }
+    // ヒットストップ：営業の時計・お客の待ち時間は止め、絵もほぼ止める。打ったキーの音と知らせは出す
+    if (this.hitstop > 0) {
+      this.hitstop = Math.max(0, this.hitstop - dt);
+      this.view.update(dt * HITSTOP_VIEW_RATE, session.shop);
+      this.drainEvents();
+      return;
+    }
     session.tick();
     this.finalCall(session.shop.timeLeft);
     if (this.tutorial) tutorialStep(this.tutorial, session, dt);
@@ -1324,14 +1343,18 @@ export class Game {
         else if (ev.type === 'bite') this.sound.bite();
         continue;
       }
-      const ev = item.ev;
+      // 繁盛記：もう見つけているかけ合わせ・型の知らせと、効いているだけの合図は出さない（はじめての1回だけ）
+      const ev = item.ev.type === 'serve' && this.view.run ? firstOnly(item.ev, this.runUI.meta.discovered, this.runUI.meta.sets) : item.ev;
       this.view.handle(ev, shop);
       switch (ev.type) {
         case 'key': if (ev.ok) this.sound.key(ev.count); else this.sound.miss(); break;
         case 'serve':
+          this.hitstopServe(ev);
           // 繁盛記：ついでの皿は拍子木で順に鳴らし、打った皿だけがいつもの音。効いた方針は系統ごとの音で知らせる
           if ((ev.chain ?? 0) > 0) this.sound.chainHit(ev.chain!);
           else {
+            // いちばん大事な音より下の音は、少しのあいだ小さくする（打鍵の音は下げない）
+            this.sound.duck(dishTop(ev));
             this.sound.serve();
             if (ev.combo >= 1) this.sound.combo(ev.combo);
             // 繁盛記：大きな倍率の皿は音でも分かるように（金＝硬貨2枚、上限＝硬貨2枚ときらめき）
