@@ -187,6 +187,8 @@ export interface RunState {
   aid: number;
   /** 前の日に出した皿の数え（選ぶ画面の見込み。1日目と古い保存データは null） */
   lastSeen: DaySeen | null;
+  /** 負けた日をやり直せる残りの回数（【1挑戦でできる日のやり直し】から減る） */
+  retry: number;
 }
 
 export interface RunSummary {
@@ -268,6 +270,8 @@ function readRun(v: unknown): RunState | null {
   return {
     v: 1, id: o.id.slice(0, 64), seed: num(o.seed, 0xffffffff), loop: Math.max(1, num(o.loop)), day, stage, owned: readOwned(o.owned),
     rerolls: num(o.rerolls, 9), boost: o.boost === true, road: isRoad(o.road) ? o.road : 'joren', days, pairs: readPairs(o.pairs), yen: readYen(o.yen), aid: num(o.aid, AIDS.length), lastSeen: readSeen(o.lastSeen),
+    // やり直しの残り：この機能より前の保存は、まだ1回あるものとして読む
+    retry: o.retry === undefined ? DAY_RETRIES : num(o.retry, DAY_RETRIES),
   };
 }
 
@@ -342,7 +346,7 @@ export function newRun(meta: RunMeta, seed: number, id: string): RunState {
   // 常連の見舞いは、いちばん上ののれんで負け続けたときだけ（下ののれんでは付かない）
   const aid = loop === meta.loop ? aidFor(meta.losses) : 0;
   const boost = aid > 0 && AIDS[aid - 1].boost;
-  return { v: 1, id, seed: seed >>> 0, loop, day: 0, stage: 'morning', owned: [], rerolls: 1 + (perkCount(meta) >= 2 ? 1 : 0), boost, road: 'joren', days: [], pairs: [], yen: {}, aid, lastSeen: null };
+  return { v: 1, id, seed: seed >>> 0, loop, day: 0, stage: 'morning', owned: [], rerolls: 1 + (perkCount(meta) >= 2 ? 1 : 0), boost, road: 'joren', days: [], pairs: [], yen: {}, aid, lastSeen: null, retry: DAY_RETRIES };
 }
 
 /** その日の営業に渡すもの：難しさ・お題のルール・方針のはたらき・目標・乱数の種 */
@@ -548,36 +552,28 @@ export function signature(run: RunState): PolicyId | null {
 
 export const runTotal = (run: RunState) => run.days.reduce((a, d) => a + d.sales, 0);
 
-/** 1日の閉店を反映する（run と meta を書き換える）。目標に届かなければランは終わる */
-export function closeDay(run: RunState, meta: RunMeta, f: DayFacts, now = new Date()): DayOutcome {
-  const goal = goalFor(run.day, run.loop, run.road);
-  const result: DayResult = { sales: Math.floor(f.sales), goal, served: f.served, maxCombo: f.maxCombo, angry: f.angry, maxChain: f.build.maxChain, bestServe: f.build.bestServe, road: run.road };
-  run.days.push(result);
-  run.lastSeen = { ...f.build.seen };
-  for (const [k, n] of Object.entries(f.build.yen)) if (isPolicy(k)) run.yen[k] = Math.round((run.yen[k] ?? 0) + (n ?? 0));
+/** 【1挑戦でできる日のやり直し】負けた日を、開店からやり直せる回数 */
+export const DAY_RETRIES = 1;
+
+/**
+ * その日の営業で見つけたもの・最高記録・方針の解放を、端末の記録（meta）に残す。
+ * 閉店でも、負けた日をやり直すときでも呼ぶ（やり直しても、見つけたかけ合わせや記録は消えない）
+ */
+function noteDay(meta: RunMeta, f: DayFacts, passed: boolean, day: number) {
   const newPairs = f.build.pairs.filter((p) => pairOf(p) && !meta.discovered.includes(p));
-  for (const p of f.build.pairs) if (pairOf(p) && !run.pairs.includes(p)) run.pairs.push(p);
   meta.discovered.push(...newPairs);
   if (PAIRS.every((p) => meta.discovered.includes(pairKey(p.a, p.b)))) meta.flags.allPairs = true;
   const newSets = f.build.sets.filter((k) => setOf(k) && !meta.sets.includes(k));
   meta.sets.push(...newSets);
-  const passed = result.sales >= goal;
-  const cleared = passed && run.day >= RUN_DAYS - 1;
   const b = meta.best;
-  b.day = Math.max(b.day, result.sales);
+  b.day = Math.max(b.day, Math.floor(f.sales));
   b.combo = Math.max(b.combo, f.maxCombo);
   b.chain = Math.max(b.chain, f.build.maxChain);
   b.serve = Math.max(b.serve, f.build.bestServe);
   b.stack = Math.max(b.stack, f.build.maxStack);
-  if (passed) {
-    meta.daysCleared++;
-    b.ratio = Math.max(b.ratio, Math.floor((result.sales / Math.max(1, goal)) * 100));
-    if (run.day >= 2) b.late = Math.max(b.late, Math.floor((result.sales / Math.max(1, goal)) * 100));
-    if (run.day >= 2 && f.angry === 0) meta.flags.noAngry = true;
-  }
   // 方針の解放
   const before = new Set(meta.policies);
-  if (passed && run.day >= 1) meta.policies.push('oomori');
+  if (passed && day >= 1) meta.policies.push('oomori');
   if (b.combo >= 30) meta.policies.push('ooiri');
   if (meta.discovered.length >= 3) meta.policies.push('makanai');
   if (b.combo >= 50) meta.policies.push('hayakuchi');
@@ -586,6 +582,39 @@ export function closeDay(run: RunState, meta: RunMeta, f: DayFacts, now = new Da
   if (f.build.fevers > 0) meta.policies.push('keiki');
   meta.policies = [...new Set(meta.policies)];
   const newPolicies = meta.policies.filter((p) => !before.has(p));
+  return { newPairs, newSets, newPolicies };
+}
+
+/**
+ * 負けた日を、開店からやり直す。run は「その日の朝の方針を選び終えた」保存の状態（昼・夜の方針と売上は入っていない）。
+ * 挑戦は終わらないので、負けの数・挑戦の数・最後の結果は変えない。見つけたものと記録だけ残す
+ */
+export function retryDay(run: RunState, meta: RunMeta, f: DayFacts) {
+  if (run.retry <= 0) throw new Error('no retry left');
+  noteDay(meta, f, false, run.day);
+  run.retry--;
+  run.stage = 'open';
+  meta.active = run;
+}
+
+/** 1日の閉店を反映する（run と meta を書き換える）。目標に届かなければランは終わる */
+export function closeDay(run: RunState, meta: RunMeta, f: DayFacts, now = new Date()): DayOutcome {
+  const goal = goalFor(run.day, run.loop, run.road);
+  const result: DayResult = { sales: Math.floor(f.sales), goal, served: f.served, maxCombo: f.maxCombo, angry: f.angry, maxChain: f.build.maxChain, bestServe: f.build.bestServe, road: run.road };
+  run.days.push(result);
+  run.lastSeen = { ...f.build.seen };
+  for (const [k, n] of Object.entries(f.build.yen)) if (isPolicy(k)) run.yen[k] = Math.round((run.yen[k] ?? 0) + (n ?? 0));
+  for (const p of f.build.pairs) if (pairOf(p) && !run.pairs.includes(p)) run.pairs.push(p);
+  const passed = result.sales >= goal;
+  const cleared = passed && run.day >= RUN_DAYS - 1;
+  const b = meta.best;
+  if (passed) {
+    meta.daysCleared++;
+    b.ratio = Math.max(b.ratio, Math.floor((result.sales / Math.max(1, goal)) * 100));
+    if (run.day >= 2) b.late = Math.max(b.late, Math.floor((result.sales / Math.max(1, goal)) * 100));
+    if (run.day >= 2 && f.angry === 0) meta.flags.noAngry = true;
+  }
+  const { newPairs, newSets, newPolicies } = noteDay(meta, f, passed, run.day);
   let summary: RunSummary | null = null;
   if (!passed || cleared) {
     const total = runTotal(run);

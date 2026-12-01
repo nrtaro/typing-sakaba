@@ -27,6 +27,8 @@ export const PHASE_TRACK = ['morning', 'noon', 'night'] as const;
 export const RESULT_READY = 2.6;
 /** 開店前のカウントダウンの秒数 */
 export const COUNTDOWN = 3;
+/** 【やり直し時のカウントダウン】一時停止の「やりなおす」から開店するときの秒数（2回目以降は短く） */
+export const RETRY_COUNTDOWN = 1.5;
 /** 結果画面に来てから、キーを受け付けない秒数（打ちながら来ても演出を飛ばさない） */
 export const RESULT_LOCK = 1.2;
 export interface MenuItem { text: string; kana: string; act: () => void }

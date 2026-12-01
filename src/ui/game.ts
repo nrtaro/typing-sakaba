@@ -41,7 +41,7 @@ import { drawPrep, PREP_WORDS } from './screens/prep';
 import { helpPlay, drawHelp, openTripHelp, drawTripHelp, drawModeHelp, drawRunHelp } from './screens/help';
 import { resultStep, drawResult, drawResultMenu } from './screens/result';
 import { guideFor, drawCountdown, drawTripIntro, drawTripOutro } from './screens/play';
-import { PHASE_TRACK, RESULT_READY, COUNTDOWN, RESULT_LOCK, MenuItem } from './screens/shared';
+import { PHASE_TRACK, RESULT_READY, COUNTDOWN, RETRY_COUNTDOWN, RESULT_LOCK, MenuItem } from './screens/shared';
 
 export type RecordsTab = 'achievements' | 'stickers' | 'decor';
 /** 飾りの欄：前の言葉・つなぎ・後ろの言葉・プレート・打鍵音 */
@@ -219,6 +219,8 @@ export class Game {
     if (this.mode === 'play' && this.paused) {
       return [
         { text: 'さいかい', kana: 'さいかい', act: () => { this.paused = false; } },
+        // 通常営業・ひがわりは、メニューに戻らずその場で次の営業を始められる（繁盛記は日の結果から）
+        ...(this.runUI?.inRun || this.tutorial ? [] : [{ text: 'やりなおす', kana: 'やりなおす', act: () => this.retry() }]),
         { text: `おと：${VOLUME_NAMES[this.volume]}`, kana: 'おと', act: () => this.setVolume(this.volume === 0 ? 3 : this.volume - 1) },
         { text: `演出：${this.settings.fxLevel === 0 ? 'ひかえめ' : 'ふつう'}`, kana: 'えんしゅつ', act: () => this.toggleFx() },
         // 繁盛記の営業中は、日の結果の「ちゅうだん」と同じ言葉で打つ
@@ -985,7 +987,13 @@ export class Game {
     return items[0];
   }
 
-  start(difficulty: DifficultyId = this.settings.difficulty) {
+  /** 一時停止から、同じ難易度（ひがわりなら同じお題）で営業をやり直す。数えは短くする */
+  retry() {
+    this.start(this.settings.difficulty, RETRY_COUNTDOWN);
+    this.menu.reset();
+  }
+
+  start(difficulty: DifficultyId = this.settings.difficulty, countdown = COUNTDOWN) {
     this.nameEntry?.close();
     this.tutorial = null;
     this.submission = { state: 'idle', receipt: null, message: '' };
@@ -1009,11 +1017,11 @@ export class Game {
     this.paused = false;
     this.mode = 'play';
     this.result = null;
-    // 開店まで3秒数える。その間は時間が進まず、打っても反応しない
-    this.countdown = COUNTDOWN;
+    // 開店まで数える（ふつうは3秒、やり直しは短く）。その間は時間が進まず、打っても反応しない
+    this.countdown = countdown;
     this.goShown = 0;
     this.sound.stop();
-    this.sound.count(3);
+    this.sound.count(Math.ceil(countdown));
   }
 
   /** 繁盛記の1日を開店する（難しさ・ルール・方針のはたらきは RunUI が決めて渡す） */

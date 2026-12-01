@@ -19,16 +19,18 @@ import {
   type BuildStats, type Owned, type PolicyId,
 } from '../core/build';
 import {
-  AIDS, PERKS, RUN_ACHIEVEMENTS, RUN_DAYS, aidFor, RUN_NAME, TRIALS, applyOffer, availablePolicies, bestCleared, clampPick, closeDay, coinsFor, dayPlan, estimateFor, earnedAchievements, firstClearGift, goalFor, loopGoalMult,
+  AIDS, PERKS, RUN_ACHIEVEMENTS, RUN_DAYS, aidFor, RUN_NAME, TRIALS, applyOffer, availablePolicies, bestCleared, clampPick, closeDay, coinsFor, retryDay, dayPlan, estimateFor, earnedAchievements, firstClearGift, goalFor, loopGoalMult,
   newRun, nextNorenRank, norenRank, offersFor, roadOffers, roadOf, runTotal, takeRoad, trialsFor,
-  type DayOutcome, type NorenRank, type Offer, type Road, type RunMeta, type RunState,
+  type DayFacts, type DayOutcome, type NorenRank, type Offer, type Road, type RunMeta, type RunState,
 } from '../core/run';
 
-export type RunScreen = 'hub' | 'book' | 'pick' | 'day' | 'road' | 'end';
+export type RunScreen = 'hub' | 'book' | 'pick' | 'day' | 'lost' | 'road' | 'end';
 const SLOT_NAME = ['朝', '昼', '夜'];
 /** 結果の演出：最初はキーを受け付けない秒数／判子・ごほうび・ボタンが出そろう秒数（日の結果・最終結果）／送ったあと次へ進めるまでの秒数 */
 const RESULT_LOCK = 0.4;
 const RESULT_DAY_READY = 2.4;
+/** 負けた日の「やり直す／店じまい」：閉店まで打ち続けた手で選ばないよう、ボタンを出すまでの秒数 */
+const RESULT_LOST_READY = 1.2;
 const RESULT_END_READY = 1.9;
 const RESULT_AFTER_SKIP = 0.25;
 /** 入口で、さかのぼって届いた飾りを知らせる秒数 */
@@ -85,6 +87,8 @@ export class RunUI {
   private notice: { ids: string[]; at: number } | null = null;
   /** 入口でのれんを選び直した時刻（数字を少し弾ませる） */
   private pickedAt = -10;
+  /** 負けた日に、やり直すか店じまいするかを選んでいる間の、その日の数字 */
+  lost: { facts: DayFacts; goal: number } | null = null;
   /** 入口で選び直して、まだ保存していない枚数（なければ null。保存された枚数を使う） */
   private pickChoice: number | null = null;
 
@@ -289,16 +293,33 @@ export class RunUI {
     const session = g.session;
     if (!run || !session) return;
     const shop = session.shop;
-    const out = closeDay(run, this.meta, { sales: shop.score, served: shop.stats.served, maxCombo: shop.stats.maxCombo, angry: shop.stats.angry, build: shop.buildStats });
-    const reward: RunReward = { runId: out.summary ? run.id : null, amount: out.summary ? coinsFor(out.summary) : 0, achievements: earnedAchievements(this.meta) };
-    // 二重閉店を防ぎ、保存が完了するまで次の日へ進めない。
+    const facts: DayFacts = { sales: shop.score, served: shop.stats.served, maxCombo: shop.stats.maxCombo, angry: shop.stats.angry, build: shop.buildStats };
     this.pick = null;
     this.pendingSlot = null;
     g.session = null;
     g.view.run = null;
+    // 目標に届かず、やり直しが残っていれば、挑戦を終える前に選ばせる
+    const goal = goalFor(run.day, run.loop, run.road);
+    if (Math.floor(facts.sales) < goal && run.retry > 0) {
+      this.lost = { facts, goal };
+      this.go('lost');
+      g.sound.dayFail();
+      return;
+    }
+    this.closeOut(facts);
+  }
+
+  /** 閉店を確定して、日の結果（負けなら最終結果）へ */
+  private closeOut(facts: DayFacts) {
+    const g = this.g;
+    const run = this.run;
+    if (!run) return;
+    const bs = facts.build;
+    const out = closeDay(run, this.meta, facts);
+    const reward: RunReward = { runId: out.summary ? run.id : null, amount: out.summary ? coinsFor(out.summary) : 0, achievements: earnedAchievements(this.meta) };
+    // 二重閉店を防ぎ、保存が完了するまで次の日へ進めない。
     this.go('hub');
     this.save(({ achievements, coins }) => {
-      const bs = shop.buildStats;
       this.outcome = { ...out, achievements, coins, yen: { ...bs.yen }, help: { keiki: bs.keiki, prep: bs.prep, makanai: bs.boosted.makanai ?? 0 } };
       if (out.summary) this.run = null;
       this.fxDone = { stamp: false, tick: 0, reward: false, gift: false, rank: false };
@@ -306,6 +327,34 @@ export class RunUI {
       g.sound.play('result');
       this.go(out.summary ? 'end' : 'day');
     }, reward);
+  }
+
+  /** 負けた日を、朝の方針を選び終えたところ（保存してある状態）から開店し直す */
+  private retryLost() {
+    const lost = this.lost;
+    const run = this.run;
+    if (!lost || !run) return;
+    const fresh = this.g.store.loadRun();
+    const snap = fresh.active;
+    // 保存が別のタブで変わっていたら、やり直さずに入口へ（進行を壊さない）
+    if (!snap || snap.id !== run.id || snap.day !== run.day || snap.stage !== 'open' || snap.retry <= 0) {
+      this.lost = null;
+      this.open();
+      return;
+    }
+    retryDay(snap, fresh, lost.facts);
+    this.meta = fresh;
+    this.run = snap;
+    this.lost = null;
+    this.save(() => this.startDay());
+  }
+
+  /** やり直さずに店じまい：ふだんどおり挑戦を終える */
+  private giveUp() {
+    const lost = this.lost;
+    if (!lost) return;
+    this.lost = null;
+    this.closeOut(lost.facts);
   }
 
   private toRoad(interrupt = false) {
@@ -369,6 +418,8 @@ export class RunUI {
         ];
       case 'book':
         return [{ text: 'もどる', kana: 'もどる', act: () => this.go(this.book.from) }];
+      case 'lost':
+        return [{ text: 'この日をやり直す', kana: 'やりなおす', act: () => this.retryLost() }, { text: '店じまい', kana: 'みせじまい', act: () => this.giveUp() }];
       case 'day':
         return [{ text: 'つぎへ', kana: 'つぎへ', act: () => this.toRoad() }, { text: 'ちゅうだん', kana: 'ちゅうだん', act: () => { this.toRoad(true); } }];
       case 'road':
@@ -392,9 +443,9 @@ export class RunUI {
 
   /** 日の結果・最終結果の演出が終わるまでの残り時間の基準（演出中でなければ null） */
   private resultReady(): number | null {
-    if (this.screen !== 'day' && this.screen !== 'end') return null;
-    if (this.outcome?.resumed) return null;
-    const ready = this.screen === 'day' ? RESULT_DAY_READY : RESULT_END_READY;
+    if (this.screen !== 'day' && this.screen !== 'end' && this.screen !== 'lost') return null;
+    if (this.screen !== 'lost' && this.outcome?.resumed) return null;
+    const ready = this.screen === 'day' ? RESULT_DAY_READY : this.screen === 'lost' ? RESULT_LOST_READY : RESULT_END_READY;
     return this.g.t - this.at < ready ? ready : null;
   }
 
@@ -556,6 +607,7 @@ export class RunUI {
     else if (this.screen === 'book') this.drawBook(sc);
     else if (this.screen === 'pick') this.drawPick(sc);
     else if (this.screen === 'day') this.drawDay(sc);
+    else if (this.screen === 'lost') this.drawLost(sc);
     else if (this.screen === 'road') this.drawRoad(sc);
     else this.drawEnd(sc);
     if (this.saving || this.retrySave || this.saveNote) {
@@ -964,6 +1016,39 @@ export class RunUI {
       const items = this.menuItems();
       button(g, items[0], LW / 2 - 70, 216, 150, 36, 'primary', 'Enter');
       button(g, items[1], 24, 222, 110, 28, 'plain');
+    }
+  }
+
+  /** 負けた日：やり直すか、店じまいするか */
+  private drawLost(sc: Screen) {
+    const g = this.g;
+    const lost = this.lost;
+    const run = this.run;
+    if (!lost || !run) return;
+    const age = g.t - this.at;
+    const sales = Math.floor(lost.facts.sales);
+    sc.radialGlow(LW / 2, 50, 170, '#6a7aa0', 0.25 * ease(age / 0.6), 0.45);
+    sc.TB(`のれん${run.loop}枚目　${run.day + 1}日目　目標に届かなかった…`, LW / 2, 8, 13, '#c8d4f0', 'center', C.ink, ease(age / 0.3));
+    sc.TB(yen(sales), LW / 2, 26, 26, C.gold, 'center', C.ink, ease(age / 0.3));
+    const bw = 280;
+    const bx = LW / 2 - bw / 2;
+    const ratio = sales / Math.max(1, lost.goal);
+    sc.panel(bx, 60, bw, 12, '#211712', C.wood3);
+    sc.PR(bx + 1, 61, (bw - 2) * Math.min(1, ratio), 10, '#8a4a62');
+    sc.T(`目標 ${yen(lost.goal)}`, bx + 4, 62, 8, C.w);
+    sc.T(`あと${yen(lost.goal - sales)}`, bx + bw - 4, 62, 8, '#ff9a8a', 'right');
+    const a = ease((age - 0.3) / 0.4);
+    sc.panel(40, 84, 400, 112, 'rgba(36,23,14,0.95)', '#8a6232', a);
+    sc.TB('この日をやり直す', 54, 92, 10, C.gold3, 'left', C.ink, a);
+    this.para(sc, `朝に選んだ方針はそのままで、${run.day + 1}日目の開店からもう一度（この挑戦で あと${run.retry}回）。昼・夜の方針と今日の売上は消える`, 54, 107, 8, 372, C.cream, a, 10);
+    sc.TB('店じまい', 54, 144, 10, '#c8d4f0', 'left', C.ink, a);
+    this.para(sc, 'ここで挑戦を終えて、最終結果へ。越えた日の分のごほうびは貯金箱に入る', 54, 159, 8, 372, C.cream, a, 10);
+    const hint = lossHint(false, run.owned);
+    if (hint) this.para(sc, hint, 54, 178, 7, 372, '#a9f0e4', a, 9);
+    if (age > RESULT_LOST_READY) {
+      const items = this.menuItems();
+      button(g, items[0], LW / 2 - 90, 214, 200, 36, 'primary', 'Enter');
+      button(g, items[1], 24, 220, 116, 28, 'plain');
     }
   }
 

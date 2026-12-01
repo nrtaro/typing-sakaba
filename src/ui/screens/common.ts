@@ -33,8 +33,9 @@ export function drawMenu(g: Game, y: number) {
     } else button(g, items[items.length - 1], 22, 226, 116, 30, 'plain', 'Esc', '◀');
     return;
   }
-  const iw = items.length >= 4 ? 108 : 124;
-  const gap = items.length >= 4 ? 8 : 12;
+  // 5つ（一時停止の「やりなおす」入り）でも画面の幅に収める
+  const iw = items.length >= 5 ? 86 : items.length >= 4 ? 108 : 124;
+  const gap = items.length >= 5 ? 6 : items.length >= 4 ? 8 : 12;
   const def = g.enterItem();
   const total = items.length * iw + (items.length - 1) * gap;
   const typing = g.menu.typed.length > 0;
