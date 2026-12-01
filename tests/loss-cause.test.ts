@@ -28,6 +28,21 @@ describe('負けた原因ごとの助言', () => {
     expect(t).toContain('予約のみ');
   });
 
+  it('素材切れの助言には、選べる方針の名前だけを出す（まだ開いていない大漁旗はすすめない）', () => {
+    const t = lossHint(false, [], { ...none, stuck: 45 }, ['matome', 'yoyaku', 'shikomi', 'nushi'])!;
+    expect(t).toContain('こまめな仕込み');
+    expect(t).not.toContain('大漁旗');
+    const bare = lossHint(false, [], { ...none, stuck: 45 }, ['matome', 'yoyaku'])!;
+    expect(bare).toContain('素材切れ');
+    expect(bare).not.toContain('こまめな仕込み');
+  });
+
+  it('予約のみ・まとめ出しを両方持っているのに怒らせた日は、段階を上げる助言にする', () => {
+    const t = lossHint(false, [{ id: 'yoyaku', lv: 1 }, { id: 'matome', lv: 1 }], { ...none, angry: 6 })!;
+    expect(t).toContain('6人');
+    expect(t).toContain('段階');
+  });
+
   it('ミスが多い日は、正確さをすすめる', () => {
     const t = lossHint(false, [], { ...none, missRate: 0.18 })!;
     expect(t).toContain('ミス');

@@ -54,6 +54,17 @@ describe('通常営業・ひがわり：一時停止から「やりなおす」'
     expect(g.session!.shop.difficulty).toBe(before);
   });
 
+  it('ひがわりで日付が変わっていたら、前の日のお題で開店せず、今日のお題の画面へ戻す', () => {
+    const { g } = game();
+    g.settings.playMode = 'daily';
+    g.start('normal');
+    g.daily = { date: '2000-01-01', conds: g.daily!.conds };
+    g.paused = true;
+    g.menuItems().find((it) => it.kana === 'やりなおす')!.act();
+    expect(g.mode).toBe('daily');
+    expect(g.daily!.date).not.toBe('2000-01-01');
+  });
+
   it('れんしゅうの一時停止には出さない', () => {
     const { g } = game();
     g.startTutorial();
@@ -181,6 +192,15 @@ describe('繁盛記：負けた日の画面の流れ', () => {
     await settle();
     expect(ui.screen).toBe('end');
     expect(ui.outcome?.summary?.cleared).toBe(false);
+  });
+
+  it('この画面で Esc を押したら「店じまい」と同じ（やり直しの回数を使わずにやり直せない）', async () => {
+    const { ui, store } = await fixture(0);
+    ui.finishDay();
+    ui.escape();
+    await settle();
+    expect(ui.screen).toBe('end');
+    expect(store.loadRun().runs).toBe(1);
   });
 
   it('「店じまい」なら、今までどおり最終結果へ', async () => {

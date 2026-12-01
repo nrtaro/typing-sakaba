@@ -57,6 +57,16 @@ describe('ヒットストップ', () => {
     expect(g.session!.record.length).toBeGreaterThan(before);
   });
 
+  it('止める長さは演出の設定によらず同じ（ひがわりのランキングで差が出ない）', () => {
+    const soft = game();
+    soft.settings.fxLevel = 0;
+    soft.hitstopServe({ type: 'serve', seat: 0, gain: 100, combo: 9, paid: 12 });
+    const normal = game();
+    normal.settings.fxLevel = 1;
+    normal.hitstopServe({ type: 'serve', seat: 0, gain: 100, combo: 9, paid: 12 });
+    expect(soft.hitstop).toBe(normal.hitstop);
+  });
+
   it('提供の知らせで、皿の大きさに合わせて止める（長いほうを残す）', () => {
     const g = game();
     g.hitstopServe({ type: 'serve', seat: 0, gain: 100, combo: 1 });

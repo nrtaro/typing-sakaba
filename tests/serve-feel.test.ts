@@ -1,7 +1,7 @@
 // 提供の手応え：ヒットストップの強さ・皿の音のいちばん上・かけ合わせと型の演出は初回だけ
 import { describe, expect, it, vi } from 'vitest';
 import {
-  HITSTOP_BASE, HITSTOP_CAP, HITSTOP_MAX, HITSTOP_SOFT, dishTop, firstOnly, hitstopFor,
+  HITSTOP_BASE, HITSTOP_CAP, HITSTOP_MAX, dishTop, duckFor, firstOnly, hitstopFor,
 } from '../src/ui/serveFeel';
 import type { ServeEvent } from '../src/core/shop';
 import { PREVIEW_GOLD, PREVIEW_SILVER } from '../src/core/dishPrice';
@@ -13,46 +13,42 @@ const serve = (o: Partial<ServeEvent> = {}): ServeEvent => ({ type: 'serve', sea
 describe('ヒットストップの強さ', () => {
   it('ふつうの1皿は【提供のヒットストップ】（約2コマ）', () => {
     expect(HITSTOP_BASE).toBeCloseTo(2 / 60, 5);
-    expect(hitstopFor(serve(), 1)).toBeCloseTo(HITSTOP_BASE, 5);
+    expect(hitstopFor(serve())).toBeCloseTo(HITSTOP_BASE, 5);
   });
 
   it('結果が大きい皿ほど長い：銀 < 金 < 上限', () => {
-    const plain = hitstopFor(serve(), 1);
-    const silver = hitstopFor(serve({ paid: PREVIEW_SILVER }), 1);
-    const gold = hitstopFor(serve({ paid: PREVIEW_GOLD }), 1);
-    const cap = hitstopFor(serve({ paid: 30, capped: true }), 1);
+    const plain = hitstopFor(serve());
+    const silver = hitstopFor(serve({ paid: PREVIEW_SILVER }));
+    const gold = hitstopFor(serve({ paid: PREVIEW_GOLD }));
+    const cap = hitstopFor(serve({ paid: 30, capped: true }));
     expect(silver).toBeGreaterThan(plain);
     expect(gold).toBeGreaterThan(silver);
     expect(cap).toBeGreaterThan(gold);
   });
 
   it('コンボの演出が豪華なほど長い', () => {
-    expect(hitstopFor(serve({ combo: 15 }), 1)).toBeGreaterThan(hitstopFor(serve({ combo: 7 }), 1));
-    expect(hitstopFor(serve({ combo: 7 }), 1)).toBeGreaterThan(hitstopFor(serve({ combo: 2 }), 1));
+    expect(hitstopFor(serve({ combo: 15 }))).toBeGreaterThan(hitstopFor(serve({ combo: 7 })));
+    expect(hitstopFor(serve({ combo: 7 }))).toBeGreaterThan(hitstopFor(serve({ combo: 2 })));
   });
 
   it('秘伝・宴会、はじめての発見（型は、かけ合わせより大きい）でも長くなる', () => {
-    const plain = hitstopFor(serve(), 1);
-    expect(hitstopFor(serve({ hiden: true }), 1)).toBeGreaterThan(plain);
-    const pair = hitstopFor(serve({ pair: 'a+b' }), 1);
+    const plain = hitstopFor(serve());
+    expect(hitstopFor(serve({ hiden: true }))).toBeGreaterThan(plain);
+    const pair = hitstopFor(serve({ pair: 'a+b' }));
     expect(pair).toBeGreaterThan(plain);
-    expect(hitstopFor(serve({ set: 'set:x' }), 1)).toBeGreaterThan(pair);
+    expect(hitstopFor(serve({ set: 'set:x' }))).toBeGreaterThan(pair);
   });
 
   it('まとめ出しのついでの皿では止めない（打った皿だけ）', () => {
-    expect(hitstopFor(serve({ chain: 1, paid: PREVIEW_GOLD }), 1)).toBe(0);
+    expect(hitstopFor(serve({ chain: 1, paid: PREVIEW_GOLD }))).toBe(0);
   });
 
   it('全部重なっても【ヒットストップの上限】まで', () => {
     expect(HITSTOP_MAX).toBeCloseTo(0.2, 5);
-    expect(hitstopFor(serve({ combo: 30, paid: 30, capped: true, hiden: true, banquet: true, set: 's' }), 1)).toBeCloseTo(HITSTOP_MAX, 5);
+    expect(hitstopFor(serve({ combo: 30, paid: 30, capped: true, hiden: true, banquet: true, set: 's' }))).toBeCloseTo(HITSTOP_MAX, 5);
     expect(HITSTOP_CAP).toBeGreaterThan(0);
   });
 
-  it('演出「ひかえめ」では半分', () => {
-    expect(HITSTOP_SOFT).toBe(0.5);
-    expect(hitstopFor(serve({ paid: PREVIEW_GOLD }), 0)).toBeCloseTo(hitstopFor(serve({ paid: PREVIEW_GOLD }), 1) * 0.5, 5);
-  });
 });
 
 describe('皿の音のいちばん上（上限 ＞ 金 ＞ はじめての発見 ＞ コンボ ＞ 方針 ＞ ふつうの提供）', () => {
@@ -64,6 +60,17 @@ describe('皿の音のいちばん上（上限 ＞ 金 ＞ はじめての発見
     expect(dishTop(serve({ combo: 4, tags: ['matome'] }))).toBe('combo');
     expect(dishTop(serve({ combo: 1, tags: ['matome'] }))).toBe('policy');
     expect(dishTop(serve({ combo: 1 }))).toBe('serve');
+  });
+});
+
+describe('下の音を小さくするのは、めったに出ない大きな皿だけ', () => {
+  it('上限・金・はじめての発見のときだけ。コンボ・方針・ふつうの皿では下げない（方針の音を聞かせる）', () => {
+    expect(duckFor(serve({ capped: true, paid: 30 }))).toBe('cap');
+    expect(duckFor(serve({ paid: PREVIEW_GOLD }))).toBe('gold');
+    expect(duckFor(serve({ pair: 'a+b' }))).toBe('discover');
+    expect(duckFor(serve({ combo: 12, tags: ['matome'] }))).toBeNull();
+    expect(duckFor(serve({ tags: ['matome'] }))).toBeNull();
+    expect(duckFor(serve())).toBeNull();
   });
 });
 

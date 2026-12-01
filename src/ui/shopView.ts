@@ -1,3 +1,4 @@
+import { paceState } from '../core/pace';
 import { comboFx } from './comboFx';
 
 /** 紙吹雪と最大コンボの色（順に巡らせる） */
@@ -192,6 +193,8 @@ export class ShopView {
   fxScale = 1;
   /** 通常営業：今の売上と自己ベストの同じ時刻の差（比べないときは null） */
   pace: number | null = null;
+  /** 比べている自己ベストの売上（差が小さいうちは色を付けない幅に使う） */
+  paceBest = 0;
   /** まとめ出しで皿が飛ぶ線・かけ合わせの知らせ・連鎖の掛け声 */
   private links: { from: number; to: number; t: number; delay: number }[] = [];
   private pairNote: { name: string; t: number; set?: boolean } | null = null;
@@ -691,11 +694,12 @@ export class ShopView {
     }
     // 自己ベストとの比べ：同じ時刻のベストより先なら緑、遅れていれば赤で、売上と差を出す
     const pace = this.run ? null : this.pace;
-    const ahead = pace !== null && pace >= 0;
+    const state = pace === null ? 'even' : paceState(pace, this.paceBest);
+    const ahead = state === 'ahead';
     sc.T('売上', 262, pace === null ? 9 : 4, 9, C.cream, 'left', 0.85);
     const sales = `${shop.score.toLocaleString()}円`;
-    sc.TB(sales, 288, 5, sc.fitSize(sales, 14, 82), pace === null ? C.gold : ahead ? PACE_AHEAD : PACE_BEHIND, 'left');
-    if (pace !== null) {
+    sc.TB(sales, 288, 5, sc.fitSize(sales, 14, 82), state === 'even' ? C.gold : ahead ? PACE_AHEAD : PACE_BEHIND, 'left');
+    if (pace !== null && state !== 'even') {
       const gap = `ベスト${ahead ? '+' : '−'}${Math.round(Math.abs(pace)).toLocaleString()}`;
       sc.T(gap, 262, 16, sc.fitSize(gap, 6, 28, 4.5), ahead ? PACE_AHEAD : PACE_BEHIND, 'left');
     }

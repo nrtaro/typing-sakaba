@@ -22,8 +22,6 @@ export const HITSTOP_PAIR = 3 / 60;
 export const HITSTOP_SET = 5 / 60;
 /** 【ヒットストップの上限】どれだけ重なっても、これより長く止めない */
 export const HITSTOP_MAX = 0.2;
-/** 【演出ひかえめの倍率】 */
-export const HITSTOP_SOFT = 0.5;
 
 /** 皿の段：0＝ふつう、1＝銀、2＝金、3＝上限（ついでの皿は 0） */
 function tierOf(ev: ServeEvent): 0 | 1 | 2 | 3 {
@@ -35,9 +33,10 @@ function tierOf(ev: ServeEvent): 0 | 1 | 2 | 3 {
 
 /**
  * その皿で止める秒数。結果・演出・音が大きい皿ほど長い（足し算して上限で止める）。
- * まとめ出しのついでの皿は止めない（打った皿の1回だけ）。fxLevel は演出の設定（0＝ひかえめ）
+ * まとめ出しのついでの皿は止めない（打った皿の1回だけ）。
+ * 止めている間も打てるので、長さは演出の設定によらず同じにする（ひがわりのランキングで設定による差を出さない）
  */
-export function hitstopFor(ev: ServeEvent, fxLevel: number): number {
+export function hitstopFor(ev: ServeEvent): number {
   if ((ev.chain ?? 0) > 0) return 0;
   let s = HITSTOP_BASE;
   s += [0, HITSTOP_SILVER, HITSTOP_GOLD, HITSTOP_CAP][tierOf(ev)];
@@ -45,7 +44,7 @@ export function hitstopFor(ev: ServeEvent, fxLevel: number): number {
   if (ev.hiden || ev.banquet) s += HITSTOP_BONUS;
   if (ev.set) s += HITSTOP_SET;
   else if (ev.pair) s += HITSTOP_PAIR;
-  return Math.min(HITSTOP_MAX, s) * (fxLevel === 0 ? HITSTOP_SOFT : 1);
+  return Math.min(HITSTOP_MAX, s);
 }
 
 /** 皿の音の順位（上ほど大事）。上の音が鳴るときは、下の音を小さくする */
@@ -61,6 +60,15 @@ export function dishTop(ev: ServeEvent): DishTop {
   if (comboLevel(Math.max(1, Math.min(ev.combo, COMBO_MAX))) > 0) return 'combo';
   if (ev.tags?.length || ev.poured) return 'policy';
   return 'serve';
+}
+
+/**
+ * 下の音を小さくするときの、いちばん上の音。めったに出ない大きな皿（上限・金・はじめての発見）のときだけ下げる。
+ * コンボは毎皿のように鳴るので下げる側に回さない（繁盛記で、どの方針が効いたかの音を聞かせる）。下げないときは null
+ */
+export function duckFor(ev: ServeEvent): DishTop | null {
+  const top = dishTop(ev);
+  return top === 'cap' || top === 'gold' || top === 'discover' ? top : null;
 }
 
 /**

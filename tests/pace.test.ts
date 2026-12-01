@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 vi.mock('../src/ui/sprites', () => ({ FAM: {}, ICON: {}, PORTRAIT: {}, WALKERS: [], guestSprite: () => null }));
 import { DAY_LENGTH, DIFFICULTIES, RANKS, rankFor, nextRank } from '../src/core/shopConfig';
-import { PACE_STEP, paceAt } from '../src/core/pace';
+import { PACE_STEP, paceAt, paceState } from '../src/core/pace';
 import { Game } from '../src/ui/game';
 import { SaveStore } from '../src/core/save';
 import { TICK } from '../src/core/session';
@@ -52,6 +52,18 @@ describe('自己ベストとの比べ（同じ時刻の売上）', () => {
   it('推移のない古い記録は、閉店の売上まで一定の速さで増えたものとみなす', () => {
     expect(paceAt(rec(9000), DAY_LENGTH / 2)).toBe(4500);
   });
+  it('壊れた推移（配列でない・数でない）は無いものとして扱う', () => {
+    expect(paceAt({ ...rec(9000), pace: 5 as unknown as number[] }, DAY_LENGTH / 2)).toBe(4500);
+    expect(paceAt({ ...rec(9000), pace: ['x'] as unknown as number[] }, DAY_LENGTH / 2)).toBe(4500);
+  });
+  it('差が小さいうちは色を付けない（【比べない幅】50円か、ベストの1%の大きいほう）', () => {
+    expect(paceState(30, 9000)).toBe('even');
+    expect(paceState(-89, 9000)).toBe('even');
+    expect(paceState(91, 9000)).toBe('ahead');
+    expect(paceState(-120, 9000)).toBe('behind');
+    expect(paceState(-49, 1000)).toBe('even');
+    expect(paceState(-51, 1000)).toBe('behind');
+  });
 });
 
 function memory() {
@@ -84,20 +96,34 @@ describe('営業中の記録と比べ', () => {
     expect(g.pace).toHaveLength(2);
   });
 
-  it('自己ベストがあれば、今の売上とベストの同じ時刻の差を返す。なければ null', () => {
+  it('推移を残した自己ベストがあれば、今の売上とベストの同じ時刻の差を返す。なければ null', () => {
     const { g, store } = game();
     open(g);
     expect(g.paceDiff()).toBeNull();
-    store.record(rec(9000), 'normal');
+    store.record(rec(9000, Array.from({ length: 18 }, (_, i) => (i + 1) * 500)), 'normal');
     open(g);
     for (let i = 0; i < 18 * 60; i++) g.step(TICK);
+    g.session!.shop.score = 700;
     const clock = g.session!.shop.clock;
-    expect(g.paceDiff()).toBeCloseTo(g.session!.shop.score - (9000 * clock) / DAY_LENGTH, 0);
+    expect(g.paceDiff()).toBeCloseTo(700 - clock * 50, 0);
+  });
+
+  it('推移のない古いベストとは比べない。まだ1皿も出していないうちも比べない', () => {
+    const { g, store } = game();
+    store.record(rec(9000), 'normal');
+    open(g);
+    g.session!.shop.score = 500;
+    expect(g.paceDiff()).toBeNull();
+    store.record(rec(9999, [100]), 'normal');
+    open(g);
+    expect(g.paceDiff()).toBeNull();
+    g.session!.shop.score = 50;
+    expect(g.paceDiff()).not.toBeNull();
   });
 
   it('ひがわりでは比べない（よびこみは、よびこみのベストと比べる）', () => {
     const { g, store } = game();
-    store.record(rec(9000), 'normal');
+    store.record(rec(9000, [100]), 'normal');
     g.settings.playMode = 'daily';
     open(g);
     expect(g.paceDiff()).toBeNull();
@@ -105,8 +131,9 @@ describe('営業中の記録と比べ', () => {
     g.settings.callIn = true;
     open(g);
     expect(g.paceDiff()).toBeNull();
-    store.record(rec(5000), 'normal', true);
+    store.record(rec(5000, [100]), 'normal', true);
     open(g);
+    g.session!.shop.score = 10;
     expect(g.paceDiff()).not.toBeNull();
   });
 });

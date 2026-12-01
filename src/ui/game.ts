@@ -16,13 +16,13 @@ import { Art } from './amber/art';
 import { CandidateInput } from '../core/candidates';
 import { PlaySession, TICK, type SessionTrip } from '../core/session';
 import { Shop, type ServeEvent } from '../core/shop';
-import { dishTop, firstOnly, hitstopFor } from './serveFeel';
+import { duckFor, firstOnly, hitstopFor } from './serveFeel';
 /** ヒットストップの間の絵の進み（1＝ふだん。ほぼ止めて、手応えの一瞬を見せる） */
 const HITSTOP_VIEW_RATE = 0.1;
 import { Rng, randomSeed } from '../core/rng';
 import { RomajiMatcher } from '../core/romaji';
 import { SaveStore, type DayRecord } from '../core/save';
-import { PACE_STEP, paceAt } from '../core/pace';
+import { PACE_STEP, paceAt, validPace } from '../core/pace';
 import type { DailyBoard, RankReceipt } from '../core/ranking';
 import { RankingClient } from './rankingClient';
 import { openRankingName } from './rankingName';
@@ -1002,13 +1002,14 @@ export class Game {
   /** 今の売上と、自己ベストの同じ時刻の売上の差（比べないときは null） */
   paceDiff(): number | null {
     const session = this.session;
-    if (!session || !this.paceBest || this.tutorial || this.daily) return null;
+    // 推移を残していない古いベストとは比べない（朝のあいだ赤が続くため）。1皿も出していないうちも比べない
+    if (!session || !this.paceBest || this.tutorial || this.daily || !validPace(this.paceBest.pace) || session.shop.score <= 0) return null;
     return session.shop.score - paceAt(this.paceBest, session.shop.clock);
   }
 
   /** 提供の瞬間に、皿の大きさに合わせて止める（重なったら長いほう） */
   hitstopServe(ev: ServeEvent) {
-    this.hitstop = Math.max(this.hitstop, hitstopFor(ev, this.settings.fxLevel));
+    this.hitstop = Math.max(this.hitstop, hitstopFor(ev));
   }
 
   /** 通常営業の別ルール「よびこみ」を切り替えて保存する */
@@ -1021,6 +1022,8 @@ export class Game {
 
   /** 一時停止から、同じ難易度（ひがわりなら同じお題）で営業をやり直す。数えは短くする */
   retry() {
+    // ひがわりで日付が変わっていたら、前の日のお題では開店しない（送れないため）。今日のお題の画面へ
+    if (this.daily && this.daily.date !== jstDate()) { this.leavePlay(); this.openDaily(this.settings.difficulty); return; }
     this.start(this.settings.difficulty, RETRY_COUNTDOWN);
     this.menu.reset();
   }
@@ -1318,6 +1321,7 @@ export class Game {
     this.pace ??= [];
     if (session.shop.clock >= (this.pace.length + 1) * PACE_STEP && session.shop.clock <= DAY_LENGTH) this.pace.push(session.shop.score);
     this.view.pace = this.paceDiff();
+    this.view.paceBest = this.paceBest?.score ?? 0;
     this.finalCall(session.shop.timeLeft);
     if (this.tutorial) tutorialStep(this.tutorial, session, dt);
     this.view.update(dt, session.shop);
@@ -1373,8 +1377,9 @@ export class Game {
           // 繁盛記：ついでの皿は拍子木で順に鳴らし、打った皿だけがいつもの音。効いた方針は系統ごとの音で知らせる
           if ((ev.chain ?? 0) > 0) this.sound.chainHit(ev.chain!);
           else {
-            // いちばん大事な音より下の音は、少しのあいだ小さくする（打鍵の音は下げない）
-            this.sound.duck(dishTop(ev));
+            // 大きな皿（上限・金・はじめての発見）のときだけ、それより下の音を少しのあいだ小さくする（打鍵の音は下げない）
+            const top = duckFor(ev);
+            if (top) this.sound.duck(top);
             this.sound.serve();
             if (ev.combo >= 1) this.sound.combo(ev.combo);
             // 繁盛記：大きな倍率の皿は音でも分かるように（金＝硬貨2枚、上限＝硬貨2枚ときらめき）
