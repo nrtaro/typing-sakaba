@@ -4,7 +4,7 @@ import { RunConflict, type RunReward } from '../core/save';
 import { C, type Color } from './palette';
 import { LW, type Screen } from './screen';
 import type { Game } from './game';
-import type { MenuItem } from './screens/shared';
+import { RETRY_COUNTDOWN, type MenuItem } from './screens/shared';
 import { button, drawSignboard } from './screens/common';
 import { wrapText } from './screens/records';
 import { runHud } from './shopView';
@@ -294,12 +294,12 @@ export class RunUI {
     }
   }
 
-  private startDay() {
+  private startDay(countdown?: number) {
     const run = this.run!;
     const plan = dayPlan(run, this.meta);
     this.pendingSlot = null;
     this.resumeIn = 0;
-    this.g.startRunDay(plan, runHud(run.day, run.loop, plan.goal, run.owned));
+    this.g.startRunDay(plan, runHud(run.day, run.loop, plan.goal, run.owned), countdown);
   }
 
   /** 時間帯が変わった：昼と夜の始まりに方針を選ぶ（調達の途中なら、戻ってから） */
@@ -384,7 +384,8 @@ export class RunUI {
     const from = lost.from;
     retryDay(from, this.meta, lost.facts);
     this.run = from;
-    this.save(() => this.startDay());
+    // やり直しは、通常営業の「やりなおす」と同じ短い数えで開店する
+    this.save(() => this.startDay(RETRY_COUNTDOWN));
   }
 
   /** やり直さずに店じまい：ふだんどおり挑戦を終える */
@@ -470,7 +471,7 @@ export class RunUI {
         // 組んだ店を見せる：X にポスト（文）／結果の絵を保存（貼る用）
         const share = s ? [
           { text: 'Xにポスト', kana: 'ぽすと', act: () => { window.open(runShareUrl(s, `${location.origin}/`), '_blank', 'noopener,noreferrer'); } },
-          { text: '画像を保存', kana: 'がぞう', act: () => saveRunCard(s) },
+          { text: '画像を保存', kana: 'がぞう', act: () => saveRunCard(s, this.g.art?.has('bg-tavern') ? this.g.art.sheet('bg-tavern').img : null) },
         ] : [];
         return s?.cleared
           ? [{ text: 'つぎののれんへ', kana: 'つぎへ', act: () => this.open() }, zukan, { text: 'たいとる', kana: 'たいとる', act: () => g.toTitle() }, ...share]

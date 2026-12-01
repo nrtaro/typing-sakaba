@@ -77,3 +77,28 @@ describe('ヒットストップ', () => {
     expect(g.hitstop).toBe(big);
   });
 });
+
+describe('ヒットストップ中も、打った文字の演出はふだんの速さで動く', () => {
+  it('ゲーム：止めている間は、絵はほぼ止め、打った文字の演出の分だけふだんの時間を渡す', () => {
+    const g = game();
+    g.hitstop = 0.1;
+    const update = (g as unknown as { view: { update: ReturnType<typeof vi.fn> } }).view.update;
+    update.mockClear();
+    g.step(TICK);
+    const [dt, , inputDt] = update.mock.calls[0];
+    expect(dt).toBeLessThan(TICK);
+    expect(inputDt).toBe(TICK);
+  });
+
+  it('画面：ミスの赤い光と、打ったときの火花は、渡された入力の時間で進む', async () => {
+    const { ShopView } = await import('../src/ui/shopView');
+    const { Shop } = await import('../src/core/shop');
+    const { Rng } = await import('../src/core/rng');
+    const v = new ShopView();
+    const shop = new Shop(new Rng(1));
+    v.handle({ type: 'key', ok: false, count: 0 }, shop);
+    expect(v.missFlash).toBeCloseTo(0.25, 5);
+    v.update(0.005, shop, 0.1);
+    expect(v.missFlash).toBeCloseTo(0.15, 5);
+  });
+});

@@ -150,7 +150,7 @@ describe('繁盛記：負けた日の画面の流れ', () => {
     const started: unknown[] = [];
     const g: any = {
       store, t: 0, mode: 'play', tutorial: null, menu: { reset() {} }, view: { run: {} }, sound: new Proxy({}, { get: () => () => {} }), refreshCollection() {},
-      startRunDay: (plan: unknown) => started.push(plan), toTitle() {},
+      startRunDay: (plan: unknown, _hud: unknown, countdown?: number) => started.push({ plan, countdown }), toTitle() {},
       session: { shop: { score, stats: { served: 1, maxCombo: 1, angry: 0 }, buildStats: emptyBuildStats() } },
     };
     const ui = new RunUI(g);
@@ -172,13 +172,14 @@ describe('繁盛記：負けた日の画面の流れ', () => {
     expect(saved.runs).toBe(0);
   });
 
-  it('「やりなおす」で、朝の方針だけを持って同じ日を開店し直す', async () => {
+  it('「やりなおす」で、朝の方針だけを持って同じ日を開店し直す。開店前の数えは短い（1.5秒）', async () => {
     const { ui, store, started } = await fixture(0);
     ui.finishDay();
     await settle();
     ui.menuItems()[0].act();
     await settle();
     expect(started).toHaveLength(1);
+    expect((started[0] as { countdown?: number }).countdown).toBe(RETRY_COUNTDOWN);
     expect(ui.run?.day).toBe(1);
     expect(ui.run?.owned.map((o) => o.id)).toEqual(['matome']);
     expect(store.loadRun().active?.retry).toBe(0);

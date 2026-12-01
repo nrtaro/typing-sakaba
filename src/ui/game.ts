@@ -1130,7 +1130,7 @@ export class Game {
   }
 
   /** 繁盛記の1日を開店する（難しさ・ルール・方針のはたらきは RunUI が決めて渡す） */
-  startRunDay(plan: { seed: number; difficulty: Difficulty; rules: DayRules; mods: BuildMods }, hud: RunHud) {
+  startRunDay(plan: { seed: number; difficulty: Difficulty; rules: DayRules; mods: BuildMods }, hud: RunHud, countdown = COUNTDOWN) {
     this.nameEntry?.close();
     this.tutorial = null;
     this.daily = null;
@@ -1144,7 +1144,7 @@ export class Game {
     this.paused = false;
     this.mode = 'play';
     this.result = null;
-    this.countdown = COUNTDOWN;
+    this.countdown = countdown;
     this.hitstop = 0;
     this.pace = [];
     this.paceBest = null;
@@ -1152,7 +1152,7 @@ export class Game {
     this.lastCall = 0;
     this.menu.reset();
     this.sound.stop();
-    this.sound.count(3);
+    this.sound.count(Math.ceil(countdown));
   }
 
   autoPause() {
@@ -1395,7 +1395,8 @@ export class Game {
       this.hitstop = Math.max(0, this.hitstop - dt);
       // 開発中だけ：見本の皿で、実際に止まっていた時間を測る
       if (import.meta.env.DEV && this.hitstop === 0 && this.lab?.last && this.lab.measured === null) this.lab.measured = performance.now() - this.lab.startedAt;
-      this.view.update(dt * HITSTOP_VIEW_RATE, session.shop);
+      // 絵はほぼ止めるが、打った文字の演出（ミスの光・火花）はふだんの速さで進める
+      this.view.update(dt * HITSTOP_VIEW_RATE, session.shop, dt);
       this.drainEvents();
       return;
     }

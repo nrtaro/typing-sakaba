@@ -118,7 +118,7 @@ interface Banner { text: string; t: number; col: Color }
 export const BANNER_QUEUE = 3;
 interface Pop { x: number; y: number; t: number; text: string; col: Color; big?: boolean; slot?: string; count?: number; scale?: number }
 interface FxBounds { x: number; y: number; w: number; h: number }
-interface Spark { bounds?: FxBounds; x: number; y: number; vx: number; vy: number; t: number; col: Color }
+interface Spark { bounds?: FxBounds; x: number; y: number; vx: number; vy: number; t: number; col: Color; /** 打ったときの火花（ヒットストップ中も止めない） */ input?: boolean }
 
 /** 繁盛記：営業中に見せるもの（目標・方針の判子）。RunUI が毎日の開店時に渡す */
 export interface RunHud {
@@ -213,7 +213,12 @@ export class ShopView {
     switch (ev.type) {
       case 'key':
         if (!ev.ok) this.missFlash = 0.25;
-        else for (const l of shop.input.active) this.sparkAt(this.targetPos(l.target.id), shop.input.active.length === 1 ? C.gold : C.cream, 2);
+        else {
+          // 打ったときの火花は「入力の演出」：ヒットストップ中もふだんの速さで動かす
+          const from = this.sparks.length;
+          for (const l of shop.input.active) this.sparkAt(this.targetPos(l.target.id), shop.input.active.length === 1 ? C.gold : C.cream, 2);
+          for (let i = from; i < this.sparks.length; i++) this.sparks[i].input = true;
+        }
         break;
       case 'serve': {
         const seat = SEATS[ev.seat];
@@ -420,9 +425,10 @@ export class ShopView {
     }
   }
 
-  update(dt: number, shop?: Shop) {
+  /** inputDt：打った文字の演出（ミスの光・打ったときの火花）を進める時間。ヒットストップ中は絵を止めても、これはふだんの速さ */
+  update(dt: number, shop?: Shop, inputDt = dt) {
     this.time += dt;
-    this.missFlash = Math.max(0, this.missFlash - dt);
+    this.missFlash = Math.max(0, this.missFlash - inputDt);
     this.comboBurst = shop && shop.combo < 1 ? 0 : Math.max(0, this.comboBurst - dt);
     this.comboFlash = Math.max(0, this.comboFlash - dt);
     this.shakeT = Math.max(0, this.shakeT - dt);
@@ -448,7 +454,7 @@ export class ShopView {
         this.confetti.push({ x: Math.random() * 480, y: -10 - Math.random() * 60, vx: (Math.random() - 0.5) * 40, vy: 45 + Math.random() * 60, t: 0, life: 1.8 + Math.random(), col: CONFETTI[i % CONFETTI.length], spin: Math.random() * 6 });
       }
     }
-    for (const p of this.sparks) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 140 * dt; }
+    for (const p of this.sparks) { const d = p.input ? inputDt : dt; p.t += d; p.x += p.vx * d; p.y += p.vy * d; p.vy += 140 * d; }
     this.sparks = this.sparks.filter((p) => p.t < 0.7);
     if (this.lackTrip && (this.lackTrip.t -= dt) <= 0) this.lackTrip = null;
     if (this.gotTrip && (this.gotTrip.t -= dt) <= 0) this.gotTrip = null;

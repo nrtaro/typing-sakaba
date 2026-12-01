@@ -8,8 +8,8 @@ export const CARD_W = 1200;
 export const CARD_H = 675;
 const FONT = "'DotGothic16', 'MS Gothic', monospace";
 
-/** 結果の絵を描いた canvas を返す */
-export function paintRunCard(s: RunSummary): HTMLCanvasElement {
+/** 結果の絵を描いた canvas を返す。bg は店の絵（読み込めていれば、暗くして背景に敷く。何のゲームか一目で分かるように） */
+export function paintRunCard(s: RunSummary, bg: HTMLImageElement | null = null): HTMLCanvasElement {
   const m = runCardModel(s);
   const cv = document.createElement('canvas');
   cv.width = CARD_W;
@@ -36,6 +36,17 @@ export function paintRunCard(s: RunSummary): HTMLCanvasElement {
   // 背景：店の明かりのような、暗い木目に暖かい光
   g.fillStyle = C.bg;
   g.fillRect(0, 0, CARD_W, CARD_H);
+  if (bg && bg.naturalWidth > 0) {
+    // ドット絵なのでぼかさずに、画面いっぱいに切り取って敷き、文字が読めるように暗くする
+    g.imageSmoothingEnabled = false;
+    const k = Math.max(CARD_W / bg.naturalWidth, CARD_H / bg.naturalHeight);
+    const w = bg.naturalWidth * k;
+    const h = bg.naturalHeight * k;
+    g.drawImage(bg, (CARD_W - w) / 2, (CARD_H - h) / 2, w, h);
+    g.imageSmoothingEnabled = true;
+    g.fillStyle = 'rgba(23,16,28,0.62)';
+    g.fillRect(0, 0, CARD_W, CARD_H);
+  }
   const glow = g.createRadialGradient(CARD_W / 2, 180, 40, CARD_W / 2, 180, 620);
   glow.addColorStop(0, m.cleared ? 'rgba(255,190,90,0.45)' : 'rgba(110,130,180,0.4)');
   glow.addColorStop(1, 'rgba(0,0,0,0)');
@@ -72,8 +83,8 @@ export function paintRunCard(s: RunSummary): HTMLCanvasElement {
 }
 
 /** 結果の絵を画像として保存する（遊ぶ人が札を選んだときだけ） */
-export function saveRunCard(s: RunSummary) {
-  const cv = paintRunCard(s);
+export function saveRunCard(s: RunSummary, bg: HTMLImageElement | null = null) {
+  const cv = paintRunCard(s, bg);
   cv.toBlob((blob) => {
     if (!blob) return;
     const a = document.createElement('a');
