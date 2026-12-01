@@ -138,7 +138,8 @@ describe('繁盛記：負けた日の画面の流れ', () => {
   async function fixture(score: number) {
     const { RunUI } = await import('../src/ui/runMode');
     const data = new Map<string, string>();
-    const store = new SaveStore({ getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v), removeItem: (k) => void data.delete(k) });
+    const fail = { run: false };
+    const store = new SaveStore({ getItem: (k) => data.get(k) ?? null, setItem: (k, v) => { if (fail.run && k.includes('run')) throw Error('quota'); data.set(k, v); }, removeItem: (k) => void data.delete(k) });
     const m = store.loadRun();
     m.active = newRun(m, 444, 'lose-once');
     m.active.day = 1;
@@ -156,34 +157,111 @@ describe('繁盛記：負けた日の画面の流れ', () => {
     ui.run = ui.meta.active;
     // 営業中に昼の方針を足した（保存には入っていない）
     ui.run!.owned.push({ id: 'mouippai', lv: 1 });
-    return { ui, g, store, started };
+    return { ui, g, store, started, fail };
   }
 
-  it('負けてやり直しが残っていれば、挑戦を終えずに選ぶ画面を出す', async () => {
+  it('負けてやり直しが残っていれば、挑戦を終えずに選ぶ画面を出し、その状態を保存する', async () => {
     const { ui, store } = await fixture(0);
     ui.finishDay();
     await settle();
     expect(ui.screen).toBe('lost');
     expect(ui.menuItems().map((it) => it.kana)).toEqual(['やりなおす', 'みせじまい']);
-    expect(store.loadRun().active?.stage).toBe('open');
-    expect(store.loadRun().runs).toBe(0);
+    const saved = store.loadRun();
+    expect(saved.active?.stage).toBe('lost');
+    expect(saved.active?.retry).toBe(1);
+    expect(saved.runs).toBe(0);
   });
 
   it('「やりなおす」で、朝の方針だけを持って同じ日を開店し直す', async () => {
     const { ui, store, started } = await fixture(0);
     ui.finishDay();
+    await settle();
     ui.menuItems()[0].act();
     await settle();
     expect(started).toHaveLength(1);
     expect(ui.run?.day).toBe(1);
     expect(ui.run?.owned.map((o) => o.id)).toEqual(['matome']);
     expect(store.loadRun().active?.retry).toBe(0);
+    expect(store.loadRun().active?.stage).toBe('open');
     expect(store.loadRun().runs).toBe(0);
+  });
+
+  it('選ぶ前に読み込み直しても、同じ二択に戻る（回数を使わずにやり直せない）', async () => {
+    const { ui, g, store, started } = await fixture(0);
+    g.session.shop.buildStats = { ...emptyBuildStats(), pairs: [pairKey('matome', 'mouippai')] };
+    ui.finishDay();
+    await settle();
+    const { RunUI } = await import('../src/ui/runMode');
+    const again = new RunUI(g);
+    again.run = again.meta.active;
+    again.enter();
+    expect(again.screen).toBe('lost');
+    expect(again.menuItems().map((it) => it.kana)).toEqual(['やりなおす', 'みせじまい']);
+    again.menuItems()[0].act();
+    await settle();
+    expect(started).toHaveLength(1);
+    expect(again.run?.owned.map((o) => o.id)).toEqual(['matome']);
+    expect(store.loadRun().active?.retry).toBe(0);
+    // 負けた日に見つけたかけ合わせは、読み込み直しても消えない
+    expect(store.loadRun().discovered).toContain(pairKey('matome', 'mouippai'));
+  });
+
+  it('読み込み直してから「店じまい」でも、ごほうびは一度だけ', async () => {
+    const { ui, g, store } = await fixture(0);
+    ui.finishDay();
+    await settle();
+    const { RunUI } = await import('../src/ui/runMode');
+    const again = new RunUI(g);
+    again.run = again.meta.active;
+    again.enter();
+    again.menuItems()[1].act();
+    await settle();
+    expect(again.screen).toBe('end');
+    const coins = store.loadCollection().coins;
+    expect(coins).toBeGreaterThan(0);
+    expect(store.loadRun().runs).toBe(1);
+    expect(store.loadRun().active).toBeNull();
+    again.menuItems().find((it) => it.kana === 'もういちど');
+    expect(store.loadCollection().coins).toBe(coins);
+  });
+
+  it('別のタブでもう選んでいたら、こちらの選択は確定させない', async () => {
+    const { ui, g, store } = await fixture(0);
+    ui.finishDay();
+    await settle();
+    const { RunUI } = await import('../src/ui/runMode');
+    const other = new RunUI(g);
+    other.run = other.meta.active;
+    other.enter();
+    other.menuItems()[1].act();
+    await settle();
+    expect(store.loadRun().runs).toBe(1);
+    ui.menuItems()[0].act();
+    await settle();
+    expect(ui.saveNote).toContain('別タブ');
+    expect(store.loadRun().runs).toBe(1);
+    expect(store.loadRun().active).toBeNull();
+  });
+
+  it('選択待ちの保存に失敗したら二択を出さず、再試行で保存できたら二択を出す', async () => {
+    const { ui, store, fail } = await fixture(0);
+    fail.run = true;
+    ui.finishDay();
+    await settle();
+    expect(ui.screen).toBe('hub');
+    expect(ui.menuItems().map((it) => it.kana)).toEqual(['さいしこう', 'もどる']);
+    expect(store.loadRun().active?.stage).toBe('open');
+    fail.run = false;
+    ui.menuItems()[0].act();
+    await settle();
+    expect(ui.screen).toBe('lost');
+    expect(store.loadRun().active?.stage).toBe('lost');
   });
 
   it('やり直した日にまた負けたら、選ぶ画面は出ずに最終結果へ', async () => {
     const { ui, g } = await fixture(0);
     ui.finishDay();
+    await settle();
     ui.menuItems()[0].act();
     await settle();
     g.session = { shop: { score: 0, stats: { served: 1, maxCombo: 1, angry: 0 }, buildStats: emptyBuildStats() } };
@@ -194,9 +272,10 @@ describe('繁盛記：負けた日の画面の流れ', () => {
     expect(ui.outcome?.summary?.cleared).toBe(false);
   });
 
-  it('この画面で Esc を押したら「店じまい」と同じ（やり直しの回数を使わずにやり直せない）', async () => {
+  it('この画面で Esc を押したら「店じまい」と同じ', async () => {
     const { ui, store } = await fixture(0);
     ui.finishDay();
+    await settle();
     ui.escape();
     await settle();
     expect(ui.screen).toBe('end');
@@ -206,6 +285,7 @@ describe('繁盛記：負けた日の画面の流れ', () => {
   it('「店じまい」なら、今までどおり最終結果へ', async () => {
     const { ui, store } = await fixture(0);
     ui.finishDay();
+    await settle();
     ui.menuItems()[1].act();
     await settle();
     expect(ui.screen).toBe('end');

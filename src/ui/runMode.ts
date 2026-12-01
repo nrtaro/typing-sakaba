@@ -23,7 +23,7 @@ import {
 import {
   AIDS, PERKS, RUN_ACHIEVEMENTS, RUN_DAYS, aidFor, RUN_NAME, TRIALS, applyOffer, availablePolicies, bestCleared, clampPick, closeDay, coinsFor, retryDay, dayPlan, estimateFor, earnedAchievements, firstClearGift, goalFor, loopGoalMult,
   newRun, nextNorenRank, norenRank, offersFor, roadOffers, roadOf, runTotal, takeRoad, trialsFor,
-  type DayFacts, type DayOutcome, type NorenRank, type Offer, type Road, type RunMeta, type RunState,
+  type DayFacts, type DayOutcome, type LostDay, type NorenRank, type Offer, type Road, type RunMeta, type RunState,
 } from '../core/run';
 
 export type RunScreen = 'hub' | 'book' | 'pick' | 'day' | 'lost' | 'road' | 'end';
@@ -122,7 +122,9 @@ export class RunUI {
   /** 入口でのれんを選び直した時刻（数字を少し弾ませる） */
   private pickedAt = -10;
   /** 負けた日に、やり直すか店じまいするかを選んでいる間の、その日の数字 */
-  lost: { facts: DayFacts; goal: number } | null = null;
+  get lost(): LostDay | null {
+    return this.run?.stage === 'lost' ? this.run.lost ?? null : null;
+  }
   /** いちばん最近の営業の、負けた原因の数字（負けた日の助言に使う。続きから開いたときは null） */
   cause: LossCause | null = null;
   /** 入口で選び直して、まだ保存していない枚数（なければ null。保存された枚数を使う） */
@@ -213,6 +215,7 @@ export class RunUI {
     const run = this.run;
     if (!run) return;
     this.outcome = null;
+    if (run.stage === 'lost' && run.lost) { this.cause = run.lost.cause; this.go('lost'); return; }
     if (run.stage === 'morning') this.openPick(0, false);
     else if (run.stage === 'open') this.startDay();
     else if (run.stage === 'closed') {
@@ -338,10 +341,15 @@ export class RunUI {
     g.view.run = null;
     // 目標に届かず、やり直しが残っていれば、挑戦を終える前に選ばせる
     const goal = goalFor(run.day, run.loop, run.road);
-    if (Math.floor(facts.sales) < goal && run.retry > 0) {
-      this.lost = { facts, goal };
-      this.go('lost');
-      g.sound.dayFail();
+    // やり直すときに戻る朝の状態は、保存してある「開店した日の朝」（昼・夜の方針と売上を含まない）
+    const from = this.g.store.loadRun().active;
+    if (Math.floor(facts.sales) < goal && run.retry > 0 && from && from.id === run.id && from.day === run.day && from.stage === 'open') {
+      // 選択待ちを保存してから二択を出す（読み込み直しても同じ二択に戻り、回数を使わずにやり直せない）
+      run.stage = 'lost';
+      run.lost = { facts, goal, cause: this.cause ?? { stuck: 0, angry: 0, missRate: 0 }, from };
+      this.meta.active = run;
+      this.go('hub');
+      this.save(() => { this.go('lost'); g.sound.dayFail(); });
       return;
     }
     this.closeOut(facts);
@@ -371,27 +379,21 @@ export class RunUI {
   private retryLost() {
     const lost = this.lost;
     const run = this.run;
-    if (!lost || !run) return;
-    const fresh = this.g.store.loadRun();
-    const snap = fresh.active;
-    // 保存が別のタブで変わっていたら、やり直さずに入口へ（進行を壊さない）
-    if (!snap || snap.id !== run.id || snap.day !== run.day || snap.stage !== 'open' || snap.retry <= 0) {
-      this.lost = null;
-      this.open();
-      return;
-    }
-    retryDay(snap, fresh, lost.facts);
-    this.meta = fresh;
-    this.run = snap;
-    this.lost = null;
+    if (!lost || !run || this.saving) return;
+    // 朝の状態から開店し直す。見つけたものと記録は残し、残りの回数を1つ使う（保存がぶつかれば確定しない）
+    const from = lost.from;
+    retryDay(from, this.meta, lost.facts);
+    this.run = from;
     this.save(() => this.startDay());
   }
 
   /** やり直さずに店じまい：ふだんどおり挑戦を終える */
   private giveUp() {
     const lost = this.lost;
-    if (!lost) return;
-    this.lost = null;
+    const run = this.run;
+    if (!lost || !run || this.saving) return;
+    delete run.lost;
+    run.stage = 'open';
     this.closeOut(lost.facts);
   }
 
@@ -735,7 +737,7 @@ export class RunUI {
     sc.PR(28, 103, 250, 1, '#5a3a1c');
     const loop = run?.loop ?? m.pick;
     if (run) {
-      const where = `挑戦の途中：のれん${run.loop}枚目・${run.day + 1}日目の${run.stage === 'road' ? '閉店後（明日の営業えらび）' : run.stage === 'closed' ? '閉店後' : '朝'}から`;
+      const where = `挑戦の途中：のれん${run.loop}枚目・${run.day + 1}日目の${run.stage === 'road' ? '閉店後（明日の営業えらび）' : run.stage === 'closed' ? '閉店後' : run.stage === 'lost' ? '閉店後（やり直すか店じまいか）' : '朝'}から`;
       sc.T(where, 28, 108, sc.fitSize(where, 8.5, 252, 6), C.gold3);
       const sofar = `ここまでの売上 ${yen(runTotal(run))}${run.aid > 0 ? '・常連の見舞いつき' : ''}`;
       sc.T(sofar, 28, 121, sc.fitSize(sofar, 8, 252, 6), C.cream);

@@ -5,6 +5,7 @@
 import {
   MARKS, MARK_DISH, MAX_LEVEL, MAX_SLOTS, PAIRS, emptySeen, POLICIES, SETS, isPolicy, modsFor, pairKey, pairOf, partnersOf, policyOf, setOf, stockGainOnPick,
   type BuildMods, type BuildStats, type DaySeen, type Owned, type PolicyId,
+  emptyBuildStats,
 } from './build';
 import { NORMAL_RULES, type DayRules } from './daily';
 import { subRng } from './rng';
@@ -173,7 +174,7 @@ export interface RunState {
   /** 何日目か（0 から） */
   day: number;
   /** morning＝朝の方針えらび前／open＝営業中（中断したらこの日の開店からやり直す）／closed＝閉店して結果を見ている／road＝明日の営業えらび */
-  stage: 'morning' | 'open' | 'closed' | 'road';
+  stage: 'morning' | 'open' | 'closed' | 'road' | 'lost';
   owned: Owned[];
   /** 今日の残りの引き直し */
   rerolls: number;
@@ -191,6 +192,20 @@ export interface RunState {
   lastSeen: DaySeen | null;
   /** 負けた日をやり直せる残りの回数（【1挑戦でできる日のやり直し】から減る） */
   retry: number;
+  /**
+   * stage='lost'（負けた日に、やり直すか店じまいかを選んでいるところ）のときだけ：その日の数字と、やり直すときに戻る朝の状態。
+   * 読み込み直しても同じ二択に戻り、選んだほうを一度だけ確定する
+   */
+  lost?: LostDay;
+}
+
+/** 負けた日の選択待ちで保存するもの */
+export interface LostDay {
+  facts: DayFacts;
+  goal: number;
+  cause: { stuck: number; angry: number; missRate: number };
+  /** やり直すときに戻る、その日の朝の方針を選び終えた状態（stage='open'） */
+  from: RunState;
 }
 
 export interface RunSummary {
@@ -263,16 +278,46 @@ const readYen = (v: unknown) => {
 };
 const readPairs = (v: unknown) => [...new Set(arr(v).filter((x): x is string => typeof x === 'string' && !!pairOf(x)))];
 
+/** 負けた日の数字を読む（壊れていても、読める分だけ使う） */
+function readFacts(v: unknown): DayFacts {
+  const o = obj(v);
+  const b = obj(o.build);
+  const build = { ...emptyBuildStats(), ...b } as BuildStats;
+  build.pairs = arr(b.pairs).filter((x): x is string => typeof x === 'string');
+  build.sets = arr(b.sets).filter((x): x is string => typeof x === 'string');
+  build.yen = readYen(b.yen);
+  for (const k of ['maxChain', 'bestServe', 'maxStack', 'bestPaid', 'extended', 'fevers'] as const) build[k] = typeof b[k] === 'number' && Number.isFinite(b[k]) ? (b[k] as number) : emptyBuildStats()[k];
+  build.seen = readSeen(b.seen) ?? emptyBuildStats().seen;
+  return { sales: num(o.sales), served: num(o.served), maxCombo: num(o.maxCombo), angry: num(o.angry), build };
+}
+
+function readLost(v: unknown, id: string, day: number): LostDay | null {
+  const o = obj(v);
+  const from = readRun(o.from);
+  if (!from || from.stage !== 'open' || from.id !== id || from.day !== day || from.lost) return null;
+  const c = obj(o.cause);
+  const rate = typeof c.missRate === 'number' && Number.isFinite(c.missRate) ? Math.max(0, Math.min(1, c.missRate)) : 0;
+  return { facts: readFacts(o.facts), goal: num(o.goal), cause: { stuck: num(c.stuck), angry: num(c.angry), missRate: rate }, from };
+}
+
 function readRun(v: unknown): RunState | null {
   const o = obj(v);
   if (typeof o.id !== 'string' || !o.id) return null;
-  const stage = o.stage === 'open' || o.stage === 'closed' || o.stage === 'road' ? o.stage : 'morning';
+  const stage = o.stage === 'open' || o.stage === 'closed' || o.stage === 'road' || o.stage === 'lost' ? o.stage : 'morning';
   const day = num(o.day, RUN_DAYS - 1);
   const days = arr(o.days).slice(0, RUN_DAYS).map(readDay);
   // 日数と結果の数が合わない保存は使わない（壊れた途中経過から再開しない）
   if (days.length !== (stage === 'closed' || stage === 'road' ? day + 1 : day)) return null;
+  const id = o.id.slice(0, 64);
+  // 負けた日の選択待ち：数字か朝の状態が読めなければ、その日の朝（開店前）から続ける
+  const lost = stage === 'lost' ? readLost(o.lost, id, day) : null;
+  if (stage === 'lost' && !lost) {
+    const from = readRun(obj(o.lost).from);
+    return from && from.stage === 'open' && from.id === id && from.day === day ? from : null;
+  }
   return {
-    v: 1, id: o.id.slice(0, 64), seed: num(o.seed, 0xffffffff), loop: Math.max(1, num(o.loop)), day, stage, owned: readOwned(o.owned),
+    ...(lost ? { lost } : {}),
+    v: 1, id, seed: num(o.seed, 0xffffffff), loop: Math.max(1, num(o.loop)), day, stage, owned: readOwned(o.owned),
     rerolls: num(o.rerolls, 9), boost: o.boost === true, road: isRoad(o.road) ? o.road : 'joren', days, pairs: readPairs(o.pairs), yen: readYen(o.yen), aid: num(o.aid, AIDS.length), lastSeen: readSeen(o.lastSeen),
     // やり直しの残り：この機能より前の保存は、まだ1回あるものとして読む
     retry: o.retry === undefined ? DAY_RETRIES : num(o.retry, DAY_RETRIES),
