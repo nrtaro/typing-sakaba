@@ -106,7 +106,8 @@ describe('最終結果の札', () => {
     r.screen = 'end';
     return r;
   }
-  it('クリアでも店じまいでも「ぽすと」「がぞう」がある（もとの3つの札の並びは変えない）', async () => {
+  // 繁盛記の画面をまるごと読み込むので、全部のテストを並べて流すと5秒を越えることがある
+  it('クリアでも店じまいでも「ぽすと」「がぞう」がある（もとの3つの札の並びは変えない）', { timeout: 30000 }, async () => {
     for (const cleared of [true, false]) {
       const kana = (await ui(cleared)).menuItems().map((it) => it.kana);
       expect(kana.slice(1, 3)).toEqual(['ずかん', 'たいとる']);

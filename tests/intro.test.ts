@@ -20,7 +20,7 @@ function fakeGame(store = new SaveStore(memory())) {
   const game = Object.create(Game.prototype) as Game;
   Object.assign(game, {
     t: 0, mode: 'title', intro: null, artState: 'ready', paused: false, missFlash: 0, clickHintAt: -10, imeHintAt: -10, lastInput: 0,
-    store, settings: store.loadSettings(),
+    store, settings: store.loadSettings(), seed: 7, art: null, nameEntry: null, tutorial: null,
     sound: new Proxy({}, { get: () => vi.fn() }),
   });
   (game as unknown as { menu: CandidateInput<MenuItem> }).menu = new CandidateInput(() => game.menuItems().map((it) => ({ id: it.kana, kana: it.kana, data: it })));
@@ -45,10 +45,10 @@ describe('はじめての案内', () => {
     expect(seen.loadSettings().introDone).toBe(false);
   });
 
-  it('3つの言葉を打つと段が進み、最後の「はじめる」で営業えらびへ。二度と出ない', () => {
+  it('あそびかたから見直すと3つの言葉。最後の「はじめる」で営業えらびへ（れんしゅうは始まらない）', () => {
     const store = new SaveStore(memory());
     const game = fakeGame(store);
-    startIntro(game);
+    startIntro(game, 'help');
     expect(game.mode).toBe('intro');
     INTRO_STEPS.forEach((step, i) => {
       expect(game.intro!.step).toBe(i);
@@ -89,7 +89,7 @@ describe('はじめての案内', () => {
 
   it('最後の段（メニュー）は Enter でも選べる', () => {
     const game = fakeGame();
-    startIntro(game);
+    startIntro(game, 'help');
     for (const step of INTRO_STEPS.slice(0, -1)) {
       typeWord(game, step.kana);
       game.t += INTRO_CHEER + 0.01;
@@ -120,5 +120,93 @@ describe('はじめての案内', () => {
     startIntro(game);
     finishIntro(game);
     expect(game.settings.introDone).toBe(true);
+  });
+});
+
+describe('はじめて開いた人：寸劇のエールから、そのままれんしゅうの続きへ', () => {
+  function toAle(game: Game) {
+    startIntro(game);
+    typeWord(game, 'はい');
+    game.t += INTRO_CHEER + 0.01;
+    introStep(game);
+  }
+
+  it('寸劇は「はい」「エール」の2段。「はじめる」の段はない', () => {
+    const game = fakeGame();
+    toAle(game);
+    expect(game.intro!.step).toBe(1);
+    expect(game.menuItems().map((it) => it.kana)).toEqual(['えーる']);
+  });
+
+  it('エールを打ち切ると喜ぶ演出が一度出て、そのあとタイトルや営業えらびを通らずに、魚が足りない焼き魚の場面へ', () => {
+    const store = new SaveStore(memory());
+    const game = fakeGame(store);
+    toAle(game);
+    typeWord(game, 'えーる');
+    expect(game.intro!.doneAt).toBe(game.t);
+    expect(game.mode).toBe('intro');
+    // 喜んでいる間は何も選べない（最後のキーを次の場面へ持ち越さない）
+    expect(game.menuItems()).toEqual([]);
+    game.t += INTRO_CHEER + 0.01;
+    introStep(game);
+    expect(game.mode).toBe('play');
+    expect(game.intro).toBeNull();
+    expect(game.tutorial?.step).toBe('lack');
+    expect(game.tutorial?.continued).toBe(true);
+    // さっきエールを出したお客が、そのまま飲んでいる
+    const first = game.session!.shop.seats[1];
+    expect(first?.dish.id).toBe('ale');
+    expect(first?.state).toBe('eat');
+    expect(game.session!.shop.input.typed).toBe('');
+    expect(game.session!.trip).toBeNull();
+    // 寸劇は見終えた。れんしゅうはまだ終えていない
+    expect(store.loadSettings().introDone).toBe(true);
+    expect(store.loadSettings().tutorialDone).toBe(false);
+  });
+
+  it('寸劇を Esc で飛ばしたら、れんしゅうは始めず、れんしゅう済みにもしない', () => {
+    const store = new SaveStore(memory());
+    const game = fakeGame(store);
+    toAle(game);
+    key(game, 'Escape');
+    expect(game.mode).toBe('title');
+    expect(game.tutorial).toBeNull();
+    expect(store.loadSettings().introDone).toBe(true);
+    expect(store.loadSettings().tutorialDone).toBe(false);
+    // あとで営業えらびから、はじめからのれんしゅうを選べる
+    game.mode = 'modeSelect';
+    expect(game.enterItem()?.kana).toBe('れんしゅう');
+    game.enterItem()!.act();
+    expect(game.tutorial?.step).toBe('serve1');
+  });
+
+  it('つないだれんしゅうを途中でやめても、れんしゅう済みにならず、あとで最初から遊べる', () => {
+    const store = new SaveStore(memory());
+    const game = fakeGame(store);
+    toAle(game);
+    typeWord(game, 'えーる');
+    game.t += INTRO_CHEER + 0.01;
+    introStep(game);
+    game.paused = true;
+    game.menuItems().find((it) => it.kana === 'やめる')!.act();
+    expect(game.mode).toBe('title');
+    expect(store.loadSettings().tutorialDone).toBe(false);
+    game.startTutorial();
+    expect(game.tutorial?.step).toBe('serve1');
+    expect(game.tutorial?.continued).toBeFalsy();
+  });
+
+  it('あそびかたから見た寸劇は、エールのあとも「はじめる」の段へ進み、れんしゅうは始まらない', () => {
+    const game = fakeGame();
+    startIntro(game, 'help');
+    typeWord(game, 'はい');
+    game.t += INTRO_CHEER + 0.01;
+    introStep(game);
+    typeWord(game, 'えーる');
+    game.t += INTRO_CHEER + 0.01;
+    introStep(game);
+    expect(game.mode).toBe('intro');
+    expect(game.intro!.step).toBe(2);
+    expect(game.tutorial).toBeNull();
   });
 });

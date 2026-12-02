@@ -1,7 +1,9 @@
 // 画面：はじめて開いた人だけに出す、タイトルの前の短い案内（「あそびかた」からも見直せる）。
 // 看板娘が「この店はタイピングで切り盛りする」ことを伝え、3つの言葉を実際に打ってもらう。
 // 説明を読ませるより先に、打つと店が動くことを体験してもらう（30秒ほど。Esc でいつでも飛ばせる）。
-// 最後の言葉は「はじめる」。打つとそのまま営業えらびへ進み、はじめての人には「れんしゅう」を勧める。
+// はじめて開いた人は「はい」「エール」の2段。エールを出したら、その一杯の続きとして、そのまま「れんしゅう」の
+// 魚が足りない焼き魚の場面へ進む（寸劇のエールを、れんしゅうの最初の一皿として扱う）。
+// 「あそびかた」から見直すときは、最後に「はじめる」を打つ3段で、営業えらびへ進む（れんしゅうは始めない）。
 import { C } from '../palette';
 import { LW, type Screen } from '../screen';
 import { RomajiMatcher } from '../../core/romaji';
@@ -23,6 +25,8 @@ export interface IntroState {
   enters: number;
   /** 飛ばしたときに戻る画面（タイトルか、あそびかた） */
   from: Mode;
+  /** はじめて開いた人の寸劇：エールのあと、そのままれんしゅうの続きへつなぐ（「はじめる」の段はない） */
+  connect: boolean;
 }
 
 interface IntroStep {
@@ -63,8 +67,18 @@ export const ENTERS_TO_SKIP_HINT = 3;
 /** 2段目のお客さん（座った姿の絵の番号） */
 const GUEST_LOOK = 2;
 
+/** 今の寸劇の段：はじめて開いた人は「はい」「エール」まで。あそびかたから見直すときは「はじめる」まで */
+export function introSteps(s: IntroState): IntroStep[] {
+  return s.connect ? INTRO_STEPS.slice(0, 2) : INTRO_STEPS;
+}
+
+/** メニューの札の形の段（「はじめる」） */
+const isMenuStep = (step: number) => step === INTRO_STEPS.length - 1;
+
 export function startIntro(g: Game, from: Mode = 'title') {
-  g.intro = { step: 0, at: g.t, doneAt: null, missAt: -10, nudgeAt: -10, enters: 0, from };
+  // はじめて開いた人（タイトルの前に出す寸劇）だけ、れんしゅうへつなぐ。あそびかたからの見直しはつながない
+  const connect = from === 'title' && !g.settings.introDone;
+  g.intro = { step: 0, at: g.t, doneAt: null, missAt: -10, nudgeAt: -10, enters: 0, from, connect };
   g.mode = 'intro';
   g.menu.reset();
 }
@@ -73,7 +87,7 @@ export function startIntro(g: Game, from: Mode = 'title') {
 export function introItems(g: Game): MenuItem[] {
   const s = g.intro;
   if (!s || s.doneAt !== null) return [];
-  const step = INTRO_STEPS[s.step];
+  const step = introSteps(s)[s.step];
   return [{ text: step.text, kana: step.kana, act: () => onIntroWord(g) }];
 }
 
@@ -81,7 +95,7 @@ export function introItems(g: Game): MenuItem[] {
 export function introEnter(g: Game) {
   const s = g.intro;
   if (!s || s.doneAt !== null) return;
-  if (s.step === INTRO_STEPS.length - 1) {
+  if (isMenuStep(s.step)) {
     g.sound.select();
     onIntroWord(g);
     g.menu.reset();
@@ -97,14 +111,14 @@ function onIntroWord(g: Game) {
   s.doneAt = g.t;
   // 2段目は注文を出したので、料理を出す音。最後は開店の音（ほかはメニューの処理が選んだ音を鳴らす）
   if (s.step === 1) g.sound.serve();
-  if (s.step === INTRO_STEPS.length - 1) g.sound.count(0);
+  if (isMenuStep(s.step)) g.sound.count(0);
 }
 
 /** 1コマごと：喜ぶ演出のあと、次の段へ。最後の段のあとは営業えらびへ */
 export function introStep(g: Game) {
   const s = g.intro;
   if (!s || s.doneAt === null || g.t - s.doneAt < INTRO_CHEER) return;
-  if (s.step >= INTRO_STEPS.length - 1) { finishIntro(g, true); return; }
+  if (s.step >= introSteps(s).length - 1) { finishIntro(g, true); return; }
   s.step++;
   s.at = g.t;
   s.doneAt = null;
@@ -116,23 +130,29 @@ export function introStep(g: Game) {
   g.menu.reset();
 }
 
-/** 案内を終える。最後まで打ったら営業えらびへ、Esc で飛ばしたら元の画面へ。次からは出さない */
+/**
+ * 案内を終える。次からは出さない（寸劇を見た／飛ばした、で introDone。れんしゅう済み tutorialDone は焼き魚を出したときだけ）。
+ * はじめて開いた人がエールまで打ったら、その一杯の続きとして、れんしゅうの焼き魚の場面へ。
+ * あそびかたから最後まで打ったら営業えらびへ。Esc で飛ばしたら元の画面へ
+ */
 export function finishIntro(g: Game, completed = false) {
   const from = g.intro?.from ?? 'title';
+  const connect = completed && !!g.intro?.connect;
   g.intro = null;
-  g.mode = completed ? 'modeSelect' : from;
   g.menu.reset();
   if (!g.settings.introDone) {
     g.settings.introDone = true;
     g.store.saveSettings(g.settings);
   }
+  if (connect) { g.startTutorial('afterAle'); return; }
+  g.mode = completed ? 'modeSelect' : from;
 }
 
 /** 次に押すキー（大文字） */
 function nextKey(g: Game): string {
   const s = g.intro!;
   const live = g.menu.active[0];
-  const m = live?.matcher ?? new RomajiMatcher(INTRO_STEPS[s.step].kana);
+  const m = live?.matcher ?? new RomajiMatcher(introSteps(s)[s.step].kana);
   return (m.remaining[0] ?? '').toUpperCase();
 }
 
@@ -164,18 +184,20 @@ export function drawIntro(g: Game) {
   const s = g.intro;
   if (!s) return;
   const sc = g.sc;
-  const step = INTRO_STEPS[s.step];
+  const steps = introSteps(s);
+  const step = steps[s.step];
   const age = g.t - s.at;
   const appear = Math.min(1, age / 0.25);
   const cheer = s.doneAt !== null ? (g.t - s.doneAt) / INTRO_CHEER : -1;
   const hotSince = Math.max(s.missAt, s.nudgeAt, g.clickHintAt);
   const hot = Math.max(0, 1 - (g.t - hotSince) / NUDGE);
   const key = nextKey(g);
-  const last = s.step === INTRO_STEPS.length - 1;
+  // メニューの札の形にするのは「はじめる」の段だけ（はじめて開いた人の寸劇では、エールが最後の段でも注文の札のまま）
+  const last = isMenuStep(s.step);
 
   // 縦長・横長のどちらの画面でも、店の絵の範囲（基準の 480x270）に収めて描く
   // 上：何段目か と、飛ばし方（Enter を何度も押す人には強く光らせる）
-  INTRO_STEPS.forEach((_, i) => sc.PR(LW / 2 - 22 + i * 16, 10, 12, 3, i < s.step || (i === s.step && cheer >= 0) ? C.gold3 : i === s.step ? C.gold2 : '#5a4030'));
+  steps.forEach((_, i) => sc.PR(LW / 2 - (steps.length * 16 - 4) / 2 + i * 16, 10, 12, 3, i < s.step || (i === s.step && cheer >= 0) ? C.gold3 : i === s.step ? C.gold2 : '#5a4030'));
   if (s.enters >= ENTERS_TO_SKIP_HINT) sc.glow(400, 4, 66, 15, C.gold3, 0.5 + 0.4 * Math.sin(g.t * 8));
   sc.keycap('Esc', 404, 6, 7);
   sc.T('とばす', 436, 7, 8, s.enters >= ENTERS_TO_SKIP_HINT ? C.gold3 : C.cream2, 'left');

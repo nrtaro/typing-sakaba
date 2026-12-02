@@ -1,7 +1,7 @@
 // れんしゅう：時計を止めた店で、「料理を出す → 素材が足りない → 調達に出る → 店に戻る → また出す」を一度ずつ体験する。
 // 本物の営業（PlaySession）を使い、手順に合わせてお客と在庫を用意し、出来事を見て次の手順へ進める。
 import type { PlaySession, SessionEvent } from '../core/session';
-import { DISHES, type IngredientId } from '../core/shopConfig';
+import { DISHES, SHOP, type IngredientId } from '../core/shopConfig';
 import type { Guest } from '../core/shop';
 
 export type TutorialStep = 'serve1' | 'lack' | 'trip' | 'serve2' | 'done';
@@ -12,7 +12,12 @@ export interface TutorialState {
   t: number;
   /** 調達で何か取れたか（取れたら「Enter で戻ろう」を強める） */
   gained: boolean;
+  /** はじめての寸劇でエールを出した続きから始めた（最初の一皿は寸劇で済んでいる） */
+  continued?: boolean;
 }
+
+/** 練習の入口：最初から（エールを出す）／寸劇でエールを出した続きから（魚が足りない焼き魚から） */
+export type TutorialEntry = 'start' | 'afterAle';
 
 /** 手順ごとに使う席（上の段の左から2つめと、下の段の右から2つめ） */
 export const FIRST_SEAT = 1;
@@ -24,8 +29,12 @@ function guest(id: number, dishId: string, look: number): Guest {
   return { id, dish: dish(dishId), look, wait: 30, maxWait: 30, state: 'wait', t: 0, lack: 0 };
 }
 
-/** 練習の店を用意する：時計を止め、魚だけ空にして、最初のお客（エール）を座らせる */
-export function setupTutorial(s: PlaySession): TutorialState {
+/**
+ * 練習の店を用意する：時計を止め、魚だけ空にして、最初のお客（エール）を座らせる。
+ * 'afterAle' は寸劇で出した一杯を最初の一皿として済ませた状態：そのお客は飲んでいて、売上とエールの在庫もその一杯の分だけ進めておく。
+ * ここから先（焼き魚のお客・つり・帰還・焼き魚）は、最初からの練習と同じ手順で進む
+ */
+export function setupTutorial(s: PlaySession, entry: TutorialEntry = 'start'): TutorialState {
   const shop = s.shop;
   shop.holdTime = true;
   shop.noTrips = true;
@@ -36,6 +45,14 @@ export function setupTutorial(s: PlaySession): TutorialState {
   shop.seats.fill(null);
   shop.queue.length = 0;
   shop.seats[FIRST_SEAT] = guest(9001, 'ale', 2);
+  if (entry === 'afterAle') {
+    const g = shop.seats[FIRST_SEAT]!;
+    g.state = 'eat';
+    g.t = SHOP.eatTime;
+    shop.stock.ale -= 1;
+    shop.score += dish('ale').price;
+    return { step: 'lack', t: 0, gained: false, continued: true };
+  }
   return { step: 'serve1', t: 0, gained: false };
 }
 
@@ -80,8 +97,11 @@ export function tutorialText(state: TutorialState): { title: string; lines: stri
   switch (state.step) {
     case 'serve1':
       return { title: '① 料理を出す', lines: ['お客の頭の上に、注文の', '料理名が出ます。', '「エール」と打つと、', '料理を出せます。'] };
-    case 'lack':
-      return { title: '② 素材が足りない', lines: ['焼き魚には魚が2つ要るけど、', '魚がありません（×の印）。', '下の「つり」と打って、', '女将に釣ってきてもらおう。'] };
+    case 'lack': {
+      const lines = ['焼き魚には魚が2つ要るけど、', '魚がありません（×の印）。', '下の「つり」と打って、', '女将に釣ってきてもらおう。'];
+      // 寸劇の一杯から続けて来た人には、ひとことでつなぐ
+      return { title: '② 素材が足りない', lines: state.continued ? ['エール、ありがとう！次は焼き魚。', ...lines] : lines };
+    }
     case 'trip':
       return state.gained
         ? { title: '③ 店に戻る', lines: ['魚が取れました！', '調達はいつでも Enter で', '切り上げて、店に戻れます。', 'さあ、Enter で戻ろう！'] }

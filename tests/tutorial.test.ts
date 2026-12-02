@@ -47,6 +47,31 @@ describe('れんしゅう', () => {
     expect(tutorialText(state).title).toBe('練習はおしまい！');
   });
 
+  it('寸劇でエールを出した続きから：同じ処理で、魚が足りない焼き魚の場面から始まり、最後まで進む', () => {
+    const s = new PlaySession(2, difficultyOf('easy'), NORMAL_RULES);
+    const state = setupTutorial(s, 'afterAle');
+    expect(state.step).toBe('lack');
+    expect(state.continued).toBe(true);
+    // さっきのエールのお客は飲んでいる。売上とエールの在庫も、その一杯の分だけ進んでいる
+    expect(s.shop.seats[FIRST_SEAT]?.dish.id).toBe('ale');
+    expect(s.shop.seats[FIRST_SEAT]?.state).toBe('eat');
+    expect(s.shop.score).toBe(80);
+    expect(s.shop.stock.ale).toBe(2);
+    expect(s.shop.stock.fish).toBe(0);
+    expect(tutorialText(state).lines[0]).toContain('エール');
+    run(s, state, 1);
+    expect(s.shop.seats[SECOND_SEAT]?.dish.id).toBe('grilledFish');
+    type(s, state, 'つり');
+    expect(state.step).toBe('trip');
+    run(s, state, 3);
+    s.input('Enter');
+    run(s, state, 3);
+    expect(state.step).toBe('serve2');
+    expect(s.shop.stock.fish).toBeGreaterThanOrEqual(2);
+    type(s, state, 'やきざかな');
+    expect(state.step).toBe('done');
+  });
+
   it('時計は止まったまま：営業の時間が進まず、お客の待ち時間も減らず、新しいお客も来ない', () => {
     const s = new PlaySession(2, difficultyOf('easy'), NORMAL_RULES);
     const state = setupTutorial(s);

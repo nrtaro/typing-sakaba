@@ -70,7 +70,7 @@ import { drawRecords, dialogueRows, READER_ROWS } from './screens/records';
 import { ACHIEVEMENTS, type PlayFacts, type Records } from '../core/achievements';
 import { drawTutorial } from './screens/tutorial';
 import { drawIntro, finishIntro, introEnter, introItems, introStep, startIntro, type IntroState } from './screens/intro';
-import { setupTutorial, tutorialEvent, tutorialStep, type TutorialState } from './tutorial';
+import { setupTutorial, tutorialEvent, tutorialStep, type TutorialEntry, type TutorialState } from './tutorial';
 import { drawPrep, PREP_WORDS } from './screens/prep';
 import { helpPlay, drawHelp, openTripHelp, drawTripHelp, drawModeHelp, drawRunHelp } from './screens/help';
 import { resultStep, drawResult, drawResultMenu } from './screens/result';
@@ -400,13 +400,13 @@ export class Game {
     this.sound.play('title');
   }
 
-  /** れんしゅう：時計を止めた店で、料理を出す・調達に出る・戻るを一度ずつ */
-  startTutorial() {
+  /** れんしゅう：時計を止めた店で、料理を出す・調達に出る・戻るを一度ずつ。'afterAle' は寸劇で出したエールの続きから */
+  startTutorial(entry: TutorialEntry = 'start') {
     this.nameEntry?.close();
     this.daily = null;
     this.seed = (this.seed * 1103515245 + 12345) >>> 0;
     this.session = new PlaySession(this.seed, difficultyOf('easy'), NORMAL_RULES);
-    this.tutorial = setupTutorial(this.session);
+    this.tutorial = setupTutorial(this.session, entry);
     this.view = new ShopView();
     this.view.art = this.art;
     this.paused = false;
