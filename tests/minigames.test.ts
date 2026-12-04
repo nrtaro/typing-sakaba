@@ -36,6 +36,16 @@ export function play(g: Minigame<unknown>, kps: number, missEvery = 0, pick?: (i
 }
 
 describe('調達ミニゲーム', () => {
+  it('釣りの語を打ち切るときも最後の打数を通知する', () => {
+    const g = new FishingGame(new Rng(2));
+    while (g.phase !== 'hook') g.update(1 / 60);
+    const keys = defaultRomaji(g.word!.kana);
+    for (const c of keys) g.key(c);
+    const events = g.drainEvents();
+    expect(events.filter((e) => e.type === 'key').at(-1)).toEqual({ type: 'key', ok: true, count: keys.length });
+    expect(events.findIndex((e) => e.type === 'key' && e.count === keys.length)).toBeLessThan(events.findIndex((e) => e.type === 'word'));
+  });
+
   it('狩り・採取・仕入れは10秒で終わる', () => {
     for (const G of [HuntingGame, GatheringGame, TradingGame]) {
       const g = new G(new Rng(1));

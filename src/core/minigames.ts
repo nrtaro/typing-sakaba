@@ -74,7 +74,7 @@ export abstract class Minigame<T = unknown> {
       return;
     }
     this.correctKeys++;
-    this.events.push({ type: 'key', ok: true, count: this.input.typed.length || 1 });
+    this.events.push({ type: 'key', ok: true, count: r.count });
     for (const t of r.done) {
       this.events.push({ type: 'word', id: t.id });
       this.onWord(t);

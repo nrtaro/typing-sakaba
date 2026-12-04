@@ -357,7 +357,7 @@ export class Shop {
       return;
     }
     this.stats.correctKeys++;
-    this.events.push({ type: 'key', ok: true, count: this.input.typed.length || 1 });
+    this.events.push({ type: 'key', ok: true, count: r.count });
     if (r.done.length) {
       this.complete(r.done);
       this.wordMisses = 0;

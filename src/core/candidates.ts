@@ -13,7 +13,7 @@ export interface Live<T> {
 
 export type CandidateKey<T> =
   | { kind: 'miss' }
-  | { kind: 'ok'; done: Target<T>[] };
+  | { kind: 'ok'; done: Target<T>[]; count: number };
 
 /**
  * 入力欄を持たない入力処理。画面上のすべての候補に同時に文字を当て、
@@ -48,8 +48,9 @@ export class CandidateInput<T> {
     this.live = ok;
     this.typedKeys += k;
     const done = ok.filter((l) => l.matcher.done).map((l) => l.target);
+    const count = this.typedKeys.length;
     if (done.length) this.reset();
-    return { kind: 'ok', done };
+    return { kind: 'ok', done, count };
   }
 
   /** 1文字戻す（残りの文字を最初から当て直す） */

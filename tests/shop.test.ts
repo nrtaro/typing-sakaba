@@ -70,6 +70,19 @@ describe('候補の絞り込み', () => {
 });
 
 describe('営業', () => {
+  it('打ち切った料理名の最後の打数を提供より先に通知し、次の語では1に戻る', () => {
+    const shop = new Shop(new Rng(1));
+    seat(shop, 0, 'grilledFish');
+    seat(shop, 1, 'ale');
+    shop.stock.fish = 2;
+    type(shop, 'やきざかな');
+    const events = shop.drainEvents();
+    expect(events.filter((e) => e.type === 'key').map((e) => e.count)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(events.findIndex((e) => e.type === 'key' && e.count === 10)).toBeLessThan(events.findIndex((e) => e.type === 'serve'));
+    shop.key('e');
+    expect(shop.drainEvents()).toContainEqual({ type: 'key', ok: true, count: 1 });
+  });
+
   it('料理を出すと素材を1回だけ消費し、売上が増える', () => {
     const shop = new Shop(new Rng(1));
     seat(shop, 0, 'grilledFish');
