@@ -16,6 +16,16 @@ interface Env {
   ASSETS?: { fetch(request: Request): Promise<Response> };
 }
 
+const PLICY_ORIGIN = 'https://html5.plicy.net';
+const PLICY_HOST = 'html5.plicy.net';
+const PLICY_METHODS = new Map([
+  ['/api/daily/config', 'GET'],
+  ['/api/daily/top', 'GET'],
+  ['/api/daily/boards', 'GET'],
+  ['/api/daily/score', 'POST'],
+  ['/api/daily/decoration', 'POST'],
+]);
+
 function json(value: unknown, status = 200, extra: Record<string, string> = {}) {
   return new Response(JSON.stringify(value), { status, headers: {
     'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store',
@@ -54,8 +64,8 @@ async function readJson(request: Request): Promise<unknown> {
   return JSON.parse(new TextDecoder().decode(bytes));
 }
 
-export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+const rankingWorker = {
+  async fetch(request: Request, env: Env, fromPlicy: boolean): Promise<Response> {
     const url = new URL(request.url);
     if (!url.pathname.startsWith('/api/')) return env.ASSETS?.fetch(request) ?? new Response('Not found', { status: 404 });
     const isTop = url.pathname === '/api/daily/top';
@@ -84,7 +94,7 @@ export default {
       if (request.method !== 'POST') return json({ error: '使えない送信方法です' }, 405, { Allow: 'POST' });
       if (!env.DB || !env.RANKING_IP_SALT) return json({ error: 'ランキングは準備中です' }, 503);
       const origin = request.headers.get('Origin');
-      if ((origin !== null && origin !== url.origin) || request.headers.get('Sec-Fetch-Site') === 'cross-site') return json({ error: 'ゲームの画面から送信してください' }, 403);
+      if (!fromPlicy && ((origin !== null && origin !== url.origin) || request.headers.get('Sec-Fetch-Site') === 'cross-site')) return json({ error: 'ゲームの画面から送信してください' }, 403);
       if (request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json') return json({ error: '飾りを読み取れませんでした' }, 415);
       let input: unknown;
       try { input = await readJson(request); }
@@ -113,7 +123,7 @@ export default {
         return json(await readBoard(env.DB, date, difficulty, player?.toLowerCase() ?? null));
       }
       const origin = request.headers.get('Origin');
-      if ((origin !== null && origin !== url.origin) || request.headers.get('Sec-Fetch-Site') === 'cross-site') return json({ error: 'ゲームの画面から送信してください' }, 403);
+      if (!fromPlicy && ((origin !== null && origin !== url.origin) || request.headers.get('Sec-Fetch-Site') === 'cross-site')) return json({ error: 'ゲームの画面から送信してください' }, 403);
       if (request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json') return json({ error: '記録を読み取れませんでした' }, 415);
       if (!env.RANKING_IP_SALT) return json({ error: 'ランキングは準備中です。端末の記録は残っています' }, 503);
       let input: unknown;
@@ -123,9 +133,14 @@ export default {
       if (!checked.ok) return json({ error: checked.error }, 400);
       const ip = request.headers.get('CF-Connecting-IP');
       // 人が送っているかを先に確かめてから、時間のかかるやり直しをする
+      if (fromPlicy && (!env.TURNSTILE_SITE_KEY || !env.TURNSTILE_SECRET)) {
+        return json({ error: 'ランキングは準備中です。端末の記録は残っています' }, 503);
+      }
       if (env.TURNSTILE_SITE_KEY && env.TURNSTILE_SECRET) {
         const token = (input as { turnstile?: unknown }).turnstile;
-        if (!(await checkTurnstile(env.TURNSTILE_SECRET, token, ip))) return json({ error: '確認できませんでした。もう一度送ってください' }, 403);
+        if (!(await checkTurnstile(env.TURNSTILE_SECRET, token, ip, undefined, fromPlicy ? PLICY_HOST : undefined))) {
+          return json({ error: '確認できませんでした。もう一度送ってください' }, 403);
+        }
       }
       let value = checked.value;
       if (env.RANKING_REPLAY !== 'off') {
@@ -141,5 +156,28 @@ export default {
       console.error('Daily ranking storage unavailable');
       return json({ error: '今はランキングにつながりません。しばらくしてからお試しください' }, 503);
     }
+  },
+};
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const method = PLICY_METHODS.get(new URL(request.url).pathname);
+    const fromPlicy = method !== undefined && request.headers.get('Origin') === PLICY_ORIGIN;
+    if (!fromPlicy) return rankingWorker.fetch(request, env, false);
+
+    const headers = new Headers({
+      'Access-Control-Allow-Origin': PLICY_ORIGIN,
+      'Vary': 'Origin',
+    });
+    if (request.method === 'OPTIONS') {
+      if (request.headers.get('Access-Control-Request-Method') !== method) return new Response(null, { status: 405 });
+      headers.set('Access-Control-Allow-Methods', method);
+      if (method === 'POST') headers.set('Access-Control-Allow-Headers', 'Content-Type');
+      return new Response(null, { status: 204, headers });
+    }
+
+    const response = await rankingWorker.fetch(request, env, true);
+    headers.forEach((value, name) => response.headers.append(name, value));
+    return response;
   },
 };

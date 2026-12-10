@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DatabaseSync } from 'node:sqlite';
 import { readdirSync, readFileSync } from 'node:fs';
 import type { D1Database } from '@cloudflare/workers-types';
@@ -161,6 +161,43 @@ describe('WorkerのAPI', () => {
   it('他のサイトからの送信を拒否する', async () => {
     const { db } = database();
     expect((await worker.fetch(post(score(), { Origin: 'https://other.example' }), { DB: db, RANKING_IP_SALT: 'secret' })).status).toBe(403);
+  });
+  it('PLiCyのランキング通信にのみCORSを返す', async () => {
+    const origin = 'https://html5.plicy.net';
+    const url = 'https://game.example/api/daily/score';
+    const preflight = (requestOrigin: string) => worker.fetch(new Request(url, {
+      method: 'OPTIONS', headers: { Origin: requestOrigin, 'Access-Control-Request-Method': 'POST',
+        'Access-Control-Request-Headers': 'content-type' },
+    }), {});
+    const allowed = await preflight(origin);
+    expect(allowed.status).toBe(204);
+    expect(allowed.headers.get('Access-Control-Allow-Origin')).toBe(origin);
+    expect((await preflight('https://other.example')).headers.has('Access-Control-Allow-Origin')).toBe(false);
+    const config = await worker.fetch(new Request('https://game.example/api/daily/config', { headers: { Origin: origin } }), {});
+    expect(config.headers.get('Access-Control-Allow-Origin')).toBe(origin);
+    const notRanking = await worker.fetch(new Request('https://game.example/api/other', { headers: { Origin: origin } }), {});
+    expect(notRanking.headers.has('Access-Control-Allow-Origin')).toBe(false);
+  });
+  it('PLiCyからの送信は同じ配信元で発行されたランキング用の本人確認を必須にする', async () => {
+    const { db } = database();
+    const origin = 'https://html5.plicy.net';
+    const env = { DB: db, RANKING_IP_SALT: 'test-only', TURNSTILE_SITE_KEY: 'site', TURNSTILE_SECRET: 'test-only' };
+    const headers = { Origin: origin, 'Sec-Fetch-Site': 'cross-site' };
+    const send = () => worker.fetch(post({ ...realScore(), turnstile: 'test-token' }, headers), env);
+    const siteverify = vi.spyOn(globalThis, 'fetch');
+    try {
+      siteverify.mockResolvedValueOnce(Response.json({ success: true, action: 'ranking', hostname: 'other.example' }));
+      expect((await send()).status).toBe(403);
+      siteverify.mockResolvedValueOnce(Response.json({ success: true, action: 'ranking', hostname: 'html5.plicy.net' }));
+      const receipt = await send();
+      expect(receipt.status).toBe(200);
+      expect(receipt.headers.get('Access-Control-Allow-Origin')).toBe(origin);
+      expect(await receipt.json()).toEqual({ rank: 1, total: 1 });
+      const disabled = await worker.fetch(post(realScore(2), headers), { ...env, TURNSTILE_SECRET: undefined });
+      expect(disabled.status).toBe(503);
+    } finally {
+      siteverify.mockRestore();
+    }
   });
   it('本文が大きすぎると拒否する', async () => {
     const { db } = database();

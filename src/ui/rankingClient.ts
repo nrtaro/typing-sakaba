@@ -1,6 +1,8 @@
 import { decorationOrNone, readDecoration, type Decoration, type DailyBoard, type RankReceipt, type ScoreSubmission } from '../core/ranking';
 import type { DifficultyId } from '../core/shopConfig';
 
+// PLiCy hosts only the game files. The daily board stays on the official worker.
+const RANKING_ORIGIN = import.meta.env.MODE === 'plicy' ? 'https://typing-sakaba.nr-lab.workers.dev' : '';
 const OFFLINE = '今はランキングにつながりません。しばらくしてからお試しください';
 const positiveInt = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v > 0;
 const nonnegative = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
@@ -26,7 +28,7 @@ export class RankingClient {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 8000);
     try {
-      const response = await this.fetcher(path, { ...init, signal: controller.signal, cache: 'no-store' });
+      const response = await this.fetcher(RANKING_ORIGIN + path, { ...init, signal: controller.signal, cache: 'no-store' });
       const value = await response.json() as T & { error?: string };
       if (!response.ok) throw new Error(typeof value?.error === 'string' ? value.error : OFFLINE);
       if (!valid(value)) throw new Error(OFFLINE);
