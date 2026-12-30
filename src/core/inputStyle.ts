@@ -43,3 +43,6 @@ export function setInputStyle(s: InputStyle): InputStyle {
   inputStyle = s;
   return old;
 }
+
+/** 【繁盛記の入力方式ごとの倍率】PC版は 1。スマホ版は flickStyle.ts が起動時に入れ替える */
+export const RUN_TUNE = { every: 1, wait: 1, goal: [1, 1, 1, 1] };

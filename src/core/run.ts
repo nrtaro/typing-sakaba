@@ -2,6 +2,7 @@
 // 画面・音は扱わない。1日の営業そのものは Shop／PlaySession が進め、ここは日をまたぐものを持つ。
 //   朝・昼・夜の方針えらび（1日3回×4日）→ 閉店で売上目標の判定 → 明日の営業えらび（道中）→ …
 //   4日目の目標を越えるとクリアで、次は「のれん」が1枚増えて難しくなる（上限なし）。
+import { RUN_TUNE } from './inputStyle';
 import {
   MARKS, MARK_DISH, MAX_LEVEL, MAX_SLOTS, PAIRS, emptySeen, POLICIES, SETS, isPolicy, modsFor, pairKey, pairOf, partnersOf, policyOf, setOf, stockGainOnPick,
   type BuildMods, type BuildStats, type DaySeen, type Owned, type PolicyId,
@@ -20,8 +21,6 @@ export const PICKS_PER_DAY = 3;
 
 /** 日ごとの売上目標（のれん1枚目・常連の日） */
 export const GOAL_BASE = [9000, 21000, 42000, 76000];
-/** 【繁盛記の入力方式ごとの倍率】PC版は 1。スマホ版は flickStyle.ts が起動時に入れ替える */
-export const RUN_TUNE = { every: 1, wait: 1, goal: [1, 1, 1, 1] };
 /** 日ごとのお客の来る間隔・待ってくれる時間（通常営業の「ふつう」が 1.2／1.2、「むずかしい」が 0.9／0.9） */
 const DAY_EVERY = [0.95, 0.8, 0.66, 0.56];
 /** 繁盛記はお客が多いので、調達の持ち帰りも通常より多い */

@@ -69,6 +69,12 @@ export function openRankingName(options: NameOptions, doc: Document = document) 
   cancel.type = 'button';
   cancel.textContent = plain('やめる（Esc）');
   for (const button of [submit, cancel]) button.style.cssText = 'font:inherit;font-size:14px;padding:10px 8px;border:2px solid #b9883f;border-radius:4px;background:#ebc47e;color:#3a2414;cursor:pointer';
+  // スマホ版：指で押せる大きさにし、送るほうを目立たせる
+  if (doc.documentElement.dataset.input === 'flick') {
+    for (const button of [submit, cancel]) button.style.cssText += ';flex:1;min-height:52px;font-size:17px';
+    cancel.style.background = '#4a2f1c';
+    cancel.style.color = '#f3dcb0';
+  }
   actions.append(submit, cancel);
   // Turnstile：人が送っていることを確かめる欄（多くの場合は自動で済む）
   let token: string | null = null;

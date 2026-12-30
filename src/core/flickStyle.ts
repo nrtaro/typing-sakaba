@@ -1,9 +1,9 @@
 // スマホ版（縦画面・フリック入力）の入力方式と調整値。useFlick() を呼ぶまでは何も変えない。
 import { FlickMatcher, firstStroke, MOD, strokesFor } from './flick';
-import { setInputStyle, type InputStyle } from './inputStyle';
+// 注意：ここから run.ts や build.ts を読み込まない（席の数を入れた説明文が、切り替え前の8席で作られてしまう）
+import { RUN_TUNE, setInputStyle, type InputStyle } from './inputStyle';
 import { DIFFICULTIES, SHOP, type Difficulty, type DifficultyId } from './shopConfig';
 import { CREW_HOME } from './crew';
-import { RUN_TUNE } from './run';
 import { setTavernLayout } from './tavernNavigation';
 
 /** 言葉をフリックで打つときの操作の数（濁点・小さい字の操作を含む） */

@@ -136,7 +136,9 @@ export class Hud {
     const act = input.active as { target: { id: string; kana: string }; matcher: unknown }[];
     cls(this.typed, 'miss', g.t - this.missAt < 0.25);
     if (!act.length) {
-      g.pad.guide(null);
+      // れんしゅうでは、打ち始めのキーも光らせる（素材が足りない手順では「つり」）
+      const t = g.tutorial;
+      g.pad.guide(t && !t.gained ? (t.step === 'lack' && g.shop!.seats.some((x) => x?.state === 'wait') ? 'つ' : g.nextKey()) : t?.step === 'serve2' ? g.nextKey() : null, !!t);
       const s = g.shop!;
       const waiting = s.seats.some((x) => x?.state === 'wait');
       put(this.typed, `<small>${inTrip ? '出てきた言葉をはじこう' : waiting ? '注文の読みをはじくと、料理が出る' : s.away ? '' : 'お客さんを待っています…'}</small>`);

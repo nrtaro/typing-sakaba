@@ -30,6 +30,12 @@ export class MobileShopView extends ShopView {
     return { x: MW / 2, y: 280 };
   }
 
+  /** 売上の飛び文字は、コンボの数字と重ならないように少し下から出し、画面の端で切れないようにする */
+  protected override pop(slot: string, p: Parameters<ShopView['pop']>[1]) {
+    const x = Math.max(38, Math.min(MW - 38, p.x));
+    super.pop(slot, slot === 'income' ? { ...p, x, y: p.y + 20 } : { ...p, x });
+  }
+
   protected override drawScene(sc: Screen, shop: Shop, t: number) {
     if (!this.art) return;
     void t;

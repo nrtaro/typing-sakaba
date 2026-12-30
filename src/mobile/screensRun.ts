@@ -100,7 +100,7 @@ export function buildRun(ui: MobileUI) {
           <div class="goals">${Array.from({ length: RUN_DAYS }, (_, d) => `<span><small>${d + 1}日目</small>${goalFor(d, m.pick, 'joren').toLocaleString()}</span>`).join('')}</div>${aid ? `<p class="ok">常連の見舞い：${AIDS.slice(0, aid).map((a) => esc(a.text)).join('／')}</p>` : ''}</div>`}
       <div class="panel"><b>あそびかた</b><ul><li>毎日の売上目標に届かないと、そこで店じまい</li><li>朝・昼・夜に「方針」を1つずつ選ぶ</li><li>同じ皿に効く方針は、倍率が掛け算で重なる</li></ul></div>
       ${trials.length ? `<div class="panel"><b class="bad">のれん${loop}枚目の試練</b>${trials.map((t) => `<p><b>${t.name}</b>　${T(t.text(loop))}</p>`).join('')}</div>` : ''}
-      <div class="panel"><b>これまでの記録</b><dl>${[['クリア', `${m.clears}回`], ['挑戦', `${m.runs}回`], ['のれんの格', `${rank.name}${next ? `（あと${next.at - bestCleared(m)}枚で${next.name}）` : ''}`], ['常連のおまけ', `${PERKS.filter((p) => m.daysCleared >= p.at).length}/${PERKS.length}${perk ? `（あと${perk.at - m.daysCleared}日）` : ''}`], ['一皿の最高', m.best.serve ? yen(m.best.serve) : '―'], ['最大コンボ', m.best.combo || '―'], ['同時に出した皿', m.best.chain > 1 ? `${m.best.chain}皿` : '―'], ['かけ合わせ・型', `${m.discovered.length}/${PAIRS.length}・${m.sets.length}/${SETS.length}`]].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></div>`,
+      <div class="panel"><b>これまでの記録</b><dl>${[['クリア', `${m.clears}回`], ['挑戦', `${m.runs}回`], ['のれんの格', `${rank.name}${next ? `（あと${next.at - bestCleared(m)}枚で${next.name}）` : ''}`], ['常連のおまけ', `${PERKS.filter((p) => m.daysCleared >= p.at).length}/${PERKS.length}${perk ? `（あと${perk.at - m.daysCleared}日）` : ''}`], ['一皿の最高', m.best.serve ? yen(m.best.serve) : '―'], ['最大コンボ', m.best.combo || '―'], ['同時の皿', m.best.chain > 1 ? `${m.best.chain}皿` : '―'], ['かけ合わせ・型', `${m.discovered.length}/${PAIRS.length}・${m.sets.length}/${SETS.length}`]].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></div>`,
     `${u.btn('ずかん', tap(g, act('ずかん')))}${run ? u.btn('さいしょから', tap(g, act('さいしょから'))) : ''}${u.btn(run ? 'つづきから' : 'はじめる', tap(g, run ? act('つづき') : act('はじめる')), { cls: 'b main' })}`));
     return;
   }
@@ -121,7 +121,7 @@ export function buildRun(ui: MobileUI) {
       <div class="sum"><b id="count">0</b><small>円</small></div>
       <div class="meter"><i style="width:${Math.min(100, (d.sales / Math.max(1, d.goal)) * 100)}%"></i><span>目標 ${yen(d.goal)}</span><span>${Math.round((d.sales / Math.max(1, d.goal)) * 100)}%</span></div>
       <p class="best new">目標突破！</p>
-      <div class="stats four">${[[`${d.served}皿`, '出した皿'], [d.maxCombo, '最大コンボ'], [d.maxChain > 1 ? `${d.maxChain}皿` : '―', '同時に出した皿'], [d.bestServe.toLocaleString(), '一皿の最高']].map(([v, l]) => `<div><b>${v}</b><small>${l}</small></div>`).join('')}</div>
+      <div class="stats four">${[[`${d.served}皿`, '出した皿'], [d.maxCombo, '最大コンボ'], [d.maxChain > 1 ? `${d.maxChain}皿` : '―', '同時の皿'], [d.bestServe.toLocaleString(), '一皿の最高']].map(([v, l]) => `<div><b>${v}</b><small>${l}</small></div>`).join('')}</div>
       ${o.newSets.length ? `<p class="found">型を見つけた！ ${names(o.newSets, (x) => setOf(x)?.name)}</p>` : ''}${o.newPairs.length ? `<p class="found">かけ合わせを見つけた！ ${names(o.newPairs, (x) => pairOf(x)?.name)}</p>` : ''}
       ${o.newPolicies.length ? `<p class="found">新しい方針が選べるように ${o.newPolicies.map((p) => `「${policyOf(p).name}」`).join('')}</p>` : ''}${rewards(o.achievements)}
       <div class="panel"><b>方針が上乗せした売上</b>${top.length ? `<dl>${top.map(([id, v]) => `<dt style="color:${FAMILY_COLOR[policyOf(id).family]}">${policyOf(id).name}</dt><dd>+${yen(v)}</dd>`).join('')}</dl>` : '<p>上乗せした売上はなし</p>'}${help ? `<p>${help}</p>` : ''}</div></div>
@@ -144,7 +144,7 @@ export function buildRun(ui: MobileUI) {
   }
 
   if (r.screen === 'road' && run) {
-    sheet.show('road', [run.id, run.day], (u) => u.page(`${run.day + 2}日目は、どんな営業に？`, tap(g, () => r.escape()), `<p class="lead">きつい日ほど、目標もごほうびも大きい</p>
+    sheet.show('road', [run.id, run.day], (u) => u.page(`${run.day + 2}日目の営業をえらぶ`, tap(g, () => r.escape()), `<p class="lead">きつい日ほど、目標もごほうびも大きい</p>
       ${roadOffers(run.seed, run.day).map((o, i) => {
         const good = o.good.filter((p) => run.owned.some((q) => q.id === p));
         return u.btn(`<span><b>${o.name}</b><small>${o.lines.map(T).join('<br>')}</small><em>目標 ${yen(goalFor(run.day + 1, run.loop, o.id))}${good.length ? `　相性◎ ${good.map((p) => policyOf(p).name).join('・')}` : ''}</em></span>`, tap(g, items[i].act), { cls: `card${o.goalMult > 1.12 ? ' hard' : o.goalMult < 1 ? ' easy' : ''}` });

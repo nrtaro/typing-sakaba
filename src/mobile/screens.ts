@@ -212,7 +212,7 @@ function result({ g, sheet, icons }: MobileUI) {
       <div class="family">${icons.img('family-master', 0)}${icons.img('family-wife', 0)}${icons.img('family-daughter', 0)}</div>
     </div>
     <footer class="acts">${main ? u.btn(main.kana === 'のせる' ? `ランキングに${esc(main.text)}` : esc(MENU_NAME[main.kana] ?? main.text), tap(g, main.act), { cls: 'b main big' }) : u.btn('結果を見る', () => { if (g.t - g.resultAt > 0.5) g.resultAt = g.t - RESULT_READY; }, { cls: 'b' })}
-      ${rest.length ? `<div class="grid${Math.min(3, rest.length)}">${rest.map((it) => u.btn(esc(MENU_NAME[it.kana] ?? it.text), tap(g, it.act))).join('')}</div>` : ''}</footer>`;
+      ${rest.length ? `<div class="grid${rest.length === 4 ? 2 : Math.min(3, rest.length)}">${rest.map((it) => u.btn(esc(MENU_NAME[it.kana] ?? it.text), tap(g, it.act))).join('')}</div>` : ''}</footer>`;
   });
   const c = document.getElementById('count');
   const n = Math.round(r.score * ease).toLocaleString();

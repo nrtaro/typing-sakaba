@@ -1,7 +1,8 @@
 // 繁盛記の釣り合いを測る：sh scripts/mobile/balance.sh 繁盛記（PC=1 でPC版、RUN='{"goal":[0.5,0.7,0.8,0.8]}' で仮の値）
 import { writeFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { emptyMeta, RUN_TUNE } from '../../src/core/run';
+import { emptyMeta } from '../../src/core/run';
+import { RUN_TUNE } from '../../src/core/inputStyle';
 import { withFlick } from '../../src/core/flickStyle';
 import { allMeta, botRun, BUILDS, NONE, RANDOM } from '../../tests/runBot';
 

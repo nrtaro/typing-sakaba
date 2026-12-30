@@ -1,0 +1,122 @@
+// @vitest-environment jsdom
+// スマホ版の入力と保存の分離。試作（trial.ts）にあった確認の代わりに、完成版の部品と実際の営業で確かめる。
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { FlickMatcher, KEYS, MOD } from '../src/core/flick';
+import { withFlick } from '../src/core/flickStyle';
+import { NORMAL_RULES } from '../src/core/daily';
+import { parseRecord, PlaySession } from '../src/core/session';
+import { SaveStore } from '../src/core/save';
+import { difficultyOf } from '../src/core/shopConfig';
+import { Keypad } from '../src/mobile/keypad';
+import { flickLink, inputMode } from '../src/mobile/inputMode';
+import { flickPlay, PLAYERS } from './flickBot';
+
+const ev = (type: string, id: number, x: number, y: number) => Object.assign(new Event(type, { bubbles: true, cancelable: true }), { pointerId: id, clientX: x, clientY: y });
+const DIR = [[0, 0], [-30, 0], [0, -30], [30, 0], [0, 30]];
+
+describe('フリックキー', () => {
+  let typed: string[];
+  let pad: Keypad;
+  const key = (c: string) => pad.el.querySelector<HTMLElement>(`.key[data-key="${c}"]`)!;
+  const down = (c: string, id = 1) => key(c).dispatchEvent(ev('pointerdown', id, 100, 100));
+  const send = (type: string, id: number, x: number, y: number) => pad.el.dispatchEvent(ev(type, id, x, y));
+  beforeEach(() => {
+    HTMLElement.prototype.setPointerCapture = vi.fn();
+    typed = [];
+    pad = new Keypad({ onKey: (k) => typed.push(k), onBack: () => typed.push('BACK'), onClear: () => typed.push('CLEAR') });
+  });
+
+  it('すべてのキーのすべての向きが、書いてある字になる', () => {
+    const want: string[] = [];
+    for (const chars of KEYS) chars.forEach((c, d) => {
+      if (!c) return;
+      want.push(c);
+      down(chars[0]);
+      send('pointermove', 1, 100 + DIR[d][0] / 2, 100 + DIR[d][1] / 2);
+      send('pointerup', 1, 100 + DIR[d][0], 100 + DIR[d][1]);
+    });
+    expect(typed).toEqual(want);
+    for (const c of 'あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをんー') expect(want).toContain(c);
+    expect(want).toContain(MOD);
+  });
+
+  it('両手打ち：前の指が残っていても、押した順に決まり、二重に入らない', () => {
+    down('あ', 1);
+    down('か', 2);
+    send('pointerup', 1, 100, 100);
+    send('pointerup', 2, 70, 100);
+    expect(typed).toEqual(['あ', 'き']);
+  });
+
+  it('指が取り消されたとき・一時停止で離したときは入らない', () => {
+    down('あ'); send('pointercancel', 1, 100, 100); send('pointerup', 1, 100, 100);
+    down('か'); pad.release(); send('pointerup', 1, 100, 100);
+    expect(typed).toEqual([]);
+  });
+
+  it('1文字消す・全消しは、打ちかけの指を決めてから動く', () => {
+    down('さ');
+    const [back, clear] = pad.el.querySelectorAll('.cmd');
+    back.dispatchEvent(ev('pointerdown', 2, 0, 0));
+    clear.dispatchEvent(ev('pointerdown', 3, 0, 0));
+    expect(typed).toEqual(['さ', 'BACK', 'CLEAR']);
+  });
+
+  it('案内：次の字のキーと向きだけが光る', () => {
+    pad.guide('え', true);
+    expect([...pad.el.querySelectorAll<HTMLElement>('.hint')].map((e) => [e.dataset.key, e.dataset.dir])).toEqual([['あ', '3']]);
+    pad.guide(null);
+    expect(pad.el.querySelectorAll('.hint')).toHaveLength(0);
+  });
+});
+
+describe('スマホ版の営業と保存', () => {
+  it.each(['easy', 'normal', 'hard'] as const)('%s：入力の記録から、同じ売上をもう一度作れる', (d) => withFlick(() => {
+    const first = flickPlay(11, d, NORMAL_RULES, PLAYERS.mid);
+    const again = new PlaySession(11, difficultyOf(d), NORMAL_RULES, null);
+    for (const { gap, key } of parseRecord(first.record)!) { for (let i = 0; i < gap; i++) again.tick(); again.input(key); }
+    while (!again.finished) again.tick();
+    expect(first.shop.score).toBeGreaterThan(0);
+    expect(again.summary()).toEqual(first.summary());
+  }));
+
+  it('ほかの注文を選び直せる：全消しのあと、別の札の頭を打てる', () => withFlick(() => {
+    const s = new PlaySession(3, difficultyOf('normal'), NORMAL_RULES, null);
+    while (s.shop.seats.filter((g) => g?.state === 'wait').length < 2) s.tick();
+    const [a, b] = s.shop.seats.filter((g) => g?.state === 'wait');
+    s.input(new FlickMatcher(a!.dish.kana, false).strokes[0]);
+    expect(s.shop.input.typed).not.toBe('');
+    s.input(' ');
+    expect(s.shop.input.typed).toBe('');
+    s.input(new FlickMatcher(b!.dish.kana, false).strokes[0]);
+    expect(s.shop.input.active.some((l) => s.shop.seats[Number(l.target.id.slice(5))] === b)).toBe(true);
+    expect(s.shop.stats.missKeys).toBe(0);
+  }));
+
+  it('スマホ版の自己ベストは、PC版の保存に混ざらない', () => {
+    const data = new Map<string, string>();
+    const store = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v), removeItem: (k: string) => void data.delete(k) };
+    const pc = new SaveStore(store as never, '');
+    const mobile = new SaveStore(store as never, 'mobile');
+    mobile.saveSettings({ ...mobile.loadSettings(), volume: 0.11 });
+    expect(mobile.loadSettings().volume).toBe(0.11);
+    expect(pc.loadSettings().volume).not.toBe(0.11);
+  });
+});
+
+describe('版の切り替え', () => {
+  it('手で選んだ版を覚え、URLの指定がいちばん強い', () => {
+    expect(inputMode('', true, 'keyboard')).toBe('keyboard');
+    expect(inputMode('?input=flick', false, 'keyboard')).toBe('flick');
+    expect(inputMode('', true, 'こわれた値')).toBe('flick');
+  });
+  it('PC版の切り替えリンクは、タイトルの利用規約リンクと一緒に出入りする', async () => {
+    document.body.innerHTML = '<a id="legal-link" hidden></a>';
+    flickLink();
+    const a = document.getElementById('flick-link')!;
+    expect(a.style.display).toBe('none');
+    document.getElementById('legal-link')!.hidden = false;
+    await new Promise((r) => setTimeout(r));
+    expect(a.style.display).toBe('');
+  });
+});
