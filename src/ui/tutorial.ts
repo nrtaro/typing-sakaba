@@ -21,7 +21,7 @@ export type TutorialEntry = 'start' | 'afterAle';
 
 /** 手順ごとに使う席（上の段の左から2つめと、下の段の右から2つめ。スマホ版の6席では下の段の真ん中） */
 export const FIRST_SEAT = 1;
-export const secondSeat = () => (SHOP.seats > 6 ? 6 : 4);
+export let SECOND_SEAT = 6;
 
 const dish = (id: string) => DISHES.find((d) => d.id === id)!;
 
@@ -36,6 +36,8 @@ function guest(id: number, dishId: string, look: number): Guest {
  */
 export function setupTutorial(s: PlaySession, entry: TutorialEntry = 'start'): TutorialState {
   const shop = s.shop;
+  // 席の数は入力方式で変わるので、練習を始めるときに決める
+  SECOND_SEAT = SHOP.seats > 6 ? 6 : 4;
   shop.holdTime = true;
   shop.noTrips = true;
   // 釣りだけを教える（ほかの調達は、時間切れや失敗の仕組みが違うため）
@@ -62,7 +64,7 @@ export function tutorialEvent(state: TutorialState, s: PlaySession, item: Sessio
   if (item.src === 'shop') {
     const ev = item.ev;
     if (ev.type === 'serve' && state.step === 'serve1' && ev.seat === FIRST_SEAT) next(state, 'lack');
-    else if (ev.type === 'serve' && state.step === 'serve2' && ev.seat === secondSeat()) next(state, 'done');
+    else if (ev.type === 'serve' && state.step === 'serve2' && ev.seat === SECOND_SEAT) next(state, 'done');
     else if (ev.type === 'tripStart' && state.step === 'lack') {
       // 練習の釣り：時間が減らず、魚も逃げない
       if (s.trip) s.trip.game.practice = true;
@@ -81,8 +83,8 @@ export function tutorialEvent(state: TutorialState, s: PlaySession, item: Sessio
 /** 時間で進める部分：最初の料理を出したら、少しして魚料理のお客を座らせ、調達の言葉を出す */
 export function tutorialStep(state: TutorialState, s: PlaySession, dt: number) {
   state.t += dt;
-  if (state.step === 'lack' && state.t > 0.8 && !s.shop.seats[secondSeat()]) {
-    s.shop.seats[secondSeat()] = guest(9002, 'grilledFish', 5);
+  if (state.step === 'lack' && state.t > 0.8 && !s.shop.seats[SECOND_SEAT]) {
+    s.shop.seats[SECOND_SEAT] = guest(9002, 'grilledFish', 5);
     s.shop.noTrips = false;
   }
 }

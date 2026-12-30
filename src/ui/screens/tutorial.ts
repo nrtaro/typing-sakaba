@@ -3,7 +3,7 @@ import { C } from '../palette';
 import { ORDER_CARD } from '../amber/layout';
 import { SEATS } from '../shopView';
 import type { Game } from '../game';
-import { FIRST_SEAT, secondSeat, tutorialText } from '../tutorial';
+import { FIRST_SEAT, SECOND_SEAT, tutorialText } from '../tutorial';
 
 /** 光らせる枠（脈打つ金色の縁） */
 function pulseFrame(g: Game, x: number, y: number, w: number, h: number) {
@@ -57,8 +57,8 @@ export function drawTutorial(g: Game) {
     pulseFrame(g, s.x - 31, y, 62, g.art ? ORDER_CARD.height : 42);
   };
   if (t.step === 'serve1') card(FIRST_SEAT);
-  else if (t.step === 'serve2') card(secondSeat());
-  else if (t.step === 'lack' && shop.seats[secondSeat()]) {
+  else if (t.step === 'serve2') card(SECOND_SEAT);
+  else if (t.step === 'lack' && shop.seats[SECOND_SEAT]) {
     // 「つり」の調達欄（調達の欄と同じ並べ方）
     sc.shifted(0, e.y1 - 270, () => {
       const w = Math.min(150, (e.w - 8 - 12) / 4);

@@ -21,7 +21,7 @@ describe('効果の文', () => {
 
   it('数字を直書きしない（8個・7割・8席・半分・10コンボ）', () => {
     const src = readFileSync('src/core/build.ts', 'utf8');
-    const texts = [...src.matchAll(/\n    (?:text: |get text\(\) \{ return )(['`])(.*?)\1[,;]/g)].map((m) => m[2]);
+    const texts = [...src.matchAll(/\n    text: (['`])(.*?)\1,/g)].map((m) => m[2]);
     expect(texts.length).toBe(POLICIES.length);
     for (const t of texts) for (const bad of ['8個', '7割', '8席', '半分', '10コンボ', '10皿']) expect(t, t).not.toContain(bad);
   });

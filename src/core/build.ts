@@ -194,7 +194,7 @@ export const POLICIES: Policy[] = [
   {
     id: 'yobikomi', name: '呼び込み上手', kana: 'よびこみ', family: 'guest', starter: true,
     quip: '「通りすがりも、気づけば座ってる」',
-    get text() { return `お客が{0}多く来る。${TAVERN_SEATS.length}席が埋まっているあいだの皿は ×{1}`; },
+    text: 'お客が{0}多く来る。{席}席が埋まっているあいだの皿は ×{1}',
     vals: v2(GUESTS, FULL_MULT, pct, s),
   },
   {
@@ -293,17 +293,20 @@ const BY_ID = new Map(POLICIES.map((p) => [p.id, p]));
 export const policyOf = (id: PolicyId) => BY_ID.get(id)!;
 export const isPolicy = (v: unknown): v is PolicyId => typeof v === 'string' && BY_ID.has(v as PolicyId);
 
+/** 効果の文のひな形。席の数は入力方式で変わるので、読むときに入れる */
+const textOf = (p: Policy) => p.text.replace('{席}', String(TAVERN_SEATS.length));
+
 /** 効果の文（その段階の値を入れたもの） */
 export function descOf(id: PolicyId, lv: number): string {
   const p = policyOf(id);
   const vals = p.vals[Math.max(1, Math.min(MAX_LEVEL, lv)) - 1];
-  return p.text.replace(/\{(\d)\}/g, (_, i) => vals[Number(i)]);
+  return textOf(p).replace(/\{(\d)\}/g, (_, i) => vals[Number(i)]);
 }
 
 /** ずかん用の文：段階で変わる値を「Lv1→Lv2→Lv3」の順に並べて入れる */
 export function descAll(id: PolicyId): { t: string; hot: boolean }[] {
   const p = policyOf(id);
-  return p.text.split(/(\{\d\})/).filter(Boolean).map((part) => {
+  return textOf(p).split(/(\{\d\})/).filter(Boolean).map((part) => {
     const m = /^\{(\d)\}$/.exec(part);
     if (!m) return { t: part, hot: false };
     const v = p.vals.map((x) => x[Number(m[1])]);
@@ -316,7 +319,7 @@ export function descDiff(id: PolicyId, from: number, to: number): { t: string; h
   const p = policyOf(id);
   const a = p.vals[Math.max(1, Math.min(MAX_LEVEL, from)) - 1];
   const b = p.vals[Math.max(1, Math.min(MAX_LEVEL, to)) - 1];
-  return p.text.split(/(\{\d\})/).filter(Boolean).map((part) => {
+  return textOf(p).split(/(\{\d\})/).filter(Boolean).map((part) => {
     const m = /^\{(\d)\}$/.exec(part);
     if (!m) return { t: part, hot: false };
     const i = Number(m[1]);
