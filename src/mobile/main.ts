@@ -1,5 +1,4 @@
-// スマホ版の入口。設定の切り替え（boot）を、ほかの部品より先に読む。
-import './boot';
+// スマホ版の入口。席の数や難易度の切り替え（useFlick）は、読み込む前に src/main.ts が済ませている。
 import './style.css';
 import { FONT_TEXT } from '../ui/fontText';
 import { MobileGame } from './game';
@@ -17,6 +16,7 @@ export async function startMobile() {
   root.append(stage);
   stage.append(canvas);
   canvas.style.cssText = 'width:100%;height:100%;outline:none';
+  canvas.setAttribute('aria-label', 'タイピング酒場。フリック入力で料理を出すゲーム');
   const game = new MobileGame(canvas);
   game.ui = new MobileUI(game, root, stage);
   // iOS は、指を離したときの操作でしか音を始められない
@@ -24,5 +24,7 @@ export async function startMobile() {
   await Promise.allSettled([document.fonts.load('16px "DotGothic16"', FONT_TEXT)]);
   (game.sc as { fit(): void }).fit();
   performance.mark('game:fonts-ready');
-  if (import.meta.env.DEV || new URLSearchParams(location.search).has('debug')) (window as unknown as { __game: MobileGame }).__game = game;
+  // 動作確認用。本番ビルドでは、手元のサーバーで ?debug を付けたときだけ（公開先では使えない）
+  const local = ['localhost', '127.0.0.1'].includes(location.hostname);
+  if (import.meta.env.DEV || (local && new URLSearchParams(location.search).has('debug'))) (window as unknown as { __game: MobileGame }).__game = game;
 }

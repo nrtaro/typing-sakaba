@@ -4,7 +4,7 @@ import { PlaySession, TICK } from '../src/core/session';
 import { NORMAL_RULES } from '../src/core/daily';
 import { defaultRomaji } from '../src/core/romaji';
 import { difficultyOf } from '../src/core/shopConfig';
-import { FIRST_SEAT, SECOND_SEAT, setupTutorial, tutorialEvent, tutorialStep, tutorialText } from '../src/ui/tutorial';
+import { FIRST_SEAT, secondSeat, setupTutorial, tutorialEvent, tutorialStep, tutorialText } from '../src/ui/tutorial';
 
 function run(s: PlaySession, state: ReturnType<typeof setupTutorial>, seconds: number) {
   for (let i = 0; i < Math.ceil(seconds / TICK); i++) {
@@ -33,7 +33,7 @@ describe('れんしゅう', () => {
     type(s, state, 'えーる');
     expect(state.step).toBe('lack');
     run(s, state, 1);
-    expect(s.shop.seats[SECOND_SEAT]?.dish.id).toBe('grilledFish');
+    expect(s.shop.seats[secondSeat()]?.dish.id).toBe('grilledFish');
     expect(s.shop.stock.fish).toBe(0);
     type(s, state, 'つり');
     expect(state.step).toBe('trip');
@@ -60,7 +60,7 @@ describe('れんしゅう', () => {
     expect(s.shop.stock.fish).toBe(0);
     expect(tutorialText(state).lines[0]).toContain('エール');
     run(s, state, 1);
-    expect(s.shop.seats[SECOND_SEAT]?.dish.id).toBe('grilledFish');
+    expect(s.shop.seats[secondSeat()]?.dish.id).toBe('grilledFish');
     type(s, state, 'つり');
     expect(state.step).toBe('trip');
     run(s, state, 3);

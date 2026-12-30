@@ -16,14 +16,14 @@ import { MobileRankingClient } from './rankingClient';
 import { Keypad } from './keypad';
 import type { MobileUI } from './ui';
 
-/** 保存の枠の名前。PC版（接尾辞なし）と混ざらない */
-export const MOBILE_SLOT = 'mobile';
+/** 保存の名前に付ける印。PC版の ?slot= では使えない文字（~）を入れ、どの枠とも重ならないようにする */
+export const MOBILE_APP = '~mobile';
 
 export class MobileGame extends Game {
   readonly pad = new Keypad({ onKey: (k) => this.press(k), onBack: () => this.press('Backspace'), onClear: () => this.press(' ') });
   ui: MobileUI | null = null;
 
-  protected override makeStore(slot: string) { return new SaveStore(localStore(), slot ? `${slot}.${MOBILE_SLOT}` : MOBILE_SLOT); }
+  protected override makeStore(slot: string) { return new SaveStore(localStore(), slot, MOBILE_APP); }
   protected override makeScreen(canvas: HTMLCanvasElement) { return new PortraitScreen(canvas); }
   protected override makeRanking() { return new MobileRankingClient(); }
   override makeView(): ShopView { return new MobileShopView(); }
@@ -40,6 +40,23 @@ export class MobileGame extends Game {
   /** 営業・調達で打てる状態か */
   get playing() {
     return this.mode === 'play' && !!this.session && !this.paused && this.countdown <= 0 && this.tutorial?.step !== 'done' && !this.runUI.pick;
+  }
+
+  private failed = '';
+  /** 1コマの描画で失敗しても、次のコマから続ける（画面が止まって再読み込みしかなくなるのを防ぐ） */
+  override frame(now: number) {
+    try { super.frame(now); } catch (e) {
+      const name = String(e);
+      if (name !== this.failed) { this.failed = name; reportError(e); }
+      requestAnimationFrame((n) => this.frame(n));
+    }
+  }
+
+  /** 端末の「戻る」：営業中は一時停止、ほかの画面では画面の「もどる」と同じ */
+  back() {
+    if (this.ui?.closeAsk()) return;
+    if (this.mode === 'play' && !this.runUI.pick) { if (this.tutorial?.step === 'done') this.toTitle(); else this.autoPause(); return; }
+    super.onKey(new KeyboardEvent('keydown', { key: 'Escape' }));
   }
 
   /** 言葉を打って進む周辺画面（はじめの案内・試し打ち）か */

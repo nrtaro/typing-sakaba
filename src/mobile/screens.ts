@@ -1,6 +1,7 @@
 // 営業以外の画面（タイトル・営業えらび・結果・設定・順位表など）。動きは Game の公開メソッドを呼ぶ。
 import { DAY_LENGTH, DIFFICULTIES, DISHES, INGREDIENT_NAME, INGREDIENT_ORDER, PHASES, TRIPS, difficultyOf, nextRank, rankFor, type DifficultyId, type IngredientId } from '../core/shopConfig';
 import { dailyConditions, dateLabel, jstDate, prepCap, rulesFor, type Condition } from '../core/daily';
+import { goalFor } from '../core/run';
 import { ACHIEVEMENTS } from '../core/achievements';
 import { PULL_PRICE } from '../core/collection';
 import type { DailyBoard, RankedScore } from '../core/ranking';
@@ -108,11 +109,15 @@ function modeSelect({ g, sheet, icons }: MobileUI) {
   const conds = dailyConditions(date);
   const up = best ? nextRank(best.score, d) : null;
   const first = !g.settings.tutorialDone;
-  sheet.show('modeSelect', [d.id, best?.score, date, first], (u) => u.page('営業をえらぶ', tap(g, back.act), `
+  const m = g.runUI.meta;
+  const loop = m.active?.loop ?? m.pick;
+  const nb = g.store.loadBest('normal');
+  const early = !m.clears && (!nb || rankFor(nb.score, difficultyOf('normal')).name === 'C');
+  sheet.show('modeSelect', [d.id, best?.score, date, first, m.active?.id, m.active?.day, m.pick, m.clears, early], (u) => u.page('営業をえらぶ', tap(g, back.act), `
     ${first ? u.btn(`${icons.img('family-daughter', 0, 'pic', 0.5)}<span><b>れんしゅう</b><small>はじめての人はここから。時計を止めて、ひととおり試せます</small></span>`, tap(g, practice.act), { cls: 'card hot' }) : ''}
     ${u.btn(`${icons.img('family-master', 0, 'pic', 0.5)}<span><b>通常営業</b><small>3分間でどれだけ売り上げられるか</small><em>${d.name}のベスト ${best ? `${yen(best.score)}（${rankFor(best.score, d).name}）${up ? `　${up.name}まで あと${yen(up.need)}` : ''}` : 'まだなし'}</em></span>`, tap(g, normal.act), { cls: 'card' })}
     ${u.btn(`${icons.img('family-wife', 0, 'pic', 0.5)}<span><b>ひがわり営業</b><small>毎日変わるお題で、今日の一番を競う</small><em>${dateLabel(date)}：${conds.map((c) => esc(c.title(d.id))).join('／')}</em></span>`, tap(g, dailyItem.act), { cls: 'card' })}
-    ${u.btn(`${icons.img('icons-dishes', 13, 'pic')}<span><b>繁盛記 <i class="tag">上級向け</i></b><small>四日間、方針を選んで店を育てる</small><em>目安：通常営業ふつうでBを取ってから</em></span>`, tap(g, run.act), { cls: 'card' })}
+    ${u.btn(`${icons.img('icons-dishes', 13, 'pic')}<span><b>繁盛記 <i class="tag">上級向け</i></b><small>四日間、方針を選んで店を育てる</small><em>${m.active ? `<mark>挑戦の途中：のれん${loop}枚目・${m.active.day + 1}日目</mark>` : `のれん${loop}枚目・目標 ${yen(goalFor(0, loop, 'joren'))}から`}　クリア ${m.clears}回</em>${early ? '<em class="bad">目安：通常営業ふつうでBを取ってから</em>' : ''}</span>`, tap(g, run.act), { cls: 'card' })}
     ${first ? '' : u.btn('<span><b>れんしゅう</b><small>時計を止めて、ひととおり試す</small></span>', tap(g, practice.act), { cls: 'card thin' })}`));
 }
 

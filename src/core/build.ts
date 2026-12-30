@@ -194,7 +194,7 @@ export const POLICIES: Policy[] = [
   {
     id: 'yobikomi', name: '呼び込み上手', kana: 'よびこみ', family: 'guest', starter: true,
     quip: '「通りすがりも、気づけば座ってる」',
-    text: `お客が{0}多く来る。${TAVERN_SEATS.length}席が埋まっているあいだの皿は ×{1}`,
+    get text() { return `お客が{0}多く来る。${TAVERN_SEATS.length}席が埋まっているあいだの皿は ×{1}`; },
     vals: v2(GUESTS, FULL_MULT, pct, s),
   },
   {

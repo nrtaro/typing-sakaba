@@ -1,5 +1,5 @@
 .mb { position: fixed; inset: 0; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; background: #17101c; color: #f8ead0; font: 15px/1.5 'DotGothic16', 'MS Gothic', monospace;
-  touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%;
   --gold: #ffd98a; --wood: #2a1a10; --edge: #a8743f; --sl: env(safe-area-inset-left); --sr: env(safe-area-inset-right); --st: env(safe-area-inset-top); --sb: env(safe-area-inset-bottom); }
 .mb *, .mb *::before { box-sizing: border-box; }
 .mb [hidden] { display: none !important; }
@@ -32,7 +32,7 @@
 .coach { position: absolute; left: 6px; right: 6px; top: 26px; padding: 6px 10px; background: rgba(255, 246, 216, .96); color: #2c1c12; border: 2px solid #d9632f; border-radius: 4px; pointer-events: none; font-size: 13px; line-height: 1.45; } .coach b { color: #a8401c; font-weight: normal; font-size: 14px; } .coach p { margin: 0; } .coach mark { color: #c03a1a; }
 
 .trips { flex: none; position: relative; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px calc(4px + var(--sr)) 4px calc(4px + var(--sl)); background: #1d130b; }
-.trip { position: relative; min-width: 0; height: 50px; padding: 2px 2px 0; border: 2px solid var(--c); border-radius: 5px; background: #33211a; line-height: 1.15; text-align: center; overflow: visible; touch-action: manipulation; }
+.trip { position: relative; min-width: 0; height: 50px; padding: 2px 2px 0; border: 2px solid var(--c); border-radius: 5px; background: #33211a; line-height: 1.15; text-align: center; overflow: visible; }
 .fishing { --c: #5a9ad0; } .hunting { --c: #c07a4a; } .gathering { --c: #6aa85a; } .trading { --c: #b98ad0; }
 .trip .face { position: absolute; left: 1px; top: 1px; height: 20px; } .trip b { display: block; white-space: nowrap; font-weight: normal; font-size: 14px; padding-left: 14px; } .trip > span { display: flex; justify-content: center; gap: 5px; font-size: 15px; } .trip > span i { position: relative; white-space: nowrap; } .trip .low { color: #ffb84a; } .trip i.need { color: #fff; background: #c5402a; border-radius: 3px; padding: 0 2px; }
 .trip u { position: absolute; left: 50%; top: -20px; transform: translateX(-50%); font-size: 11px; padding: 0 3px; background: #1d130b; color: #bff5d8; border-radius: 2px; } .trip u.rot { color: #ffb0a0; }
@@ -123,3 +123,6 @@ sup { position: absolute; right: -4px; top: -8px; padding: 1px 5px; font-size: 1
 .box > footer { padding-bottom: 0; background: none; }
 /* 営業中の目標・お題・声は、営業以外の画面には残さない */
 .mb:not([data-view=play]) .stage > :not(canvas) { display: none; }
+.b.danger { background: #7a2418; border-color: #ff9a80; }
+.b.wide { width: 100%; margin-block: 4px; }
+html, body { overscroll-behavior: none; }

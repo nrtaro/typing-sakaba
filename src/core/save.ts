@@ -81,9 +81,9 @@ export class SaveStore {
   private keys: typeof KEYS;
   private player: string | null = null;
 
-  /** slot を指定すると別の保存枠を使う（動作確認用） */
-  constructor(private store: KeyValueStore | null, slot = '') {
-    const sfx = slot ? `.${slot.replace(/[^a-z0-9_-]/gi, '')}` : '';
+  /** slot を指定すると別の保存枠を使う（動作確認用）。app は遊び方ごとの枠（スマホ版）。PC版は空 */
+  constructor(private store: KeyValueStore | null, slot = '', app = '') {
+    const sfx = app + (slot ? `.${slot.replace(/[^a-z0-9_-]/gi, '')}` : '');
     this.keys = { settings: KEYS.settings + sfx, best: KEYS.best + sfx, last: KEYS.last + sfx, daily: KEYS.daily + sfx, player: KEYS.player + sfx, records: KEYS.records + sfx, collection: KEYS.collection + sfx, run: KEYS.run + sfx };
   }
 

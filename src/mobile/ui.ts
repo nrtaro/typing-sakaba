@@ -18,6 +18,10 @@ export class MobileUI {
   private readonly turn = document.createElement('div');
   private view = '';
   private lastMode = '';
+  private asking: { title: string; text: string; yes: string; act: () => void } | null = null;
+  /** 横向きで高さが足りない（遊べないので「縦にして」と出す） */
+  private readonly low = window.matchMedia('(orientation: landscape) and (max-height: 340px)');
+  private guarded = false;
 
   constructor(readonly g: MobileGame, readonly root: HTMLElement, stage: HTMLElement) {
     this.icons = new Icons(() => g.art);
@@ -36,6 +40,31 @@ export class MobileUI {
     root.addEventListener('contextmenu', (e) => e.preventDefault());
     document.addEventListener('gesturestart', (e) => e.preventDefault());
     root.addEventListener('dblclick', (e) => e.preventDefault());
+    window.addEventListener('popstate', () => {
+      if (!this.guarded) return;
+      this.guarded = false;
+      g.back();
+    });
+  }
+
+  /** 取り消せない操作の前に確かめる */
+  ask(title: string, text: string, yes: string, act: () => void) {
+    this.asking = { title, text, yes, act };
+  }
+
+  closeAsk() {
+    const open = !!this.asking;
+    this.asking = null;
+    return open;
+  }
+
+  /** 端末の「戻る」で、営業中にページごと離れないようにする（タイトルでは、ふつうに離れられる） */
+  private guard() {
+    const deep = this.g.mode !== 'title' && this.g.mode !== 'intro' && this.g.artState !== 'loading';
+    if (deep === this.guarded) return;
+    this.guarded = deep;
+    if (deep) history.pushState({ sakaba: 1 }, '');
+    else if (history.state?.sakaba) history.back();
   }
 
   miss() {
@@ -46,6 +75,8 @@ export class MobileUI {
   update() {
     const g = this.g;
     const loading = g.artState === 'loading';
+    this.guard();
+    if (this.low.matches) g.autoPause();
     const play = !loading && g.mode === 'play' && !!g.shop;
     const view = loading ? 'load' : play ? 'play' : g.trying ? 'try' : 'menu';
     if (view !== this.view) {
@@ -72,7 +103,7 @@ export class MobileUI {
       this.updateDialog();
       return;
     }
-    this.dialog.hide();
+    if (!this.showAsk()) this.dialog.hide();
     this.coach.hidden = true;
     buildScreen(this);
     const low = this.sheet.el.querySelector<HTMLElement>('.title .counter') ?? (view === 'try' ? g.pad.el : null);
@@ -95,21 +126,39 @@ export class MobileUI {
     this.root.dataset.step = t.step;
   }
 
+  private showAsk() {
+    const a = this.asking;
+    if (!a) return false;
+    this.dialog.show('ask', [a.title], (u) => `<div class="box"><h2>${esc(a.title)}</h2><p>${esc(a.text)}</p><div class="stack">${u.btn('やめておく', () => { this.g.sound.select(); this.asking = null; }, { cls: 'b main' })}${u.btn(esc(a.yes), () => { this.g.sound.select(); this.asking = null; a.act(); }, { cls: 'b danger' })}</div></div>`);
+    return true;
+  }
+
   private updateDialog() {
     const g = this.g;
+    if (this.showAsk()) return;
     if (!g.tutorial) delete this.root.dataset.step;
     if (g.paused || g.tutorial?.step === 'done') {
       const done = !g.paused;
       const items = g.menuItems();
       const note = done ? '本番は3分間。調達に出ている間も時計は進むので、素材が尽きる前に取りに行くのがコツです。'
         : g.runUI.inRun ? `中断すると、${(g.runUI.run?.day ?? 0) + 1}日目は開店からやり直しになります。` : '';
-      this.dialog.show(done ? 'done' : 'pause', [items.map((i) => i.text), done], (u) => `<div class="box"><h2>${done ? '練習はおしまい！' : '一時停止中'}</h2>${note ? `<p>${note}</p>` : ''}<div class="stack">${items.map((it, i) => u.btn(esc(MENU_NAME[it.kana] ?? it.text), () => { g.sound.select(); it.act(); }, { cls: i ? 'b' : 'b main' })).join('')}</div></div>`);
+      this.dialog.show(done ? 'done' : 'pause', [items.map((i) => i.text), done], (u) => `<div class="box"><h2>${done ? '練習はおしまい！' : '一時停止中'}</h2>${note ? `<p>${note}</p>` : ''}<div class="stack">${items.map((it, i) => u.btn(esc(MENU_NAME[it.kana] ?? it.text), () => {
+        g.sound.select();
+        const sure = !g.tutorial && SURE[it.kana];
+        if (sure) this.ask(sure[0], sure[1], sure[2], it.act); else it.act();
+      }, { cls: i ? 'b' : 'b main' })).join('')}</div></div>`);
       return;
     }
     if (g.runUI.pick) { buildRunPick(this, this.dialog); return; }
     this.dialog.hide();
   }
 }
+
+/** 一時停止の窓で、いまの営業が消える操作（押しまちがいを防ぐ） */
+const SURE: Record<string, [string, string, string] | undefined> = {
+  やりなおす: ['はじめからやりなおす？', 'いまの営業の売上は残りません。', 'やりなおす'],
+  やめる: ['営業をやめる？', 'いまの営業の売上は残りません。', 'やめてタイトルへ'],
+};
 
 /** ひらがなの打つ言葉を、ボタンの言い方にする */
 export const MENU_NAME: Record<string, string> = {

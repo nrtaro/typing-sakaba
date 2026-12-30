@@ -96,8 +96,8 @@ describe('スマホ版の営業と保存', () => {
   it('スマホ版の自己ベストは、PC版の保存に混ざらない', () => {
     const data = new Map<string, string>();
     const store = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v), removeItem: (k: string) => void data.delete(k) };
-    const pc = new SaveStore(store as never, '');
-    const mobile = new SaveStore(store as never, 'mobile');
+    const pc = new SaveStore(store as never, 'mobile');
+    const mobile = new SaveStore(store as never, '', '~mobile');
     mobile.saveSettings({ ...mobile.loadSettings(), volume: 0.11 });
     expect(mobile.loadSettings().volume).toBe(0.11);
     expect(pc.loadSettings().volume).not.toBe(0.11);

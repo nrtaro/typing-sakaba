@@ -99,9 +99,10 @@ export function buildRun(ui: MobileUI) {
         : `<div class="panel"><b>つぎの挑戦</b><div class="turnpage">${u.btn('‹', () => r.pickKey('ArrowLeft'), { cls: 'step', off: m.pick <= 1, label: '下ののれん' })}<b>のれん${m.pick}枚目<small>${m.pick === m.loop ? `初クリアのご祝儀 +${yen(firstClearGift(m.pick))}` : 'ご祝儀なし'}</small></b>${u.btn('›', () => r.pickKey('ArrowRight'), { cls: 'step', off: m.pick >= m.loop, label: '上ののれん' })}</div>
           <div class="goals">${Array.from({ length: RUN_DAYS }, (_, d) => `<span><small>${d + 1}日目</small>${goalFor(d, m.pick, 'joren').toLocaleString()}</span>`).join('')}</div>${aid ? `<p class="ok">常連の見舞い：${AIDS.slice(0, aid).map((a) => esc(a.text)).join('／')}</p>` : ''}</div>`}
       <div class="panel"><b>あそびかた</b><ul><li>毎日の売上目標に届かないと、そこで店じまい</li><li>朝・昼・夜に「方針」を1つずつ選ぶ</li><li>同じ皿に効く方針は、倍率が掛け算で重なる</li></ul></div>
+      ${run ? u.btn('この挑戦をやめて、さいしょから', tap(g, () => ui.ask('さいしょから始める？', `のれん${run.loop}枚目・${run.day + 1}日目までの挑戦と、集めた方針が消えます。元には戻せません。`, 'さいしょから', act('さいしょから'))), { cls: 'b small wide' }) : ''}
       ${trials.length ? `<div class="panel"><b class="bad">のれん${loop}枚目の試練</b>${trials.map((t) => `<p><b>${t.name}</b>　${T(t.text(loop))}</p>`).join('')}</div>` : ''}
-      <div class="panel"><b>これまでの記録</b><dl>${[['クリア', `${m.clears}回`], ['挑戦', `${m.runs}回`], ['のれんの格', `${rank.name}${next ? `（あと${next.at - bestCleared(m)}枚で${next.name}）` : ''}`], ['常連のおまけ', `${PERKS.filter((p) => m.daysCleared >= p.at).length}/${PERKS.length}${perk ? `（あと${perk.at - m.daysCleared}日）` : ''}`], ['一皿の最高', m.best.serve ? yen(m.best.serve) : '―'], ['最大コンボ', m.best.combo || '―'], ['同時の皿', m.best.chain > 1 ? `${m.best.chain}皿` : '―'], ['かけ合わせ・型', `${m.discovered.length}/${PAIRS.length}・${m.sets.length}/${SETS.length}`]].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></div>`,
-    `${u.btn('ずかん', tap(g, act('ずかん')))}${run ? u.btn('さいしょから', tap(g, act('さいしょから'))) : ''}${u.btn(run ? 'つづきから' : 'はじめる', tap(g, run ? act('つづき') : act('はじめる')), { cls: 'b main' })}`));
+      <div class="panel"><b>これまでの記録</b><dl>${[['届いたのれん', `${m.loop}枚目`], ['クリア', `${m.clears}回`], ['挑戦', `${m.runs}回`], ['のれんの格', `${rank.name}${next ? `（あと${next.at - bestCleared(m)}枚で${next.name}）` : ''}`], ['常連のおまけ', `${PERKS.filter((p) => m.daysCleared >= p.at).length}/${PERKS.length}${perk ? `（あと${perk.at - m.daysCleared}日）` : ''}`], ['四日間の最高', m.best.total ? yen(m.best.total) : '―'], ['1日の最高', m.best.day ? yen(m.best.day) : '―'], ['一皿の最高', m.best.serve ? yen(m.best.serve) : '―'], ['最大コンボ', m.best.combo || '―'], ['同時の皿', m.best.chain > 1 ? `${m.best.chain}皿` : '―'], ['かけ合わせ・型', `${m.discovered.length}/${PAIRS.length}・${m.sets.length}/${SETS.length}`]].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></div>`,
+    `${u.btn('ずかん', tap(g, act('ずかん')))}${u.btn(run ? 'つづきから' : 'はじめる', tap(g, run ? act('つづき') : act('はじめる')), { cls: 'b main' })}`));
     return;
   }
 
@@ -139,7 +140,7 @@ export function buildRun(ui: MobileUI) {
       <div class="meter"><i style="width:${Math.min(100, (l.facts.sales / Math.max(1, l.goal)) * 100)}%"></i><span>目標 ${yen(l.goal)}</span><span>あと${yen(l.goal - Math.floor(l.facts.sales))}</span></div>
       <div class="panel"><b>この日をやり直す</b><p>朝に選んだ方針はそのままで、${run.day + 1}日目の開店からもう一度（この挑戦で あと${run.retry}回）。昼・夜の方針と今日の売上は消えます</p></div>
       <div class="panel"><b>店じまい</b><p>ここで挑戦を終えて、最終結果へ。越えた日の分のごほうびは貯金箱に入ります</p></div>${hint ? `<p class="ok">${T(hint)}</p>` : ''}</div>
-      <footer class="acts">${ready ? `<div class="grid2">${u.btn('店じまい', tap(g, act('みせじまい')))}${u.btn('この日をやり直す', tap(g, act('やりなおす')), { cls: 'b main' })}</div>` : ''}</footer>`);
+      <footer class="acts">${ready ? `<div class="grid2">${u.btn('店じまい', tap(g, () => ui.ask('店じまいにする？', `この挑戦を終えます。やり直しは あと${run.retry}回 残っています。`, '店じまい', act('みせじまい'))))}${u.btn('この日をやり直す', tap(g, act('やりなおす')), { cls: 'b main' })}</div>` : ''}</footer>`);
     return;
   }
 
