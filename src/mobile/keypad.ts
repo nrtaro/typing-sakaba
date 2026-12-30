@@ -1,0 +1,107 @@
+// 自作のフリックキー。指ごとに動きを追い、文字が決まったら onKey を呼ぶ。
+import { KEYS, MOD, flickDir, type Dir } from './flick';
+
+/** 【はじいたとみなす距離】px（仮の値。実機で決める） */
+export const FLICK_PX = 18;
+
+export interface KeypadHandlers {
+  onKey(key: string): void;
+  onBack(): void;
+  onClear(): void;
+}
+
+interface Touch { btn: HTMLElement; chars: string[]; x: number; y: number; dir: Dir }
+
+export class Keypad {
+  readonly el = document.createElement('div');
+  private readonly touches = new Map<number, Touch>();
+  private readonly pop = document.createElement('div');
+  private readonly mod: HTMLElement;
+
+  constructor(private readonly on: KeypadHandlers) {
+    this.el.className = 'pad';
+    this.pop.className = 'pop';
+    this.pop.hidden = true;
+    const kana = (i: number) => this.button(KEYS[i], KEYS[i][0] === MOD ? '小゛゜' : KEYS[i][0]);
+    const back = this.command('⌫', '1文字消す', () => on.onBack());
+    const clear = this.command('全消し', '打ちかけを全部消す', () => on.onClear());
+    this.mod = kana(9);
+    this.mod.classList.add('mod');
+    clear.classList.add('tall');
+    this.el.append(kana(0), kana(1), kana(2), back, kana(3), kana(4), kana(5), clear, kana(6), kana(7), kana(8), this.mod, kana(10), document.createElement('i'), this.pop);
+    this.el.addEventListener('pointermove', (e) => this.move(e));
+    this.el.addEventListener('pointerup', (e) => { this.move(e); this.commit(e.pointerId); });
+    this.el.addEventListener('pointercancel', (e) => this.drop(e.pointerId));
+    this.el.addEventListener('contextmenu', (e) => e.preventDefault());
+    // iOS：続けて触ったときの拡大や文字の選択を止める
+    this.el.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+  }
+
+  /** 「小゛゜」を押す番だと知らせる */
+  hintMod(on: boolean) {
+    this.mod.classList.toggle('hint', on);
+  }
+
+  private button(chars: string[], label: string) {
+    const b = document.createElement('div');
+    b.className = 'key';
+    b.setAttribute('role', 'button');
+    b.dataset.key = chars[0];
+    b.innerHTML = `<b>${label}</b>${chars.slice(1).map((c, i) => `<s class="d${i + 1}">${c}</s>`).join('')}`;
+    b.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      // 両手打ち：前の指が離れる前に次を触ったら、前の文字を先に決める（打った順を守る）
+      for (const id of [...this.touches.keys()]) this.commit(id);
+      b.setPointerCapture(e.pointerId);
+      this.touches.set(e.pointerId, { btn: b, chars, x: e.clientX, y: e.clientY, dir: 0 });
+      b.classList.add('on');
+      this.show(b, chars[0]);
+    });
+    return b;
+  }
+
+  private command(label: string, name: string, run: () => void) {
+    const b = document.createElement('div');
+    b.className = 'key cmd';
+    b.setAttribute('role', 'button');
+    b.setAttribute('aria-label', name);
+    b.innerHTML = `<b>${label}</b>`;
+    b.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      for (const id of [...this.touches.keys()]) this.commit(id);
+      b.classList.add('on');
+      run();
+    });
+    for (const t of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(t, () => b.classList.remove('on'));
+    return b;
+  }
+
+  private move(e: PointerEvent) {
+    const t = this.touches.get(e.pointerId);
+    if (!t || t.chars.length < 2) return;
+    t.dir = flickDir(e.clientX - t.x, e.clientY - t.y, FLICK_PX);
+    this.show(t.btn, t.chars[t.dir]);
+  }
+
+  private commit(id: number) {
+    const t = this.touches.get(id);
+    if (!t) return;
+    this.drop(id);
+    const key = t.chars[t.dir];
+    if (key) this.on.onKey(key);
+  }
+
+  private drop(id: number) {
+    this.touches.get(id)?.btn.classList.remove('on');
+    this.touches.delete(id);
+    if (!this.touches.size) this.pop.hidden = true;
+  }
+
+  /** 指で隠れないよう、キーの上に今の文字を大きく出す */
+  private show(b: HTMLElement, ch: string) {
+    this.pop.hidden = !ch;
+    this.pop.textContent = ch;
+    this.pop.style.left = `${b.offsetLeft + b.offsetWidth / 2}px`;
+    this.pop.style.top = `${b.offsetTop}px`;
+  }
+}

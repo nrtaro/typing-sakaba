@@ -1,14 +1,21 @@
 import { RomajiMatcher } from './romaji';
 
+/** 1語分の入力判定。ローマ字（RomajiMatcher）とフリック（FlickMatcher）で共通の形 */
+export interface WordMatcher {
+  readonly done: boolean;
+  wouldAccept(key: string): boolean;
+  input(key: string): unknown;
+}
+
 export interface Target<T> {
   id: string;
   kana: string;
   data: T;
 }
 
-export interface Live<T> {
+export interface Live<T, M extends WordMatcher = RomajiMatcher> {
   target: Target<T>;
-  matcher: RomajiMatcher;
+  matcher: M;
 }
 
 export type CandidateKey<T> =
@@ -19,11 +26,15 @@ export type CandidateKey<T> =
  * 入力欄を持たない入力処理。画面上のすべての候補に同時に文字を当て、
  * 打つほど候補が絞り込まれる。打ち切った候補が出たら呼び出し側に返して最初に戻る。
  */
-export class CandidateInput<T> {
-  private live: Live<T>[] | null = null;
+export class CandidateInput<T, M extends WordMatcher = RomajiMatcher> {
+  private live: Live<T, M>[] | null = null;
   private typedKeys = '';
 
-  constructor(private readonly source: () => Target<T>[]) {}
+  /** make は1語分の判定の作り方。省略時はローマ字 */
+  constructor(
+    private readonly source: () => Target<T>[],
+    private readonly make: (kana: string) => M = (kana) => new RomajiMatcher(kana) as unknown as M,
+  ) {}
 
   /** 打った途中のローマ字（絞り込み中だけ空でない） */
   get typed(): string {
@@ -31,17 +42,17 @@ export class CandidateInput<T> {
   }
 
   /** 絞り込み中の候補（何も打っていなければ空） */
-  get active(): Live<T>[] {
+  get active(): Live<T, M>[] {
     return this.live ?? [];
   }
 
-  matcherFor(id: string): RomajiMatcher | null {
+  matcherFor(id: string): M | null {
     return this.live?.find((l) => l.target.id === id)?.matcher ?? null;
   }
 
   key(ch: string): CandidateKey<T> {
     const k = ch.toLowerCase();
-    const pool = this.live ?? this.source().map((t) => ({ target: t, matcher: new RomajiMatcher(t.kana) }));
+    const pool = this.live ?? this.source().map((t) => ({ target: t, matcher: this.make(t.kana) }));
     const ok = pool.filter((l) => l.matcher.wouldAccept(k));
     if (ok.length === 0) return { kind: 'miss' };
     for (const l of ok) l.matcher.input(k);
