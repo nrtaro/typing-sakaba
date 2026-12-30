@@ -12,6 +12,7 @@ import type { ShopView } from '../ui/shopView';
 import { PortraitScreen, MW } from './screen';
 import { MobileShopView } from './shopView';
 import { MobileMinigameView } from './tripView';
+import { MobileRankingClient } from './rankingClient';
 import { Keypad } from './keypad';
 import type { MobileUI } from './ui';
 
@@ -24,6 +25,7 @@ export class MobileGame extends Game {
 
   protected override makeStore(slot: string) { return new SaveStore(localStore(), slot ? `${slot}.${MOBILE_SLOT}` : MOBILE_SLOT); }
   protected override makeScreen(canvas: HTMLCanvasElement) { return new PortraitScreen(canvas); }
+  protected override makeRanking() { return new MobileRankingClient(); }
   override makeView(): ShopView { return new MobileShopView(); }
   override makeTripView() { return new MobileMinigameView(); }
 

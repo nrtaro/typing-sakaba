@@ -3,6 +3,7 @@
 import { dailyConditions } from '../src/core/daily';
 import type { ScoreSubmission } from '../src/core/ranking';
 import { INGREDIENT_ORDER, type DifficultyId, type IngredientId } from '../src/core/shopConfig';
+import { rulesOf, type Platform } from './platform';
 import { verifyPlay } from './verify';
 
 /** scores テーブルの1行（確かめるのに使う列だけ） */
@@ -32,6 +33,8 @@ export type AuditResult = { id: number; name: string; score: number; status: 'ok
  * 公開のあとに届く古い版の送信は、送信の受け付け（validation.ts の ruleset）ではじいている
  */
 export const RULESET_SINCE: number | null = 1796125035;
+/** スマホ版の今のルールの版（FLICK_RULESET）を公開した時刻。公開前なので null */
+export const FLICK_RULESET_SINCE: number | null = null;
 
 function readPrep(text: string | null): Record<IngredientId, number> | null | undefined {
   if (text === null) return null;
@@ -44,7 +47,8 @@ function readPrep(text: string | null): Record<IngredientId, number> | null | un
   }
 }
 
-export function auditRow(row: ScoreRow, since: number | null = RULESET_SINCE): AuditResult {
+export function auditRow(row: ScoreRow, since?: number | null, platform: Platform = 'pc'): AuditResult {
+  if (since === undefined) since = platform === 'flick' ? FLICK_RULESET_SINCE : RULESET_SINCE;
   const base = { id: row.id, name: row.name, score: row.score };
   if (row.seed === null || row.record === null) return { ...base, status: 'noRecord' };
   if (since === null || !(row.created_at >= since)) return { ...base, status: 'old' };
@@ -55,6 +59,6 @@ export function auditRow(row: ScoreRow, since: number | null = RULESET_SINCE): A
     maxCombo: row.max_combo, angry: row.angry, accuracy: row.accuracy, kps: row.kps,
     conds: dailyConditions(row.date).map((c) => c.id), seed: row.seed, record: row.record, prep,
   };
-  const v = verifyPlay(s);
+  const v = rulesOf(platform, () => verifyPlay(s));
   return v.ok ? { ...base, status: 'ok' } : { ...base, status: 'mismatch', reason: v.error };
 }

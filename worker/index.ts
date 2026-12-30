@@ -4,6 +4,7 @@ import { readBoard, readBoards, submitScore, updateDecoration, RateLimitError } 
 import { isBoardDate, isDifficulty, validateDecorationUpdate, validateSubmission } from './validation';
 import { verifyPlay } from './verify';
 import { checkTurnstile } from './turnstile';
+import { databaseFor, readPlatform, rulesOf } from './platform';
 
 interface Env {
   DB?: D1Database;
@@ -68,6 +69,9 @@ const rankingWorker = {
   async fetch(request: Request, env: Env, fromPlicy: boolean): Promise<Response> {
     const url = new URL(request.url);
     if (!url.pathname.startsWith('/api/')) return env.ASSETS?.fetch(request) ?? new Response('Not found', { status: 404 });
+    // スマホ（フリック）版の順位表は別の表。指定がなければ PC版
+    const platform = readPlatform(url);
+    if (!platform) return json({ error: '遊び方の種類を確かめてください' }, 400);
     const isTop = url.pathname === '/api/daily/top';
     const isScore = url.pathname === '/api/daily/score';
     // ゲームに渡す設定（Turnstile の公開キー）。秘密キーは渡さない
@@ -83,7 +87,7 @@ const rankingWorker = {
       const player = url.searchParams.get('player');
       if (!isBoardDate(date) || (player !== null && !PLAYER_ID.test(player))) return json({ error: '日付・端末の情報を確かめてください' }, 400);
       try {
-        return json(await readBoards(env.DB, date, player?.toLowerCase() ?? null));
+        return json(await readBoards(databaseFor(env.DB, platform), date, player?.toLowerCase() ?? null));
       } catch {
         console.error('Daily ranking storage unavailable');
         return json({ error: '今はランキングにつながりません。しばらくしてからお試しください' }, 503);
@@ -103,7 +107,7 @@ const rankingWorker = {
       if (!checked.ok) return json({ error: checked.error }, 400);
       try {
         const hash = await ipHash(request.headers.get('CF-Connecting-IP') ?? 'local', env.RANKING_IP_SALT);
-        return json(await updateDecoration(env.DB, checked.value.date, checked.value.player, checked.value.decoration, hash, undefined, checked.value.name));
+        return json(await updateDecoration(databaseFor(env.DB, platform), checked.value.date, checked.value.player, checked.value.decoration, hash, undefined, checked.value.name));
       } catch (err) {
         if (err instanceof RateLimitError) return json({ error: err.message }, 429, { 'Retry-After': '600' });
         console.error('Daily ranking storage unavailable');
@@ -120,7 +124,7 @@ const rankingWorker = {
         const difficulty = url.searchParams.get('difficulty');
         const player = url.searchParams.get('player');
         if (!isBoardDate(date) || !isDifficulty(difficulty) || (player !== null && !PLAYER_ID.test(player))) return json({ error: '日付・難易度・端末の情報を確かめてください' }, 400);
-        return json(await readBoard(env.DB, date, difficulty, player?.toLowerCase() ?? null));
+        return json(await readBoard(databaseFor(env.DB, platform), date, difficulty, player?.toLowerCase() ?? null));
       }
       const origin = request.headers.get('Origin');
       if (!fromPlicy && ((origin !== null && origin !== url.origin) || request.headers.get('Sec-Fetch-Site') === 'cross-site')) return json({ error: 'ゲームの画面から送信してください' }, 403);
@@ -129,7 +133,7 @@ const rankingWorker = {
       let input: unknown;
       try { input = await readJson(request); }
       catch (err) { return json({ error: err instanceof BodyTooLarge ? '送信する内容が大きすぎます' : '記録を読み取れませんでした' }, err instanceof BodyTooLarge ? 413 : 400); }
-      const checked = validateSubmission(input);
+      const checked = rulesOf(platform, () => validateSubmission(input, undefined, platform));
       if (!checked.ok) return json({ error: checked.error }, 400);
       const ip = request.headers.get('CF-Connecting-IP');
       // 人が送っているかを先に確かめてから、時間のかかるやり直しをする
@@ -144,12 +148,13 @@ const rankingWorker = {
       }
       let value = checked.value;
       if (env.RANKING_REPLAY !== 'off') {
-        const verified = verifyPlay(value);
+        const sent = value;
+        const verified = rulesOf(platform, () => verifyPlay(sent));
         if (!verified.ok) return json({ error: verified.error }, 400);
         value = verified.value;
       }
       const hash = await ipHash(ip ?? 'local', env.RANKING_IP_SALT);
-      return json(await submitScore(env.DB, value, hash));
+      return json(await submitScore(databaseFor(env.DB, platform), value, hash));
     } catch (err) {
       if (err instanceof RateLimitError) return json({ error: err.message }, 429, { 'Retry-After': '600' });
       // 入力内容・名前・IPをログへ出さない。

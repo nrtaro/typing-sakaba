@@ -29,10 +29,17 @@ export interface ScoreSubmission {
  * 2：2026-12 の全体の見直し（手すきで呼ぶ、料理96品、言葉の追加、ヒットストップ）
  */
 export const RULESET = 2;
+/**
+ * 【スマホ版のルールの版】フリック版の結果が変わる変更を公開するたびに1つ上げる。
+ * PC版の番号と重ならないので、スマホ版の記録がPC版の表に入ることはない
+ */
+export const FLICK_RULESET = 1001;
 
 /** 入力の記録の長さの上限（とても速い人が3分打ち続けても届かない長さ） */
 export const RECORD_MAX = 30000;
 export const RECORD_FORMAT = /^(?:\d{1,6}[a-z\-BSE])*$/;
+/** スマホ版の入力の記録：かな・゛・取り消し（B S E）・調達の札（F H G M） */
+export const FLICK_RECORD_FORMAT = /^(?:\d{1,6}[ぁ-んー゛BSEFHGM])*$/;
 
 export interface RankedScore { rank: number; name: string; score: number; decoration?: Decoration }
 

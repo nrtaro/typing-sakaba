@@ -3,6 +3,7 @@
 //   npm run audit                          … 今日の3難易度の上位20人（本番のデータベース）
 //   npm run audit -- --date 2026-11-08     … 日付を指定
 //   npm run audit -- --difficulty hard --top 50
+//   npm run audit -- --flick              … スマホ（フリック）版の順位表
 //   npm run audit -- --local               … 手元（wrangler dev）のデータベース
 //
 // 一致しない記録があれば、消すためのコマンドを表示する（実行はしない）。
@@ -18,6 +19,8 @@ const arg = (name: string) => {
 const date = arg('date') ?? jstDate();
 const difficulties = arg('difficulty') ? [arg('difficulty')!] : ['easy', 'normal', 'hard'];
 const top = Number(arg('top') ?? 20);
+const flick = args.includes('--flick');
+const table = flick ? 'scores_flick' : 'scores';
 const where = args.includes('--local') ? '--local' : '--remote';
 
 // 書き換えの心配のない値だけを SQL に入れる
@@ -32,12 +35,12 @@ const bad: number[] = [];
 
 for (const difficulty of difficulties) {
   const sql = `SELECT id, date, difficulty, name, score, served, max_combo, angry, accuracy, kps, seed, record, prep, created_at
-    FROM scores WHERE date = '${date}' AND difficulty = '${difficulty}' ORDER BY score DESC, created_at, player LIMIT ${top}`;
+    FROM ${table} WHERE date = '${date}' AND difficulty = '${difficulty}' ORDER BY score DESC, created_at, player LIMIT ${top}`;
   const out = execSync(`npx wrangler d1 execute typing-sakaba ${where} --json --command "${sql.replace(/\s+/g, ' ')}"`, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
   const rows = (JSON.parse(out) as { results: ScoreRow[] }[])[0]?.results ?? [];
   console.log(`\n${date}・${LABEL[difficulty]}：${rows.length}件`);
   rows.forEach((row, i) => {
-    const r = auditRow(row);
+    const r = auditRow(row, undefined, flick ? 'flick' : 'pc');
     if (r.status === 'mismatch') bad.push(r.id);
     console.log(`  ${String(i + 1).padStart(3)}位  ${r.score.toLocaleString('ja-JP').padStart(8)}円  ${STATUS[r.status]}${r.reason ? `（${r.reason}）` : ''}  ${r.name}  [id ${r.id}]`);
   });
@@ -45,7 +48,7 @@ for (const difficulty of difficulties) {
 
 if (bad.length) {
   console.log(`\n一致しない記録が ${bad.length} 件あります。消す場合は、内容を確かめてから次を実行してください：`);
-  console.log(`  npx wrangler d1 execute typing-sakaba ${where} --command "DELETE FROM scores WHERE id IN (${bad.join(', ')})"`);
+  console.log(`  npx wrangler d1 execute typing-sakaba ${where} --command "DELETE FROM ${table} WHERE id IN (${bad.join(', ')})"`);
 } else {
   console.log('\n一致しない記録はありません。');
 }

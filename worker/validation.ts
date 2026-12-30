@@ -1,5 +1,6 @@
 import { BANQUET_MULT, HIDEN_MULT, dailyConditions, jstDate, rulesFor } from '../src/core/daily';
-import { normalizeRankingName, PLAYER_ID, readDecoration, type Decoration, RECORD_FORMAT, RECORD_MAX, RULESET, type ScoreSubmission } from '../src/core/ranking';
+import { FLICK_RECORD_FORMAT, FLICK_RULESET, normalizeRankingName, PLAYER_ID, readDecoration, type Decoration, RECORD_FORMAT, RECORD_MAX, RULESET, type ScoreSubmission } from '../src/core/ranking';
+import type { Platform } from './platform';
 import { DISHES, INGREDIENT_ORDER, SHOP, type DifficultyId, type IngredientId } from '../src/core/shopConfig';
 
 const SCORE_LIMIT: Record<DifficultyId, number> = { easy: 60000, normal: 100000, hard: 120000 };
@@ -59,12 +60,14 @@ export function validateDecorationUpdate(input: unknown, now = new Date()):
 }
 
 /** Worker の外でも同じ入力を確かめられる、保存や通信を行わない関数。 */
-export function validateSubmission(input: unknown, now = new Date()): Validation {
+export function validateSubmission(input: unknown, now = new Date(), platform: Platform = 'pc'): Validation {
+  const ruleset = platform === 'flick' ? FLICK_RULESET : RULESET;
+  const format = platform === 'flick' ? FLICK_RECORD_FORMAT : RECORD_FORMAT;
   if (!input || typeof input !== 'object' || Array.isArray(input)) return invalid('記録を読み取れませんでした');
   const v = input as Record<string, unknown>;
   if (!isBoardDate(v.date) || !submissionDate(v.date, now)) return invalid('この日の送信は終了しました。今日のお題で遊んでください');
   // 古い版のまま開いていたタブからの送信は、今の版ではやり直せないので受け付けない
-  if (v.ruleset !== RULESET) return invalid('ゲームが新しくなりました。ページを読み込み直して、今日のお題でもう一度遊んでください');
+  if (v.ruleset !== ruleset) return invalid('ゲームが新しくなりました。ページを読み込み直して、今日のお題でもう一度遊んでください');
   if (!isDifficulty(v.difficulty)) return invalid('難易度を確かめてください');
   const name = normalizeRankingName(v.name);
   if (!name) return invalid('名前は1〜10文字で入力してください（使えない文字や言葉があります）');
@@ -93,13 +96,13 @@ export function validateSubmission(input: unknown, now = new Date()): Validation
   if (v.score > maxSales) return invalid('売上と料理の数を確かめられませんでした');
   // やり直しに要るもの（中身が合っているかは、やり直して確かめる）
   if (!numberIn(v.seed, 0xffffffff)) return invalid('遊んだ記録を読み取れませんでした');
-  if (typeof v.record !== 'string' || v.record.length > RECORD_MAX || !RECORD_FORMAT.test(v.record)) return invalid('遊んだ記録を読み取れませんでした');
+  if (typeof v.record !== 'string' || v.record.length > RECORD_MAX || !format.test(v.record)) return invalid('遊んだ記録を読み取れませんでした');
   const prep = readPrep(v.prep);
   if (prep === undefined) return invalid('仕込みの振り分けを読み取れませんでした');
   return { ok: true, value: {
     date: v.date, difficulty: v.difficulty, name, player: v.player.toLowerCase(),
     score: v.score, served: v.served, maxCombo: v.maxCombo, angry: v.angry,
     accuracy: v.accuracy, kps: v.kps, conds: expected, seed: v.seed, record: v.record, prep,
-    decoration: readDecoration(v.decoration), ruleset: RULESET,
+    decoration: readDecoration(v.decoration), ruleset,
   } };
 }
