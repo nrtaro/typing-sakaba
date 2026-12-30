@@ -3,6 +3,7 @@ import { FlickMatcher, firstStroke, MOD, strokesFor } from './flick';
 import { setInputStyle, type InputStyle } from './inputStyle';
 import { DIFFICULTIES, SHOP, type Difficulty, type DifficultyId } from './shopConfig';
 import { CREW_HOME } from './crew';
+import { RUN_TUNE } from './run';
 import { setTavernLayout } from './tavernNavigation';
 
 /** 言葉をフリックで打つときの操作の数（濁点・小さい字の操作を含む） */
@@ -37,10 +38,13 @@ export const FLICK_CREW_HOME = { wife: { x: 152, y: 148 }, daughter: { x: 172, y
 
 /** 【難易度ごとの調整】PC版の値から変える所だけ */
 export const FLICK_DIFFICULTY: Record<DifficultyId, Partial<Difficulty>> = {
-  easy: { everyMult: 2.6, waitMult: 2.6, preyMult: 0.4, rivalMult: 0.3, rankMult: 0.5 },
-  normal: { everyMult: 1.7, waitMult: 1.7, preyMult: 0.65, rivalMult: 0.6, hookMult: 2, sproutLifeMult: 1.6, rankMult: 0.8 },
-  hard: { everyMult: 1.2, waitMult: 1.3, preyMult: 0.8, rivalMult: 0.8, hookMult: 1.5, sproutLifeMult: 1.35, rankMult: 1 },
+  easy: { everyMult: 2.1, waitMult: 1.5, preyMult: 0.4, rivalMult: 0.3, rankMult: 0.42 },
+  normal: { everyMult: 1.5, waitMult: 1.05, preyMult: 0.65, rivalMult: 0.6, hookMult: 2, sproutLifeMult: 1.6, rankMult: 0.72 },
+  hard: { everyMult: 1.05, waitMult: 0.78, preyMult: 0.8, rivalMult: 0.8, hookMult: 1.5, sproutLifeMult: 1.35, rankMult: 1 },
 };
+
+/** 【繁盛記の倍率】お客の間隔・待ち時間・目標額（日ごと）。PC版が 1。遅い人が1日目で終わらないよう、はじめの2日を軽くする */
+export const FLICK_RUN = { every: 1.25, wait: 1.1, goal: [0.55, 0.7, 0.8, 0.8] };
 
 /** フリック版の設定に切り替える。戻す関数を返す（サーバーでの検証とテストで使う） */
 export function useFlick(): () => void {
@@ -49,6 +53,8 @@ export function useFlick(): () => void {
   const home = structuredClone(CREW_HOME);
   const seats = SHOP.seats;
   const diffs = structuredClone(DIFFICULTIES);
+  const run = { ...RUN_TUNE };
+  Object.assign(RUN_TUNE, FLICK_RUN);
   Object.assign(CREW_HOME.wife, FLICK_CREW_HOME.wife);
   Object.assign(CREW_HOME.daughter, FLICK_CREW_HOME.daughter);
   SHOP.seats = FLICK_TAVERN.seats.length;
@@ -59,6 +65,7 @@ export function useFlick(): () => void {
     Object.assign(CREW_HOME.wife, home.wife);
     Object.assign(CREW_HOME.daughter, home.daughter);
     SHOP.seats = seats;
+    Object.assign(RUN_TUNE, run);
     DIFFICULTIES.forEach((d, i) => Object.assign(d, diffs[i]));
   };
 }

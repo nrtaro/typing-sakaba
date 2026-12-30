@@ -16,11 +16,12 @@ export interface FlickPlayer {
   /** 言葉を見つけて打ち始めるまでの秒数 */
   think: number;
 }
-/** 【想定する人】遅い・普通・速い（仮の値。実際の人では測っていない） */
-export const PLAYERS: Record<'slow' | 'mid' | 'fast', FlickPlayer> = {
-  slow: { sps: 1.6, miss: 0.08, think: 0.8 },
-  mid: { sps: 2.8, miss: 0.05, think: 0.5 },
-  fast: { sps: 4.5, miss: 0.03, think: 0.3 },
+/** 【想定する人】設計書の速さ（仮の値。実際の人では測っていない） */
+export const PLAYERS: Record<'slow' | 'mid' | 'fast' | 'expert', FlickPlayer> = {
+  slow: { sps: 1.2, miss: 0.05, think: 0.9 },
+  mid: { sps: 2.2, miss: 0.05, think: 0.6 },
+  fast: { sps: 3.5, miss: 0.05, think: 0.4 },
+  expert: { sps: 5, miss: 0.03, think: 0.3 },
 };
 
 export function flickPlay(seed: number, diff: DifficultyId, rules: DayRules, p: FlickPlayer, o: { prep?: Record<IngredientId, number> | null; build?: BuildMods | null; onTick?: (s: PlaySession) => void } = {}) {

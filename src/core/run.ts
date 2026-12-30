@@ -20,6 +20,8 @@ export const PICKS_PER_DAY = 3;
 
 /** 日ごとの売上目標（のれん1枚目・常連の日） */
 export const GOAL_BASE = [9000, 21000, 42000, 76000];
+/** 【繁盛記の入力方式ごとの倍率】PC版は 1。スマホ版は flickStyle.ts が起動時に入れ替える */
+export const RUN_TUNE = { every: 1, wait: 1, goal: [1, 1, 1, 1] };
 /** 日ごとのお客の来る間隔・待ってくれる時間（通常営業の「ふつう」が 1.2／1.2、「むずかしい」が 0.9／0.9） */
 const DAY_EVERY = [0.95, 0.8, 0.66, 0.56];
 /** 繁盛記はお客が多いので、調達の持ち帰りも通常より多い */
@@ -81,7 +83,7 @@ export function trialMods(loop: number): Partial<BuildMods> {
 
 export function dayDifficulty(day: number, loop: number): Difficulty {
   const d = Math.max(0, Math.min(RUN_DAYS - 1, day));
-  return { ...difficultyOf('normal'), comboMissAllowance: loop >= STRICT_MISS_LOOP ? 1 : 2, everyMult: DAY_EVERY[d] * loopEveryMult(loop), waitMult: DAY_WAIT[d] * loopWaitMult(loop) };
+  return { ...difficultyOf('normal'), comboMissAllowance: loop >= STRICT_MISS_LOOP ? 1 : 2, everyMult: DAY_EVERY[d] * loopEveryMult(loop) * RUN_TUNE.every, waitMult: DAY_WAIT[d] * loopWaitMult(loop) * RUN_TUNE.wait };
 }
 
 // ---------- 道中：明日の営業をえらぶ ----------
@@ -155,7 +157,7 @@ export function dayGoalMult(day: number, loop: number) {
 
 export function goalFor(day: number, loop: number, road: RoadId) {
   const d = Math.max(0, Math.min(RUN_DAYS - 1, day));
-  return Math.round((GOAL_BASE[d] * dayGoalMult(d, loop) * roadOf(road).goalMult) / 100) * 100;
+  return Math.round((GOAL_BASE[d] * dayGoalMult(d, loop) * roadOf(road).goalMult * RUN_TUNE.goal[d]) / 100) * 100;
 }
 
 // ---------- ランの状態 ----------

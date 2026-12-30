@@ -1,11 +1,17 @@
 // 繁盛記を通しで遊ぶボット（バランスの確認用）。一定の速さで打ち、方針は決めた作戦で選ぶ。
 import { PlaySession } from '../src/core/session';
 import { Rng } from '../src/core/rng';
+import { inputStyle } from '../src/core/inputStyle';
 import { RomajiMatcher } from '../src/core/romaji';
 import { GatheringGame } from '../src/core/minigames';
 import { SOURCE, TRIPS, type IngredientId } from '../src/core/shopConfig';
 import { POLICIES, modsFor, type PolicyId } from '../src/core/build';
 import { applyOffer, closeDay, dayPlan, emptyMeta, newRun, offersFor, roadOffers, roadOf, takeRoad, PICKS_PER_DAY, RUN_DAYS, type Offer, type RoadId, type RunMeta, type RunState } from '../src/core/run';
+
+/** 次に押すキー（いまの入力方式で） */
+const firstKey = (kana: string) => inputStyle.matcher(kana, false) instanceof RomajiMatcher ? new RomajiMatcher(kana).remaining[0] : inputStyle.keys(kana)[0];
+const nextKey = (m: { remaining: string }) => ('strokes' in m ? (m.strokes as string)[0] : m.remaining[0]);
+const wrongKey = () => (inputStyle.typable.test('q') ? 'q' : 'ぬ');
 
 export type Strategy = { name: string; pick: (offers: Offer[], run: RunState, rng: Rng) => { offer: Offer; drop: PolicyId | null } | null; reroll?: (offers: Offer[], run: RunState) => boolean; road?: (ids: RoadId[], run: RunState, rng: Rng) => RoadId };
 
@@ -169,15 +175,15 @@ export function botRun(seed: number, strat: Strategy, kps: number, missRate: num
           const live = g.input.active[0];
           const ts = g.targets() as { id: string; kana: string }[];
           const t = ts.find((x) => !(g instanceof GatheringGame) || !!g.sprouts.find((sp) => sp.id === x.id)?.ing);
-          const k = live ? live.matcher.remaining[0] : t ? new RomajiMatcher(t.kana).remaining[0] : null;
-          if (k) s.input(miss ? 'q' : k);
+          const k = live ? nextKey(live.matcher) : t ? firstKey(t.kana) : null;
+          if (k) s.input(miss ? wrongKey() : k);
           continue;
         }
         if (trip) continue;
         const shop = s.shop;
         // 打ちかけの言葉は、狙った候補を最後まで打つ（ローマ字の頭が同じ別の候補に流れない）
         const live = shop.input.active.find((l) => l.target.id === aim) ?? shop.input.active[0];
-        if (live) { s.input(miss ? 'q' : live.matcher.remaining[0]); continue; }
+        if (live) { s.input(miss ? wrongKey() : nextKey(live.matcher)); continue; }
         const waiting = shop.seats.map((g, i) => ({ g, i })).filter((x) => x.g?.state === 'wait');
         const makeable = waiting.filter((x) => !shop.canMake(x.g!.dish).length).sort((a, b) => a.g!.wait - b.g!.wait);
         // 予告で選ぶ：待ち時間に余裕のある皿のうち、今出したら倍率がいちばん高い皿。なければいちばん急ぐ皿
@@ -191,7 +197,7 @@ export function botRun(seed: number, strat: Strategy, kps: number, missRate: num
         const want = ok ? `seat:${ok.i}` : blocked ? `trip:${SOURCE[shop.canMake(blocked.g!.dish)[0]]}` : low && low.n <= 3 ? `trip:${low.t.id}` : null;
         const target = shop.targets().find((t) => t.id === want);
         aim = want;
-        if (target) s.input(miss ? 'q' : new RomajiMatcher(target.kana).remaining[0]);
+        if (target) s.input(miss ? wrongKey() : firstKey(target.kana));
       }
     }
     const st = s.shop.stats;
