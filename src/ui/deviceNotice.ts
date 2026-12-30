@@ -7,7 +7,7 @@ export function isTouchOnly(match: (q: string) => boolean = (q) => window.matchM
 }
 
 /** 案内を出す。「このまま見る」で閉じられる */
-export function showDeviceNotice(doc: Document = document) {
+export function showDeviceNotice(doc: Document = document, openFlick: (() => void) | null = null) {
   const wrap = doc.createElement('div');
   wrap.setAttribute('role', 'dialog');
   wrap.setAttribute('aria-label', 'パソコンで遊ぶゲームです');
@@ -38,6 +38,17 @@ export function showDeviceNotice(doc: Document = document) {
     'background:#ebc47e', 'color:#3a2414', 'cursor:pointer',
   ].join(';');
   close.addEventListener('click', () => wrap.remove());
+  if (openFlick) {
+    // 自分でPC版を選んだスマホ・タブレットの人が、スマホ版へ戻れるように
+    const flick = doc.createElement('button');
+    flick.type = 'button';
+    flick.textContent = 'スマホ版で遊ぶ（フリック入力）';
+    flick.style.cssText = `${close.style.cssText};display:block;width:100%;margin-bottom:10px;padding:14px 10px`;
+    flick.addEventListener('click', openFlick);
+    close.style.background = '#4a2f1c';
+    close.style.color = '#f3dcb0';
+    card.append(flick);
+  }
   card.append(close);
   wrap.append(card);
   doc.body.append(wrap);

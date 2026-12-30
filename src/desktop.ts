@@ -1,6 +1,7 @@
 import { Game } from './ui/game';
 import { isTouchOnly, showDeviceNotice } from './ui/deviceNotice';
 import { FONT_TEXT } from './ui/fontText';
+import { flickLink, switchInput } from './mobile/inputMode';
 
 performance.mark('game:boot');
 
@@ -21,7 +22,8 @@ loading.remove();
 canvas.style.visibility = 'visible';
 canvas.focus();
 // スマホ・タブレットでは遊べないので、読める大きさで案内する
-if (isTouchOnly()) showDeviceNotice();
+if (isTouchOnly()) showDeviceNotice(document, () => switchInput('flick'));
+flickLink();
 
 // 動作確認用（開発時のみ）
 if (import.meta.env.DEV) (window as unknown as { __game: Game }).__game = game;
