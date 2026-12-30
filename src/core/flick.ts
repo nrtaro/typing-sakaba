@@ -66,8 +66,17 @@ export class FlickMatcher implements WordMatcher {
     return this.sub > 0;
   }
 
-  /** 残りの操作（次に押すキーが先頭） */
+  /** 打ち終えた読み／残りの読み（表示用） */
+  get typed() {
+    return this.reading.slice(0, this.pos);
+  }
+
   get remaining() {
+    return this.reading.slice(this.pos);
+  }
+
+  /** 残りの操作（次に押すキーが先頭） */
+  get strokes() {
     return this.units.slice(this.pos).join('').slice(this.sub);
   }
 

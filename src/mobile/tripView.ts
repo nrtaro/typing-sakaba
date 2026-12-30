@@ -1,0 +1,220 @@
+// 縦画面の調達4種。獲物の動き・演出・出来事の受け取りは PC版（MinigameView）のまま使い、
+// 背景・人の位置・打つ札だけを縦画面用にする。
+import type { FlickMatcher } from '../core/flick';
+import { FISHING, FishingGame, GatheringGame, HuntingGame, TradingGame, type Minigame, type Prey } from '../core/minigames';
+import { procurementReward, rewardKeys } from '../core/procurementRewards';
+import { TRIPS } from '../core/shopConfig';
+import type { Shop } from '../core/shop';
+import { AMBER, ICON_INDEX } from '../ui/amber/layout';
+import { spreadLabels } from '../ui/huntLayout';
+import { MinigameView } from '../ui/minigameView';
+import { C, TRIP_COLOR, type Color } from '../ui/palette';
+import type { Screen } from '../ui/screen';
+import { drawKana, kanaSize, splitKana } from './kana';
+import { MW } from './screen';
+import { GARDEN, drawTripRoom } from './tripRoom';
+
+const CX = MW / 2;
+const LAYOUT: typeof AMBER = {
+  ...AMBER,
+  fishing: { ...AMBER.fishing, wife: { x: 52, y: 164, h: 60 }, bobber: { x: 186, y: 200, h: 12 } },
+  hunting: { ...AMBER.hunting, master: { x: 26, y: 236, h: 48 }, rabbit: { h: 24 } },
+  gathering: {
+    ...AMBER.gathering,
+    daughter: { x: 104, y: 146, h: 46 }, basket: { x: 132, y: 147, h: 16 },
+    slots: GARDEN.rows.flatMap((y) => [40, 120, 200].map((x) => ({ x, y }))),
+    sprout: { size: 24 },
+  },
+  trading: { ...AMBER.trading, master: { x: 46, y: 252, h: 50 }, merchant: { x: 196, y: 246, h: 54 } },
+};
+
+export class MobileMinigameView extends MinigameView {
+  protected override L = LAYOUT;
+  protected override lotAt = { x: CX, y: 150 };
+
+  protected override preyPos(p: Pick<Prey, 'x' | 'lane'>) {
+    return { x: 50 + p.x * 190, y: 160 + p.lane * 112 };
+  }
+
+  protected override crateAt(i: number) {
+    return { x: 86 + (i % 5) * 16, y: 280 - Math.floor(i / 5) * 13 };
+  }
+
+  protected override drawInner(sc: Screen, game: Minigame<unknown>, shop: Shop) {
+    const art = this.art;
+    if (!art) return;
+    const e = sc.ext;
+    sc.clearScreen();
+    if (game instanceof GatheringGame) {
+      const cell = GARDEN.cell(e.w);
+      this.L.gathering.slots.forEach((s, i) => { s.x = CX + ((i % 3) - 1) * cell; });
+    }
+    drawTripRoom(sc, art, game.kind);
+    if (shop.phaseIndex === 2) sc.PR(e.x0, e.y0, e.w, e.h, '#141032', 0.32);
+    if (game instanceof FishingGame) this.drawFishingArt(sc, art, game);
+    else if (game instanceof HuntingGame) this.drawHuntingArt(sc, art, game);
+    else if (game instanceof GatheringGame) this.drawGatheringArt(sc, art, game);
+    else if (game instanceof TradingGame) this.drawTradingArt(sc, art, game);
+    for (const f of this.fxs) art.drawAnim(sc, 'fx', f.anim, this.time - f.start, f.x, f.y, art.scaleFor('fx', f.anim === '水しぶき' ? 8 : 14, f.h));
+    this.drawBursts(sc);
+    if (this.flashT > 0) sc.cover(this.flashCol, 0.5 * this.flashT / 0.22);
+    if (game instanceof FishingGame) this.fishingUi(sc, game);
+    else if (game instanceof HuntingGame) this.huntingUi(sc, game);
+    else if (game instanceof GatheringGame) this.gatheringUi(sc, game);
+    else if (game instanceof TradingGame) this.tradingUi(sc, game);
+    this.topBar(sc, game);
+    for (const p of this.pops) sc.TB(p.text, Math.max(34, Math.min(MW - 34, p.x)), p.y - p.t * 18, 12, p.col, 'center', C.ink, Math.min(1, (1.2 - p.t) * 3));
+    if (this.shout) {
+      const sh = this.shout;
+      const pop = sh.big ? 1 + Math.max(0, sh.t - 1.2) * 2.5 : 1;
+      const size = Math.min((sh.big ? 17 : 15) * pop, sc.fitSize(sh.text, 20, MW - 12));
+      sc.TB(sh.text, CX, Math.max(e.y0 + 26, game instanceof FishingGame ? 180 : 112), size, sh.col, 'center', C.ink, Math.min(1, sh.t * 3));
+    }
+    if (this.missFlash > 0) sc.PR(e.x0, e.y1 - 3, e.w, 3, C.red, this.missFlash * 3);
+  }
+
+  /** 上の帯：何をしているかと残り時間 */
+  private topBar(sc: Screen, game: Minigame<unknown>) {
+    const e = sc.ext;
+    const trip = TRIPS.find((x) => x.id === game.kind)!;
+    const col = TRIP_COLOR[trip.id];
+    const left = game.timeLeft;
+    sc.panel(e.x0 + 2, e.y0 + 2, e.w - 4, 18, col.dark, col.main);
+    sc.TB(trip.text, e.x0 + 8, e.y0 + 5, 11, C.w, 'left');
+    const x = e.x0 + 14 + sc.W(trip.text, 11);
+    const w = e.x1 - 40 - x;
+    sc.PR(x, e.y0 + 8, w, 6, C.ink);
+    sc.PR(x, e.y0 + 8, w * Math.max(0, left / game.duration), 6, left < 3 ? C.red3 : '#ffe27a');
+    sc.TB(left > 0 ? left.toFixed(1) : game.finished ? '終了' : '延長！', e.x1 - 7, e.y0 + 5, 11, left > 0 ? C.w : C.gold3, 'right');
+  }
+
+  /** 生成り色の札。注文札と同じ見え方にそろえる */
+  private card(sc: Screen, x: number, y: number, w: number, h: number, edge: Color, live: boolean, fill = '#f4e2ba') {
+    if (live) { sc.PR(x + 1, y + 3, w, h, '#0c0604', 0.45); sc.glow(x, y, w, h, C.gold); }
+    sc.panel(x, y, w, h, live ? '#fff6d8' : fill, live ? C.gold : edge);
+  }
+
+  /** 1語だけを大きく出す札（つり・しいれ） */
+  private big(sc: Screen, text: string, kana: string, game: Minigame<unknown>, y: number, edge: Color, pad = 0) {
+    const live = game.input.active[0];
+    const size = Math.min(19, 214 / kana.length);
+    const w = Math.max(150 + pad, Math.min(232, Math.max(sc.W(kana, size) + 18, sc.W(text, 9) + 20)));
+    const h = 24 + size;
+    this.card(sc, CX - w / 2, y, w, h, edge, !!live);
+    sc.T(text, CX, y + 4, sc.fitSize(text, 9, w - 12 - pad), '#7a5230', 'center');
+    drawKana(sc, kana, 0, live?.matcher as unknown as FlickMatcher | undefined, CX, y + 15, size);
+    return { x: CX - w / 2, w, h };
+  }
+
+  private fishingUi(sc: Screen, game: FishingGame) {
+    const e = sc.ext;
+    if (!game.word || (game.phase !== 'hook' && game.phase !== 'land' && game.phase !== 'reel')) {
+      if (!this.shout && !this.catchFx) return;
+      if (!this.shout) this.hint(sc, '浮きが沈むのを待とう…', e.y1 - 40);
+      return;
+    }
+    const y = Math.min(232, e.y1 - 56);
+    const reel = game.phase === 'reel';
+    const { x, w, h } = this.big(sc, game.word.text, game.word.kana, game, y, reel ? C.blue : C.gold);
+    this.tag(sc, reel ? '巻き上げ' : 'あわせ', x + 4, y - 11, reel ? '#2f6fb0' : C.gold, reel ? C.w : C.ink);
+    let tx = x + w - 4;
+    if (reel && game.wordsLeft === 1) {
+      const text = `魚×${procurementReward('fishing', game.catchKeys + rewardKeys(game.word.kana), game.big, game.difficulty.id)}`;
+      tx -= sc.W(text, 8) + 8;
+      this.tag(sc, text, tx, y - 11, C.gold3, C.ink);
+      tx -= 3;
+    }
+    if (game.big) this.tag(sc, reel ? `大物 あと${game.wordsLeft}語` : '大物', tx - sc.W(reel ? `大物 あと${game.wordsLeft}語` : '大物', 8) - 8, y - 11, C.gold3, C.ink);
+    if (!reel) {
+      sc.PR(x + 4, y + h - 5, w - 8, 3, '#b99f70');
+      sc.PR(x + 4, y + h - 5, (w - 8) * Math.max(0, game.hookLeft / game.hookWindow), 3, '#c5402a');
+    } else for (let i = 0; i < FISHING.breakAt; i++) sc.PR(CX - FISHING.breakAt * 9 + i * 18 + 2, y + h - 5, 14, 3, i >= game.tension ? '#2f8a7a' : '#c5402a');
+  }
+
+  private hint(sc: Screen, text: string, y: number) {
+    const w = sc.W(text, 9) + 14;
+    sc.panel(CX - w / 2, y, w, 15, 'rgba(33,23,18,0.88)', C.wood4);
+    sc.T(text, CX, y + 3, 9, C.cream, 'center');
+  }
+
+  private huntingUi(sc: Screen, game: HuntingGame) {
+    const e = sc.ext;
+    const size = kanaSize(sc);
+    const typing = game.input.typed.length > 0;
+    const preys = [...game.prey].sort((a, b) => (a.kind === 'deer' ? 0 : 1) - (b.kind === 'deer' ? 0 : 1) || a.x - b.x);
+    const plans = preys.map((p) => {
+      const pos = this.preyPos(p);
+      const deer = p.kind === 'deer';
+      const lines = splitKana(p.word.kana, 7);
+      const n = procurementReward('hunting', (deer ? p.rewardKeys ?? 0 : 0) + rewardKeys(p.word.kana), deer, game.difficulty.id);
+      const head = deer ? (p.hp === 1 ? `大物 ×${n}` : `大物 あと${p.hp}発`) : `×${n}`;
+      const w = Math.max(...lines.map((l) => sc.W(l, size) + 10), sc.W(head, 8) + 22, 44);
+      const h = 14 + lines.length * (size + 1);
+      const tall = deer ? 48 : 24;
+      return { p, pos, deer, lines, head, w, h, tall, box: { x: Math.max(3, Math.min(MW - 3 - w, pos.x - w / 2)), y: Math.max(e.y0 + 23, pos.y - tall - h - 5), w, h } };
+    });
+    const boxes = spreadLabels(plans.map((x) => x.box), 3, MW - 3, e.y0 + 22);
+    plans.forEach(({ p, pos, deer, lines, head, w, h, tall }, i) => {
+      const live = game.input.active.find((l) => l.target.id === p.id);
+      const dim = typing && !live;
+      const b = boxes[i];
+      const ax = Math.max(b.x + 4, Math.min(b.x + w - 4, pos.x));
+      const ay = b.y + h;
+      const ty = pos.y - tall + 3;
+      for (let k = 0; k <= 8; k++) sc.PR(ax + ((pos.x - ax) * k) / 8 - 0.6, ay + ((ty - ay) * k) / 8 - 0.6, 1.2, 1.2, live ? C.gold : '#5a3a1c');
+      this.card(sc, b.x, b.y, w, h, deer ? '#c03a1a' : '#8a6232', !!live, dim ? '#d3c09a' : undefined);
+      this.art?.drawIcon(sc, 'icons-dishes', ICON_INDEX.meat, b.x + 3, b.y + 1.5, 10);
+      sc.T(head, b.x + 14, b.y + 2.6, 8, deer ? '#a8301a' : '#7a5230');
+      lines.forEach((l, k) => drawKana(sc, l, k ? lines[0].length : 0, live?.matcher as unknown as FlickMatcher | undefined, b.x + w / 2, b.y + 12.5 + k * (size + 1), size, { ink: dim ? '#6a5434' : undefined }));
+    });
+    if (!preys.length) this.hint(sc, '獲物が来るのを待とう…', e.y1 - 34);
+  }
+
+  private gatheringUi(sc: Screen, game: GatheringGame) {
+    const size = kanaSize(sc);
+    const typing = game.input.typed.length > 0;
+    const W = GARDEN.cell(sc.ext.w) - 3;
+    for (const s of game.sprouts) {
+      const pos = this.L.gathering.slots[s.slot];
+      const live = game.input.active.find((l) => l.target.id === s.id);
+      const dim = typing && !live;
+      const bad = !s.ing;
+      const lines = splitKana(s.word.kana, Math.floor((W - 6) / size));
+      const h = 15 + lines.length * (size + 1);
+      const x = pos.x - W / 2;
+      const y = pos.y - 25 - h;
+      this.card(sc, x, y, W, h, bad ? '#7a4ab0' : '#4f8a4a', !!live, bad ? '#dcc8f0' : dim ? '#d3c09a' : undefined);
+      const head = bad ? '毒：打たない' : `${s.word.text} ×${procurementReward('gathering', rewardKeys(s.word.kana), false, game.difficulty.id)}`;
+      sc.T(head, pos.x, y + 2.6, sc.fitSize(head, 7.5, W - 6, 6), bad ? '#6a2a9a' : '#3f6a3a', 'center');
+      lines.forEach((l, k) => drawKana(sc, l, k ? lines[0].length : 0, live?.matcher as unknown as FlickMatcher | undefined, pos.x, y + 11 + k * (size + 1), size, { ink: bad ? '#7a5a9a' : dim ? '#6a5434' : undefined }));
+      sc.PR(x + 3, y + h - 3, W - 6, 2, '#b99f70');
+      sc.PR(x + 3, y + h - 3, (W - 6) * Math.max(0, s.life / s.maxLife), 2, bad ? '#7a4ab0' : '#3f8a44');
+    }
+  }
+
+  private tradingUi(sc: Screen, game: TradingGame) {
+    const lot = game.lot;
+    const e = sc.ext;
+    const y = Math.max(e.y0 + 44, 122);
+    const next = (yy: number) => {
+      const t = `つぎ：${game.next.word.text}`;
+      const w = sc.W(t, 9) + 26;
+      sc.panel(CX - w / 2, yy, w, 15, 'rgba(30,19,26,0.94)', C.gold2);
+      this.art?.drawIcon(sc, 'icons-dishes', ICON_INDEX[game.next.item], CX - w / 2 + 4, yy + 1.5, 12);
+      sc.T(t, CX + 8, yy + 3, 9, C.cream, 'center');
+    };
+    if (lot.outcome !== 'open') { next(y + 16); return; }
+    const { x, w, h } = this.big(sc, lot.word.text, lot.word.kana, game, y, C.gold2, 24);
+    this.art?.drawIcon(sc, 'icons-dishes', ICON_INDEX[lot.item], x + 3, y + 2, 13);
+    sc.T(`×${procurementReward('trading', rewardKeys(lot.word.kana), false, game.difficulty.id)}`, x + w - 5, y + 4, 9, '#a8301a', 'right');
+    const live = game.input.active[0];
+    const mine = live ? (live.matcher as unknown as FlickMatcher).kanaPos / lot.word.kana.length : 0;
+    sc.panel(x, y + h, w, 21, '#1e131a', C.gold2);
+    for (const [k, label, v, col] of [[0, '自分', mine, C.teal3], [1, '相手', lot.rival, C.red3]] as const) {
+      sc.T(label, x + 5, y + h + 2.5 + k * 9, 7.5, col);
+      sc.PR(x + 26, y + h + 4 + k * 9, w - 32, 4.5, C.ink);
+      sc.PR(x + 26, y + h + 4 + k * 9, (w - 32) * Math.min(1, v), 4.5, col);
+    }
+    next(y - 18);
+  }
+}

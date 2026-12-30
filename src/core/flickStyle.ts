@@ -16,6 +16,7 @@ export const KEYS_PER_FLICK = 1.5;
 
 export const FLICK_STYLE: InputStyle = {
   matcher: (kana, loose) => new FlickMatcher(kana, loose),
+  keys: (kana) => [...kana].map((c) => strokesFor(c) ?? c).join(''),
   firstKeys: (kana) => new Set([firstStroke(kana)]),
   firstSound: firstStroke,
   length: (kana) => Math.round(flickCount(kana) * KEYS_PER_FLICK),

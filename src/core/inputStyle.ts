@@ -5,6 +5,8 @@ import { defaultRomaji, firstKeys, RomajiMatcher } from './romaji';
 export interface InputStyle {
   /** 1語分の判定を作る。loose＝やさしい（フリックで濁点などを省いてよい） */
   matcher(kana: string, loose: boolean): WordMatcher;
+  /** 言葉を打つときのキーの並び（自動で遊ぶ見本に使う） */
+  keys(kana: string): string;
   /** 最初に押すキーの候補（同時に出す言葉どうしの重なりを避ける） */
   firstKeys(kana: string): Set<string>;
   /** 注文どうしの重なりを避けるときの、最初の音 */
@@ -24,6 +26,7 @@ export const firstMora = (kana: string) => (/^.[ぁぃぅぇぉゃゅょ]/.test(
 
 export const ROMAJI_STYLE: InputStyle = {
   matcher: (kana) => new RomajiMatcher(kana),
+  keys: (kana) => defaultRomaji(kana),
   firstKeys,
   firstSound: firstMora,
   length: (kana) => defaultRomaji(kana).length,

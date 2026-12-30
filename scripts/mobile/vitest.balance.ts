@@ -1,2 +1,2 @@
 import { defineConfig } from 'vitest/config';
-export default defineConfig({ test: { include: ['scripts/mobile/*.test.ts'], testTimeout: 120000 } });
+export default defineConfig({ test: { include: ['scripts/mobile/*.sim.ts'], testTimeout: 120000 } });

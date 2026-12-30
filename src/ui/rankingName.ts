@@ -62,10 +62,12 @@ export function openRankingName(options: NameOptions, doc: Document = document) 
   actions.style.cssText = 'display:flex;gap:12px';
   const submit = doc.createElement('button');
   submit.type = 'submit';
-  submit.textContent = options.submitLabel ?? '送信する（Enter）';
+  // スマホ版には Enter・Esc がないので、書かない
+  const plain = (t: string) => (doc.documentElement.dataset.input === 'flick' ? t.replace(/（(Enter|Esc)）/, '') : t);
+  submit.textContent = plain(options.submitLabel ?? '送信する（Enter）');
   const cancel = doc.createElement('button');
   cancel.type = 'button';
-  cancel.textContent = 'やめる（Esc）';
+  cancel.textContent = plain('やめる（Esc）');
   for (const button of [submit, cancel]) button.style.cssText = 'font:inherit;font-size:14px;padding:10px 8px;border:2px solid #b9883f;border-radius:4px;background:#ebc47e;color:#3a2414;cursor:pointer';
   actions.append(submit, cancel);
   // Turnstile：人が送っていることを確かめる欄（多くの場合は自動で済む）

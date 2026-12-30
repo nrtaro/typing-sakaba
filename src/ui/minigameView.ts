@@ -22,16 +22,26 @@ interface Pop { x: number; y: number; t: number; text: string; col: Color }
 const OLD_SLOT_POS = Array.from({ length: GATHER_SLOTS }, (_, i) => ({ x: 160 + (i % 3) * 112, y: i < 3 ? 130 : 206 }));
 interface Fx { anim: string; x: number; y: number; h: number; start: number }
 
-/** 狩り：獲物の画面上の位置（足元） */
-function preyPos(p: Prey) {
-  return { x: 74 + p.x * 396, y: 118 + p.lane * 106 };
-}
-
 /** 釣り上げた魚が手元へ飛ぶ時間（秒） */
 const CATCH_TIME = 0.75;
 
 /** 調達ミニゲームの画面 */
 export class MinigameView {
+  /** 人や物の置き場所（スマホ版は縦画面用の配置に差し替える） */
+  protected L: typeof AMBER = AMBER;
+  /** 競りの品物の札の中心 */
+  protected lotAt = { x: LW / 2, y: 118 };
+
+  /** 狩り：獲物の画面上の位置（足元） */
+  protected preyPos(p: Pick<Prey, 'x' | 'lane'>) {
+    return { x: 74 + p.x * 396, y: 118 + p.lane * 106 };
+  }
+
+  /** 競り：落札した箱の i 個目の置き場所 */
+  protected crateAt(i: number) {
+    return { x: this.L.trading.master.x - 30 - (i % 4) * 16, y: this.L.trading.master.y - Math.floor(i / 4) * 13 };
+  }
+
   /** 画像素材（なければコードで描く絵） */
   art: Art | null = null;
   pops: Pop[] = [];
@@ -44,30 +54,30 @@ export class MinigameView {
   /** 一回再生の演出（水しぶき・きらめき） */
   fxs: Fx[] = [];
   /** 一回再生の動きを始めた時刻（この画面の時計） */
-  private shotStart: number | null = null;
-  private pickStart: number | null = null;
-  private dealStart = 0;
+  protected shotStart: number | null = null;
+  protected pickStart: number | null = null;
+  protected dealStart = 0;
   /** 釣り上げた魚が飛んでくる演出 */
-  private catchFx: { start: number; x: number; y: number; big: boolean; landed?: boolean } | null = null;
+  protected catchFx: { start: number; x: number; y: number; big: boolean; landed?: boolean } | null = null;
   /** 飛び散る粒（火花・土ぼこり・葉・水滴） */
-  private bursts: { x: number; y: number; vx: number; vy: number; t: number; life: number; col: string; size: number; g: number }[] = [];
+  protected bursts: { x: number; y: number; vx: number; vy: number; t: number; life: number; col: string; size: number; g: number }[] = [];
   /** 手元へ飛んでいく素材（採取でかごへ） */
-  private flyers: { icon: number; x0: number; y0: number; x1: number; y1: number; start: number }[] = [];
+  protected flyers: { icon: number; x0: number; y0: number; x1: number; y1: number; start: number }[] = [];
   /** 丸く広がる光の輪 */
-  private rings: { x: number; y: number; start: number; col: string; size: number }[] = [];
+  protected rings: { x: number; y: number; start: number; col: string; size: number }[] = [];
   /** 画面の揺れと、一瞬の光 */
-  private shakeT = 0;
-  private shakeAmp = 0;
-  private flashT = 0;
-  private flashCol = '#ffffff';
+  protected shakeT = 0;
+  protected shakeAmp = 0;
+  protected flashT = 0;
+  protected flashCol = '#ffffff';
   /** 水面に広がる波紋 */
-  private ripples: { x: number; y: number; start: number; big: boolean }[] = [];
-  private lastLot: unknown = null;
-  private seen = new Set<string>();
+  protected ripples: { x: number; y: number; start: number; big: boolean }[] = [];
+  protected lastLot: unknown = null;
+  protected seen = new Set<string>();
 
   /** 採取の畑の位置（絵があるときは背景の畑に合わせる） */
-  private get slots() {
-    return this.art ? AMBER.gathering.slots : OLD_SLOT_POS;
+  protected get slots() {
+    return this.art ? this.L.gathering.slots : OLD_SLOT_POS;
   }
 
   handle(ev: MinigameEvent, game: Minigame<unknown>) {
@@ -75,7 +85,7 @@ export class MinigameView {
     if (ev.type === 'bite') this.splash = 0.6;
     if (game instanceof FishingGame && (ev.type === 'bite' || ev.type === 'gain')) {
       const b = this.bobberPos(game);
-      this.fxs.push({ anim: '水しぶき', x: b.x, y: b.y + 2, h: AMBER.fishing.splash.h, start: this.time });
+      this.fxs.push({ anim: '水しぶき', x: b.x, y: b.y + 2, h: this.L.fishing.splash.h, start: this.time });
       this.ripples.push({ x: b.x, y: b.y + 1, start: this.time, big: ev.type === 'gain' });
       // 釣り上げ：魚が水面から跳ね上がり、弧を描いて女将の手元へ
       if (ev.type === 'gain') this.catchFx = { start: this.time, x: b.x, y: b.y, big: game.big };
@@ -84,7 +94,7 @@ export class MinigameView {
     if (ev.type === 'word' && game instanceof GatheringGame) this.pickStart = this.time;
     if (ev.type === 'word' && game instanceof HuntingGame) {
       // 当たった：獲物の位置に小さな火花
-      for (const p of game.prey) if (p.flash > 0.2) this.burst(74 + p.x * 396, 118 + p.lane * 106 - (p.kind === 'deer' ? 30 : 12), 8, 50, ['#fff7ea', '#ffd25c'], 60);
+      for (const p of game.prey) if (p.flash > 0.2) this.burst(this.preyPos(p).x, this.preyPos(p).y - (p.kind === 'deer' ? 30 : 12), 8, 50, ['#fff7ea', '#ffd25c'], 60);
     }
     if (ev.type === 'gain' && game instanceof HuntingGame) {
       const p = this.anchor(game, ev);
@@ -113,7 +123,7 @@ export class MinigameView {
           const leaf = ev.ingredient === 'veg' ? ['#7fd06a', '#ffb45a', '#fff0a8'] : ['#e85a4a', '#f3dcb0', '#fff0a8'];
           this.burst(slot.x, slot.y - 10, 22, 80, leaf, 110);
           this.rings.push({ x: slot.x, y: slot.y - 10, start: this.time, col: '#fff0a8', size: 34 });
-          const b = AMBER.gathering.basket;
+          const b = this.L.gathering.basket;
           this.flyers.push({ icon: ICON_INDEX[ev.ingredient], x0: slot.x, y0: slot.y - 14, x1: b.x, y1: b.y - 12, start: this.time });
         } else {
           // 毒きのこ：紫の煙がもわっと広がる
@@ -124,8 +134,8 @@ export class MinigameView {
     }
     if (game instanceof TradingGame && ev.type === 'gain' && this.art) {
       // 落札：品物の札から金色の粒が弾ける
-      this.burst(LW / 2, 118, 30, 110, ['#ffd25c', '#fff0a8', '#ffb45a'], 120);
-      this.rings.push({ x: LW / 2, y: 118, start: this.time, col: '#ffd25c', size: 60 });
+      this.burst(this.lotAt.x, this.lotAt.y, 30, 110, ['#ffd25c', '#fff0a8', '#ffb45a'], 120);
+      this.rings.push({ x: this.lotAt.x, y: this.lotAt.y, start: this.time, col: '#ffd25c', size: 60 });
     }
     // 釣りは札の上の一言に釣果をまとめ、別の場所に数字を出さない
     if ((ev.type === 'gain' || ev.type === 'loss') && !(game instanceof FishingGame)) {
@@ -146,7 +156,7 @@ export class MinigameView {
   }
 
   /** 粒を飛び散らせる。g は重力（負なら上へ漂う） */
-  private burst(x: number, y: number, n: number, speed: number, cols: string[], g: number, size = 1.6) {
+  protected burst(x: number, y: number, n: number, speed: number, cols: string[], g: number, size = 1.6) {
     for (let i = 0; i < n; i++) {
       const ang = Math.random() * Math.PI * 2;
       const v = speed * (0.4 + Math.random() * 0.8);
@@ -155,18 +165,18 @@ export class MinigameView {
     if (this.bursts.length > 400) this.bursts.splice(0, this.bursts.length - 400);
   }
 
-  private shake(time: number, amp: number) {
+  protected shake(time: number, amp: number) {
     this.shakeT = Math.max(this.shakeT, time);
     this.shakeAmp = Math.max(this.shakeT > 0 ? this.shakeAmp : 0, amp);
   }
 
-  private flash(time: number, col: string) {
+  protected flash(time: number, col: string) {
     this.flashT = time;
     this.flashCol = col;
   }
 
   /** 粒・光の輪・飛んでいく素材を描く */
-  private drawBursts(sc: Screen) {
+  protected drawBursts(sc: Screen) {
     for (const r of this.rings) {
       const age = (this.time - r.start) / 0.6;
       sc.radialGlow(r.x, r.y, r.size * (0.3 + age), r.col, 0.5 * (1 - age), 0.7);
@@ -186,10 +196,10 @@ export class MinigameView {
     }
   }
 
-  private anchor(game: Minigame<unknown>, ev: { x: number; y: number }) {
-    if (game instanceof HuntingGame) return { x: 74 + ev.x * 396, y: 118 + ev.y * 106 - 24 };
+  protected anchor(game: Minigame<unknown>, ev: { x: number; y: number }) {
+    if (game instanceof HuntingGame) { const p = this.preyPos({ x: ev.x, lane: ev.y }); return { x: p.x, y: p.y - 24 }; }
     if (game instanceof GatheringGame) return { x: this.slots[ev.x]?.x ?? 240, y: (this.slots[ev.x]?.y ?? 150) - (this.art ? 68 : 40) };
-    if (game instanceof TradingGame) return this.art ? { x: AMBER.trading.master.x - 54, y: AMBER.trading.master.y - 64 } : { x: 100, y: 150 };
+    if (game instanceof TradingGame) return this.art ? { x: this.L.trading.master.x - 54, y: this.L.trading.master.y - 64 } : { x: 100, y: 150 };
     return { x: 120, y: 120 };
   }
 
@@ -205,7 +215,7 @@ export class MinigameView {
     const c = this.catchFx;
     if (c && !c.landed && this.time - c.start >= CATCH_TIME * 0.95) {
       c.landed = true;
-      const hand = { x: AMBER.fishing.wife.x + 14, y: AMBER.fishing.wife.y - 30 };
+      const hand = { x: this.L.fishing.wife.x + 14, y: this.L.fishing.wife.y - 30 };
       if (c.big) {
         this.shake(0.35, 2.5);
         this.flash(0.18, '#fff4d6');
@@ -242,7 +252,7 @@ export class MinigameView {
     }
   }
 
-  private drawInner(sc: Screen, game: Minigame<unknown>, shop: Shop, t: number, canReturn: boolean) {
+  protected drawInner(sc: Screen, game: Minigame<unknown>, shop: Shop, t: number, canReturn: boolean) {
     const g = sc.g;
     const e = sc.ext;
     const art = this.art;
@@ -297,7 +307,7 @@ export class MinigameView {
     }
   }
 
-  private drawHud(sc: Screen, game: Minigame<unknown>, shop: Shop) {
+  protected drawHud(sc: Screen, game: Minigame<unknown>, shop: Shop) {
     const trip = TRIPS.find((x) => x.id === game.kind)!;
     const col = TRIP_COLOR[trip.id];
     const e = sc.ext;
@@ -342,7 +352,7 @@ export class MinigameView {
   }
 
   /** 中央の大きな語句 */
-  private bigWord(sc: Screen, text: string, kana: string, game: Minigame<unknown>, y: number, col: Color) {
+  protected bigWord(sc: Screen, text: string, kana: string, game: Minigame<unknown>, y: number, col: Color) {
     const live = game.input.active[0];
     const m = live?.matcher ?? new RomajiMatcher(kana);
     const w = Math.max(180, sc.W(text, 20) + 50, sc.W(m.typed + m.remaining, 13) + 40);
@@ -350,7 +360,7 @@ export class MinigameView {
     return w;
   }
 
-  private drawBigWord(sc: Screen, text: string, m: RomajiMatcher, live: boolean, y: number, w: number, col: Color) {
+  protected drawBigWord(sc: Screen, text: string, m: RomajiMatcher, live: boolean, y: number, w: number, col: Color) {
     if (live) sc.glow(LW / 2 - w / 2, y, w, 52);
     sc.panel(LW / 2 - w / 2, y, w, 52, 'rgba(42,27,38,0.95)', live ? C.gold : col);
     sc.TB(text, LW / 2, y + 5, 20, C.w, 'center');
@@ -359,7 +369,7 @@ export class MinigameView {
 
   // ---------- つり：あわせて、巻き上げる ----------
 
-  private drawFishingBg(g: G, e: Ext, game: FishingGame, ph: number, t: number) {
+  protected drawFishingBg(g: G, e: Ext, game: FishingGame, ph: number, t: number) {
     const R = pen(g);
     const sky = SKY[ph];
     for (let y = e.y0; y < 130; y++) R(e.x0, y, e.w, 1, mix(sky[0], sky[1], Math.max(0, y) / 130));
@@ -408,7 +418,7 @@ export class MinigameView {
    * 釣り：必要な情報はすべて言葉の札の縁に付ける。
    * 上の縁に「あわせ」「巻き上げ」と大物の印、下の縁にあわせの残り時間か糸の傷み。
    */
-  private drawFishingUi(sc: Screen, game: FishingGame) {
+  protected drawFishingUi(sc: Screen, game: FishingGame) {
     if (!game.word || (game.phase !== 'hook' && game.phase !== 'land' && game.phase !== 'reel')) return;
     const y = 112;
     const reel = game.phase === 'reel';
@@ -444,7 +454,7 @@ export class MinigameView {
   }
 
   /** 札の縁に付ける小さな見出し */
-  private tag(sc: Screen, text: string, x: number, y: number, fill: Color, ink: Color) {
+  protected tag(sc: Screen, text: string, x: number, y: number, fill: Color, ink: Color) {
     const w = sc.W(text, 8) + 8;
     sc.panel(x, y, w, 12, fill, C.ink);
     sc.T(text, x + w / 2, y + 2, 8, ink, 'center');
@@ -453,7 +463,7 @@ export class MinigameView {
 
   // ---------- かり ----------
 
-  private drawHuntingBg(g: G, e: Ext, game: HuntingGame, t: number) {
+  protected drawHuntingBg(g: G, e: Ext, game: HuntingGame, t: number) {
     const R = pen(g);
     for (let y = e.y0; y < 110; y++) R(e.x0, y, e.w, 1, mix('#3a2a55', '#ea8f58', Math.max(0, y) / 110));
     R(e.x0, 80, e.w, 8, '#5a3a55'); R(e.x0, 88, e.w, 2, '#2a1b26');
@@ -470,7 +480,7 @@ export class MinigameView {
     g.drawImage(m, 6, 150, m.width * 2, m.height * 2);
     R(36, 172, 30, 3, C.gray2); R(62, 171, 6, 2, C.gray);
     for (const p of [...game.prey].sort((a, b) => a.lane - b.lane)) {
-      const pos = preyPos(p);
+      const pos = this.preyPos(p);
       const frame = Math.floor(t * 8) % 2;
       const img = p.kind === 'deer' ? DEER[frame] : RABBIT[frame];
       if (p.flash > 0 && Math.floor(p.flash * 30) % 2 === 0) continue;
@@ -485,13 +495,13 @@ export class MinigameView {
     }
   }
 
-  private drawHuntingUi(sc: Screen, game: HuntingGame) {
+  protected drawHuntingUi(sc: Screen, game: HuntingGame) {
     const active = game.input.active;
     // 他の獲物との重なりで上へ積み上げない。小物は頭上、大物は頭の横へ追従する。
     // 大物の札を先に、小物は左から順に置き、重なる札はずらす（大物の札は動かさない）
     const preys = [...game.prey].sort((a, b) => (a.kind === 'deer' ? 0 : 1) - (b.kind === 'deer' ? 0 : 1) || a.x - b.x);
     const plans = preys.map((p) => {
-      const pos = preyPos(p);
+      const pos = this.preyPos(p);
       const live = active.find((l) => l.target.id === p.id);
       const dim = game.input.typed.length > 0 && !live;
       const m = live?.matcher ?? new RomajiMatcher(p.word.kana);
@@ -541,7 +551,7 @@ export class MinigameView {
 
   // ---------- さいしゅ ----------
 
-  private drawGatheringBg(g: G, e: Ext, game: GatheringGame) {
+  protected drawGatheringBg(g: G, e: Ext, game: GatheringGame) {
     const R = pen(g);
     R(e.x0, e.y0, e.w, 96 - e.y0, '#cfe8d4');
     for (let x = Math.floor(e.x0 / 40) * 40; x < e.x1; x += 40) R(x, e.y0, 2, 96 - e.y0, '#9ac0a4');
@@ -564,7 +574,7 @@ export class MinigameView {
     }
   }
 
-  private drawGatheringUi(sc: Screen, game: GatheringGame) {
+  protected drawGatheringUi(sc: Screen, game: GatheringGame) {
     const active = game.input.active;
     for (const s of game.sprouts as Sprout[]) {
       const pos = this.slots[s.slot];
@@ -575,7 +585,7 @@ export class MinigameView {
       const label = (bad ? '☠ ' : '') + s.word.text + (bad ? '' : ` ×${procurementReward('gathering', rewardKeys(s.word.kana), false, game.difficulty.id)}`);
       const w = Math.max(92, sc.W(m.typed + m.remaining, 10) + 12, sc.W(label, 11) + 12);
       // 絵があるときは芽のすぐ上に置き、前の列の芽を隠さない
-      const top = pos.y - (this.art ? AMBER.gathering.sprout.size + 31 : 70);
+      const top = pos.y - (this.art ? this.L.gathering.sprout.size + 31 : 70);
       if (live) sc.glow(pos.x - w / 2, top, w, 30);
       sc.panel(pos.x - w / 2, top, w, 30, live ? '#4a2c3c' : bad ? '#3a1e48' : '#241820', live ? C.gold : dim ? '#5a4a40' : bad ? C.purple : C.green);
       sc.T(label, pos.x, top + 2, 11, dim ? '#a89a90' : bad ? '#e0c8ff' : C.w, 'center');
@@ -587,7 +597,7 @@ export class MinigameView {
 
   // ---------- しいれ：早い者勝ちの競り ----------
 
-  private drawTradingBg(g: G, e: Ext, game: TradingGame, t: number) {
+  protected drawTradingBg(g: G, e: Ext, game: TradingGame, t: number) {
     const R = pen(g);
     for (let y = e.y0; y < 120; y++) R(e.x0, y, e.w, 1, mix('#f6c27a', '#fbe8c0', Math.max(0, y) / 120));
     R(420, 26, 18, 18, '#fff3c0');
@@ -615,7 +625,7 @@ export class MinigameView {
     void t;
   }
 
-  private drawTradingUi(sc: Screen, game: TradingGame) {
+  protected drawTradingUi(sc: Screen, game: TradingGame) {
     const lot = game.lot;
     // 待ち時間（取られた直後）は、次の品物だけを札の位置に見せる
     if (lot.outcome !== 'open') {
@@ -646,7 +656,7 @@ export class MinigameView {
   }
 
   /** 次の品物の小さな札。align は x を左端にするか中央にするか */
-  private drawNextLot(sc: Screen, game: TradingGame, x: number, y: number, align: 'left' | 'center' | 'right') {
+  protected drawNextLot(sc: Screen, game: TradingGame, x: number, y: number, align: 'left' | 'center' | 'right') {
     const nx = game.next;
     const label = 'つぎ';
     const name = nx.word.text;
@@ -664,8 +674,8 @@ export class MinigameView {
   // ---------- 画像素材（A案）で描く ----------
 
   /** つり：浮きの位置（水面）。巻き上げるほど手前へ寄る。動きはコマ単位で切り替える */
-  private bobberPos(game: FishingGame) {
-    const L = AMBER.fishing.bobber;
+  protected bobberPos(game: FishingGame) {
+    const L = this.L.fishing.bobber;
     let x = L.x;
     if (game.phase === 'reel') x = L.x - 12 - (1 - game.wordsLeft / (game.big ? FISHING.bigWords : 1)) * 60;
     const step = Math.floor(this.time * 8) % 2;
@@ -673,8 +683,8 @@ export class MinigameView {
     return { x, y: L.y + dip };
   }
 
-  private drawFishingArt(sc: Screen, art: Art, game: FishingGame) {
-    const L = AMBER.fishing;
+  protected drawFishingArt(sc: Screen, art: Art, game: FishingGame) {
+    const L = this.L.fishing;
     const t = this.time;
     const b = this.bobberPos(game);
     // 波紋：あたり・釣り上げのたびに、楕円の輪が広がって消える。巻き上げ中は小さな輪が続く
@@ -749,7 +759,7 @@ export class MinigameView {
   }
 
   /** 釣り糸：細い点を連ねて描く。sag はたるみ */
-  private line(sc: Screen, x0: number, y0: number, x1: number, y1: number, sag: number) {
+  protected line(sc: Screen, x0: number, y0: number, x1: number, y1: number, sag: number) {
     const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 1.2);
     for (let i = 0; i <= n; i++) {
       const p = i / n;
@@ -758,7 +768,7 @@ export class MinigameView {
   }
 
   /** 水中の魚影：胴の楕円と尾びれ（左向き＝岸の方へ泳ぐ） */
-  private fishShadow(sc: Screen, x: number, y: number, len: number) {
+  protected fishShadow(sc: Screen, x: number, y: number, len: number) {
     const hgt = len * 0.32;
     for (let r = -hgt; r <= hgt; r += 0.8) {
       const w = len * Math.sqrt(Math.max(0, 1 - (r / hgt) ** 2));
@@ -770,8 +780,8 @@ export class MinigameView {
     }
   }
 
-  private drawHuntingArt(sc: Screen, art: Art, game: HuntingGame) {
-    const L = AMBER.hunting;
+  protected drawHuntingArt(sc: Screen, art: Art, game: HuntingGame) {
+    const L = this.L.hunting;
     const t = this.time;
     const kMaster = art.scaleFor('props-actions', 4, L.master.h);
     sc.PR(L.master.x - 13, L.master.y - 1, 26, 3, '#2a1520', 0.28);
@@ -782,7 +792,7 @@ export class MinigameView {
     const kRabbit = art.scaleFor('wildlife', 0, L.rabbit.h);
     const kDeer = art.scaleFor('wildlife', 4, L.deer.h);
     for (const p of [...game.prey].sort((a, b) => a.lane - b.lane)) {
-      const pos = preyPos(p);
+      const pos = this.preyPos(p);
       if (p.flash > 0 && Math.floor(p.flash * 30) % 2 === 0) continue;
       const deer = p.kind === 'deer';
       sc.PR(pos.x - (deer ? 16 : 8), pos.y - 1.5, deer ? 32 : 16, 3, '#2a1520', 0.25);
@@ -790,8 +800,8 @@ export class MinigameView {
     }
   }
 
-  private drawGatheringArt(sc: Screen, art: Art, game: GatheringGame) {
-    const L = AMBER.gathering;
+  protected drawGatheringArt(sc: Screen, art: Art, game: GatheringGame) {
+    const L = this.L.gathering;
     const t = this.time;
     // 新しく生えた芽にきらめき
     for (const s of game.sprouts) {
@@ -817,8 +827,8 @@ export class MinigameView {
     items.forEach((ing, i) => art.drawIcon(sc, 'icons-dishes', ICON_INDEX[ing], L.basket.x - 9 + (i % 3) * 6, L.basket.y - 13 - Math.floor(i / 3) * 4, 7));
   }
 
-  private drawTradingArt(sc: Screen, art: Art, game: TradingGame) {
-    const L = AMBER.trading;
+  protected drawTradingArt(sc: Screen, art: Art, game: TradingGame) {
+    const L = this.L.trading;
     const t = this.time;
     // 新しい品物が出るたびに商人が口上を述べる（一回再生して最後のコマで止まる）
     if (game.lot !== this.lastLot) {
@@ -833,8 +843,7 @@ export class MinigameView {
     const boxes = Math.min(ale + spice, 16);
     const kc = art.scaleFor('props-actions', 10, L.crate.h);
     for (let i = 0; i < boxes; i++) {
-      const x = L.master.x - 30 - (i % 4) * 16;
-      const y = L.master.y - Math.floor(i / 4) * 13;
+      const { x, y } = this.crateAt(i);
       art.drawFrame(sc, 'props-actions', 10, x, y, kc);
       art.drawIcon(sc, 'icons-dishes', ICON_INDEX[i < ale ? 'ale' : 'spice'], x - 3, y - 10, 6);
     }

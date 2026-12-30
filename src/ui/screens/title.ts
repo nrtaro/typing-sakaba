@@ -2,11 +2,11 @@
 import { titleOf } from '../nameplate';
 import { C } from '../palette';
 import { LW } from '../screen';
-import { SEATS, ShopView } from '../shopView';
+import { SEATS } from '../shopView';
 import { FAM } from '../sprites';
 import { Shop } from '../../core/shop';
 import { Rng } from '../../core/rng';
-import { defaultRomaji } from '../../core/romaji';
+import { inputStyle } from '../../core/inputStyle';
 import { DIFFICULTIES, GAME_SUBTITLE, GAME_TITLE, PHASES, difficultyOf, rankFor } from '../../core/shopConfig';
 import type { Game } from '../game';
 import { button, drawKeyboard, drawSignboard } from './common';
@@ -17,7 +17,7 @@ export function demoStep(g: Game, dt: number) {
   if (!g.demo) {
     // 客が次々に来て、ゆっくり食べていく店にする（背景用。遊ぶときの難易度とは別）
     const shop = new Shop(new Rng(20261024), { ...difficultyOf('normal'), everyMult: 0.5, waitMult: 4 });
-    const view = new ShopView();
+    const view = g.makeView();
     view.art = g.art;
     g.demo = { shop, view, next: 0.5, rng: new Rng(99) };
     // 最初から席が埋まっている状態にしておく
@@ -44,7 +44,7 @@ export function demoTick(g: Game, dt: number) {
       .sort((a, b) => a.g!.wait - b.g!.wait)[0];
     if (waiting) {
       shop.input.reset();
-      for (const c of defaultRomaji(waiting.g!.dish.kana)) shop.key(c);
+      for (const c of inputStyle.keys(waiting.g!.dish.kana)) shop.key(c);
       shop.input.reset();
     }
   }

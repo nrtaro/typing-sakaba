@@ -1,0 +1,45 @@
+// 縦画面用の描画面。基準の幅は240（PC版は480）。高さは、置かれた枠に合わせて変わる。
+// 下端（手前のテーブル）をそろえ、背の高い画面ほど上（天井側）が広く見える。
+import { Screen } from '../ui/screen';
+
+/** 店内の基準の幅と、これより低くは切らない高さ（手前の卓〜おやじの頭） */
+export const MW = 240;
+export const MIN_H = 206;
+/** 店内の下端（手前の机の足元の少し下） */
+export const FLOOR_BOTTOM = 290;
+/** 横に広げる上限（これより広い枠では左右に陰を付ける） */
+const MAX_W = 420;
+
+export class PortraitScreen extends Screen {
+  /** 見えている範囲の上端（基準の座標） */
+  top = 0;
+  /** 下のボタンやキーで隠れる高さ（CSS の px）。その分だけ店内を上げる */
+  under = 0;
+
+  setUnder(px: number) {
+    if (Math.abs(px - this.under) < 1) return;
+    this.under = px;
+    this.fit();
+  }
+
+  override fit() {
+    const box = this.canvas.parentElement?.getBoundingClientRect();
+    const dpr = Math.min(3, window.devicePixelRatio || 1);
+    const cw = Math.max(1, Math.round((box?.width || window.innerWidth) * dpr));
+    const ch = Math.max(1, Math.round((box?.height || window.innerHeight) * dpr));
+    if (this.canvas.width !== cw) this.canvas.width = cw;
+    if (this.canvas.height !== ch) this.canvas.height = ch;
+    this.S = Math.min(cw / MW, ch / MIN_H);
+    this.vw = Math.min(MAX_W, cw / this.S);
+    this.vh = ch / this.S;
+    this.DX = (this.vw - MW) / 2;
+    // 高さに余裕があれば、手前の床も少し見せる
+    const hidden = Math.min(this.vh * 0.6, (this.under * dpr) / this.S);
+    const bottom = FLOOR_BOTTOM + Math.max(0, Math.min(14, (this.vh - hidden - 260) * 0.4)) + hidden;
+    this.top = bottom - this.vh;
+    this.DY = -this.top;
+    this.OX = Math.round((cw - this.vw * this.S) / 2);
+    this.OY = 0;
+    this.version++;
+  }
+}

@@ -35,7 +35,7 @@ export function flickPlay(seed: number, diff: DifficultyId, rules: DayRules, p: 
     if (wait > 0 || s.finished) continue;
     const loose = diff === 'easy';
     const start = (kana: string) => {
-      s.input(new FlickMatcher(kana, loose).remaining[0]);
+      s.input(new FlickMatcher(kana, loose).strokes[0]);
       wait = 1 / p.sps;
     };
     const go = (rest: string) => {
@@ -44,7 +44,7 @@ export function flickPlay(seed: number, diff: DifficultyId, rules: DayRules, p: 
       const input = (s.trip ? s.trip.game : s.shop).input;
       if (!input.active.length) wait += p.think;
     };
-    const rest = (m: unknown) => (m as FlickMatcher).remaining;
+    const rest = (m: unknown) => (m as FlickMatcher).strokes;
     if (s.trip) {
       if (s.trip.phase !== 'game') { wait = 0.1; continue; }
       const g = s.trip.game;

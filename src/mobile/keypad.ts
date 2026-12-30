@@ -16,7 +16,8 @@ export class Keypad {
   readonly el = document.createElement('div');
   private readonly touches = new Map<number, Touch>();
   private readonly pop = document.createElement('div');
-  private readonly mod: HTMLElement;
+  private readonly keys: { el: HTMLElement; chars: string[] }[] = [];
+  private guided = '';
 
   constructor(private readonly on: KeypadHandlers) {
     this.el.className = 'pad';
@@ -25,10 +26,12 @@ export class Keypad {
     const kana = (i: number) => this.button(KEYS[i], KEYS[i][0] === MOD ? '小゛゜' : KEYS[i][0]);
     const back = this.command('⌫', '1文字消す', () => on.onBack());
     const clear = this.command('全消し', '打ちかけを全部消す', () => on.onClear());
-    this.mod = kana(9);
-    this.mod.classList.add('mod');
+    const mod = kana(9);
+    mod.classList.add('mod');
+    back.classList.add('tall');
     clear.classList.add('tall');
-    this.el.append(kana(0), kana(1), kana(2), back, kana(3), kana(4), kana(5), clear, kana(6), kana(7), kana(8), this.mod, kana(10), document.createElement('i'), this.pop);
+    // 「ー」は料理名によく出るので、1回押すだけのキーも置く（わ行の右はじきでも打てる）
+    this.el.append(kana(0), kana(1), kana(2), back, kana(3), kana(4), kana(5), kana(6), kana(7), kana(8), clear, mod, kana(10), this.button(['ー'], 'ー'), this.pop);
     this.el.addEventListener('pointermove', (e) => this.move(e));
     this.el.addEventListener('pointerup', (e) => { this.move(e); this.commit(e.pointerId); });
     this.el.addEventListener('pointercancel', (e) => this.drop(e.pointerId));
@@ -37,9 +40,20 @@ export class Keypad {
     this.el.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
   }
 
-  /** 「小゛゜」を押す番だと知らせる */
-  hintMod(on: boolean) {
-    this.mod.classList.toggle('hint', on);
+  /** 次に打つ字のキーを光らせ、はじく向きを示す。show が false なら何も出さない */
+  guide(key: string | null, show = false) {
+    const want = key && show ? key : '';
+    if (want === this.guided) return;
+    this.guided = want;
+    let found = false;
+    // 「ー」は専用のキーを優先して案内する
+    for (const k of [...this.keys].reverse()) {
+      const d = found || !want ? -1 : k.chars.indexOf(want);
+      if (d >= 0) found = true;
+      k.el.classList.toggle('hint', d >= 0);
+      if (d >= 0) k.el.dataset.dir = String(d);
+      else delete k.el.dataset.dir;
+    }
   }
 
   private button(chars: string[], label: string) {
@@ -47,6 +61,7 @@ export class Keypad {
     b.className = 'key';
     b.setAttribute('role', 'button');
     b.dataset.key = chars[0];
+    this.keys.push({ el: b, chars });
     b.innerHTML = `<b>${label}</b>${chars.slice(1).map((c, i) => `<s class="d${i + 1}">${c}</s>`).join('')}`;
     b.addEventListener('pointerdown', (e) => {
       e.preventDefault();
@@ -55,7 +70,7 @@ export class Keypad {
       b.setPointerCapture(e.pointerId);
       this.touches.set(e.pointerId, { btn: b, chars, x: e.clientX, y: e.clientY, dir: 0 });
       b.classList.add('on');
-      this.show(b, chars[0]);
+      this.show(b, chars[0] === MOD ? '' : chars[0]);
     });
     return b;
   }
@@ -95,6 +110,11 @@ export class Keypad {
     this.touches.get(id)?.btn.classList.remove('on');
     this.touches.delete(id);
     if (!this.touches.size) this.pop.hidden = true;
+  }
+
+  /** 押しかけの指をすべて忘れる（一時停止・画面の切り替え） */
+  release() {
+    for (const id of [...this.touches.keys()]) this.drop(id);
   }
 
   /** 指で隠れないよう、キーの上に今の文字を大きく出す */

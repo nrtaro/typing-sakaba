@@ -91,7 +91,7 @@ export type PlayMode = 'normal' | 'daily';
 
 const TYPABLE = /^[a-z\-]$/;
 
-function localStore() {
+export function localStore() {
   try {
     return window.localStorage;
   } catch {
@@ -115,7 +115,7 @@ export interface DailyPlay {
 /** ゲーム全体：画面の切り替え・入力・時間の進行 */
 export class Game {
   readonly sc: Screen;
-  readonly store = new SaveStore(localStore(), new URLSearchParams(location.search).get('slot') ?? '');
+  readonly store = this.makeStore(new URLSearchParams(location.search).get('slot') ?? '');
   settings = this.store.loadSettings();
   readonly sound = new Sound(this.settings);
   mode: Mode = 'title';
@@ -126,9 +126,9 @@ export class Game {
   get shop(): Shop | null { return this.session?.shop ?? null; }
   get trip(): SessionTrip | null { return this.session?.trip ?? null; }
   /** 画面の時計の端数（1/60秒に満たない分を次のコマへ持ち越す） */
-  private acc = 0;
-  view = new ShopView();
-  tripView = new MinigameView();
+  protected acc = 0;
+  view = this.makeView();
+  tripView = this.makeTripView();
   /** マウスを乗せると出る説明（繁盛記の方針の判子など） */
   readonly hover = new Hover();
   /** 繁盛記（方針を選んで店を育てる四日間）の進行と画面 */
@@ -152,7 +152,7 @@ export class Game {
   /** この営業の一意なIDと、開店時に確定した JST の日付（記録・実績に使う） */
   playId = '';
   openDate = '';
-  readonly ranking = new RankingClient();
+  readonly ranking = this.makeRanking();
   board: { key: string; state: 'loading' | 'ready' | 'error'; value: DailyBoard | null } | null = null;
   submission: { state: 'idle' | 'sending' | 'sent' | 'error'; receipt: RankReceipt | null; message: string } = { state: 'idle', receipt: null, message: '' };
   nameEntry: ReturnType<typeof openRankingName> | null = null;
@@ -204,7 +204,7 @@ export class Game {
   /** 通常営業：この営業の10秒ごとの売上（自己ベストになったら一緒に残す） */
   pace: number[] = [];
   /** 比べる自己ベスト（ひがわり・れんしゅう・繁盛記、まだベストがないときは null） */
-  private paceBest: DayRecord | null = null;
+  protected paceBest: DayRecord | null = null;
   /** 「開店！」を見せている残り時間 */
   goShown = 0;
   /** 音量を変えたときの表示の残り時間 */
@@ -212,7 +212,7 @@ export class Game {
 
   constructor(canvas: HTMLCanvasElement) {
     this.applyKeyVoice();
-    this.sc = new Screen(canvas);
+    this.sc = this.makeScreen(canvas);
     Art.load((done, total) => { this.artProgress = done / total; })
       .then((art) => {
         this.art = art;
@@ -247,6 +247,14 @@ export class Game {
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.autoPause(); });
     requestAnimationFrame((now) => this.frame(now));
   }
+
+  // ---------- 作り方の差し込み口（スマホ版の MobileGame が差し替える） ----------
+
+  protected makeStore(slot: string) { return new SaveStore(localStore(), slot); }
+  protected makeRanking() { return new RankingClient(); }
+  protected makeScreen(canvas: HTMLCanvasElement) { return new Screen(canvas); }
+  makeView() { return new ShopView(); }
+  makeTripView() { return new MinigameView(); }
 
   // ---------- メニュー（打って選ぶ） ----------
 
@@ -407,7 +415,7 @@ export class Game {
     this.seed = (this.seed * 1103515245 + 12345) >>> 0;
     this.session = new PlaySession(this.seed, difficultyOf('easy'), NORMAL_RULES);
     this.tutorial = setupTutorial(this.session, entry);
-    this.view = new ShopView();
+    this.view = this.makeView();
     this.view.art = this.art;
     this.paused = false;
     this.mode = 'play';
@@ -866,7 +874,7 @@ export class Game {
     this.sound.miss();
   }
 
-  private openDialogue(i: number) {
+  openDialogue(i: number) {
     const v = this.recordsView!;
     v.reading = i;
     v.scroll = 0;
@@ -1097,7 +1105,7 @@ export class Game {
     // 記録・実績：この営業のIDと営業日（0時を越えて閉店しても、開店した日で数える）
     this.playId = crypto.randomUUID();
     this.openDate = this.daily?.date ?? jstDate();
-    this.view = new ShopView();
+    this.view = this.makeView();
     this.view.art = this.art;
     this.paused = false;
     this.mode = 'play';
@@ -1121,7 +1129,7 @@ export class Game {
     this.session = new PlaySession(plan.seed, plan.difficulty, plan.rules, null, plan.mods);
     this.playId = crypto.randomUUID();
     this.openDate = jstDate();
-    this.view = new ShopView();
+    this.view = this.makeView();
     this.view.art = this.art;
     this.view.run = hud;
     this.paused = false;
@@ -1457,7 +1465,7 @@ export class Game {
         case 'banquet': this.sound.bell(); break;
         case 'refill': this.sound.select(); break;
         case 'tripStart':
-          this.tripView = new MinigameView();
+          this.tripView = this.makeTripView();
           this.tripView.art = this.art;
           if (this.art) void this.art.ensureTrip(ev.trip.id).catch(() => { this.tripView.art = null; });
           this.sound.tripStart();
@@ -1512,7 +1520,7 @@ export class Game {
   // ---------- 描画 ----------
 
   /** タイトル画面の右下の「利用規約・プライバシー」（HTML の小さな文字） */
-  private legalLink: HTMLElement | null | undefined;
+  protected legalLink: HTMLElement | null | undefined;
 
   draw() {
     this.hover.begin();
@@ -1520,7 +1528,7 @@ export class Game {
     this.hover.draw(this.sc);
   }
 
-  private drawScene() {
+  protected drawScene() {
     const sc = this.sc;
     // タイトル画面のときだけ見せる（遊んでいる間は画面に重ねない）
     if (this.legalLink === undefined) this.legalLink = typeof document !== 'undefined' ? document.getElementById('legal-link') : null;

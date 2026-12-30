@@ -40,8 +40,8 @@ const NOTICE_TIME = 4;
 /** 最終結果：ご祝儀が数え上がる秒数／格上げののれんが下りきる秒数 */
 const GIFT_COUNT = 0.6;
 const RANK_DROP = 0.5;
-const KIND_NAME: Record<Item['kind'], string> = { front: '二つ名（前）', back: '二つ名（後ろ）', plate: 'プレート', sound: '打鍵音', sticker: 'シール' };
-const BOOK_TABS = ['実績とごほうび', '型とかけ合わせ', '方針', 'おまけと試練'] as const;
+export const RUN_KIND_NAME: Record<Item['kind'], string> = { front: '二つ名（前）', back: '二つ名（後ろ）', plate: 'プレート', sound: '打鍵音', sticker: 'シール' };
+export const BOOK_TABS = ['実績とごほうび', '型とかけ合わせ', '方針', 'おまけと試練'] as const;
 const ease = (v: number) => 1 - Math.pow(1 - Math.max(0, Math.min(1, v)), 3);
 const yen = (n: number) => `${Math.round(n).toLocaleString()}円`;
 /** 負けた日の原因：素材切れで止まった秒数・怒って帰った客・ミス率 */
@@ -116,9 +116,9 @@ export class RunUI {
   resumeIn = 0;
   outcome: (DayOutcome & { achievements: string[]; coins: number; yen: BuildStats['yen']; help?: DayHelp; resumed?: boolean }) | null = null;
   book = { tab: 0, sel: 0, from: 'hub' as RunScreen, note: '' };
-  private fxDone = { stamp: false, tick: 0, reward: false, gift: false, rank: false };
+  fxDone = { stamp: false, tick: 0, reward: false, gift: false, rank: false };
   /** 入口を開いたときに、さかのぼって届いた飾りの知らせ */
-  private notice: { ids: string[]; at: number } | null = null;
+  notice: { ids: string[]; at: number } | null = null;
   /** 入口でのれんを選び直した時刻（数字を少し弾ませる） */
   private pickedAt = -10;
   /** 負けた日に、やり直すか店じまいするかを選んでいる間の、その日の数字 */
@@ -141,7 +141,7 @@ export class RunUI {
 
   saving = false;
   saveNote = '';
-  private retrySave: (() => void) | null = null;
+  retrySave: (() => void) | null = null;
 
   private save(next: (result: { coins: number; achievements: string[] }) => void, reward?: RunReward) {
     if (this.saving) return;
@@ -413,7 +413,7 @@ export class RunUI {
     this.save(() => { this.g.sound.bell(); this.openPick(0, false); });
   }
 
-  private openBook() {
+  openBook() {
     this.book = { tab: 0, sel: 0, from: this.screen === 'end' ? 'end' : 'hub', note: '' };
     this.g.refreshCollection();
     this.go('book');
@@ -490,7 +490,7 @@ export class RunUI {
   }
 
   /** 日の結果・最終結果の演出が終わるまでの残り時間の基準（演出中でなければ null） */
-  private resultReady(): number | null {
+  resultReady(): number | null {
     if (this.screen !== 'day' && this.screen !== 'end' && this.screen !== 'lost') return null;
     if (this.screen !== 'lost' && this.outcome?.resumed) return null;
     const ready = this.screen === 'day' ? RESULT_DAY_READY : this.screen === 'lost' ? RESULT_LOST_READY : RESULT_END_READY;
@@ -542,7 +542,7 @@ export class RunUI {
   }
 
   /** 入口でのれんを選ぶ：←→で1枚ずつ、↑でいちばん上、↓で1枚目（挑戦の途中は選べない） */
-  private pickKey(k: string): boolean {
+  pickKey(k: string): boolean {
     const m = this.meta;
     if (this.run || this.saving || this.retrySave || m.loop <= 1) return false;
     const to = k === 'ArrowLeft' ? m.pick - 1 : k === 'ArrowRight' ? m.pick + 1 : k === 'ArrowUp' ? m.loop : k === 'ArrowDown' ? 1 : null;
@@ -557,7 +557,7 @@ export class RunUI {
   }
 
   /** 実績のごほうびを付ける（打鍵音はその場で鳴らす）。まだ手に入れていなければ知らせる */
-  private equipReward(achievementId: string) {
+  equipReward(achievementId: string) {
     const g = this.g;
     const it = achievementItem(achievementId);
     const b = this.book;
@@ -970,7 +970,7 @@ export class RunUI {
       sc.panel(x, yy, w, 17, '#3a2410', C.gold3, a);
       const left = `実績「${ach.title}」`;
       sc.T(left, x + 5, yy + 4, sc.fitSize(left, 8, w * 0.42, 6), '#fff0b0', 'left', a);
-      const right = it ? `${KIND_NAME[it.kind]}「${it.name.replace(/（.*）/, '')}」` : '';
+      const right = it ? `${RUN_KIND_NAME[it.kind]}「${it.name.replace(/（.*）/, '')}」` : '';
       if (it) sc.T(right, x + w - 5, yy + 4, sc.fitSize(right, 8, w * 0.55 - 8, 6), C.w, 'right', a);
       this.tip(sc, x, yy, w, 17, { title: left, col: C.gold3, lines: [{ t: ach.condition, col: C.w }, ...(it ? [{ t: `ごほうび：${right}。ずかんから付けられ、ふだんの営業でも使える` }] : [])] });
     });
@@ -1258,7 +1258,7 @@ export class RunUI {
   }
 
   /** 次に試すことの一言 */
-  private hint(cleared: boolean, owned: Owned[], pairs: string[]): string {
+  hint(cleared: boolean, owned: Owned[], pairs: string[]): string {
     if (cleared) return 'ちがう主力でも、クリアを狙ってみよう';
     const has = (p: PolicyId) => owned.some((o) => o.id === p);
     const available = availablePolicies(this.meta);
@@ -1306,7 +1306,7 @@ export class RunUI {
       sc.T(a.title, X, 60, 11, C.gold3);
       this.para(sc, a.condition, X, 78, 8.5, W, C.w);
       if (it) {
-        sc.T(`ごほうび：限定の${KIND_NAME[it.kind]} ☆${it.star}`, X, 106, 8, '#ffe9b4');
+        sc.T(`ごほうび：限定の${RUN_KIND_NAME[it.kind]} ☆${it.star}`, X, 106, 8, '#ffe9b4');
         sc.panel(X, 118, W, 44, '#211712', got ? C.gold3 : '#5a3a1c');
         const name = g.settings.rankingName || 'あなた';
         const eq = g.collection?.equip;

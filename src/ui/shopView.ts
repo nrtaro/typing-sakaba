@@ -12,6 +12,7 @@ import type { Art } from './amber/art';
 import { animLength, walkFrame } from './amber/manifest';
 import { entryPose, WALK_SPEED } from '../core/tavernNavigation';
 import { AMBER, ICON_INDEX, ORDER_CARD, TAVERN_SEATS, dishIcon } from './amber/layout';
+import { TAVERN_AISLE, TAVERN_DOOR as DOOR, TAVERN_ENTRY_X } from '../core/tavernNavigation';
 import { RomajiMatcher } from '../core/romaji';
 import { policyTip, type Hover } from './hover';
 import { setOf } from '../core/build';
@@ -27,7 +28,6 @@ export const SEATS = TAVERN_SEATS;
 export const URGENT = 0.22;
 /** 閉店前の緊張を高める秒数 */
 export const FINAL_SECONDS = 10;
-const DOOR = { x: 452, y: 202 };
 
 
 interface Exit { look: number; x: number; y: number; start: number; distance: number; path: { x: number; y: number }[] }
@@ -139,6 +139,13 @@ const CHAIN_COL = FAMILY_COLOR.chain;
 
 /** 営業画面の見た目の状態（演出用。ゲームの計算には影響しない） */
 export class ShopView {
+  /** 店内の幅（紙吹雪・知らせの位置） */
+  protected width = LW;
+  /** 家族のひとことを Canvas に描くか（スマホ版は DOM に出す） */
+  protected canvasBanner = true;
+  /** 掛け声・まとめ出し・かけ合わせの知らせを出す所の中心 */
+  protected notes = { x: 105, callout: 123, chain: 145, pair: 92 };
+
   /** 画像素材（読み込めなかったときは null で、コードで描く絵を使う） */
   art: Art | null = null;
   /** この画面の時計。一時停止中は進まない（update が呼ばれない）ので、アニメーションも止まる */
@@ -149,7 +156,7 @@ export class ShopView {
   exits: Exit[] = [];
   /** 一回再生の演出（きらめきなど） */
   fxs: Fx[] = [];
-  private prevSeats: (Guest | null)[] = [];
+  protected prevSeats: (Guest | null)[] = [];
   pops: Pop[] = [];
   sparks: Spark[] = [];
   missFlash = 0;
@@ -159,12 +166,12 @@ export class ShopView {
   comboAnchor = { x: 0, y: 0 };
   comboCount = 0;
   /** コンボの全体演出：画面の一瞬の光・揺れ・紙吹雪・中央の掛け声 */
-  private comboFlash = 0;
-  private flashPeak = 0;
-  private shakeT = 0;
-  private shakeAmp = 0;
-  private confetti: { x: number; y: number; vx: number; vy: number; t: number; life: number; col: string; spin: number }[] = [];
-  private callout: { text: string; t: number; col: string; level: number } | null = null;
+  protected comboFlash = 0;
+  protected flashPeak = 0;
+  protected shakeT = 0;
+  protected shakeAmp = 0;
+  protected confetti: { x: number; y: number; vx: number; vy: number; t: number; life: number; col: string; spin: number }[] = [];
+  protected callout: { text: string; t: number; col: string; level: number } | null = null;
   lackTrip: { id: TripId; t: number } | null = null;
   /** ノーミス営業：ミスでコンボが切れた時刻（印が割れる演出） */
   breakAt = -10;
@@ -196,15 +203,15 @@ export class ShopView {
   /** 比べている自己ベストの売上（差が小さいうちは色を付けない幅に使う） */
   paceBest = 0;
   /** まとめ出しで皿が飛ぶ線・かけ合わせの知らせ・連鎖の掛け声 */
-  private links: { from: number; to: number; t: number; delay: number }[] = [];
-  private pairNote: { name: string; t: number; set?: boolean } | null = null;
+  protected links: { from: number; to: number; t: number; delay: number }[] = [];
+  protected pairNote: { name: string; t: number; set?: boolean } | null = null;
   /** ×10以上の皿の掛け算の式（新しい1件だけ） */
   formula: { text: string; t: number } | null = null;
-  private chainNote: { count: number; total: number; t: number } | null = null;
+  protected chainNote: { count: number; total: number; t: number } | null = null;
   /** 目標を越えた瞬間に鳴らす音などを、Game が一度だけ拾う */
   goalHit = false;
 
-  private pop(slot: string, p: Pop) {
+  protected pop(slot: string, p: Pop) {
     this.pops = this.pops.filter(old => old.slot !== slot);
     this.pops.push({ ...p, slot });
   }
@@ -233,7 +240,7 @@ export class ShopView {
           }
           for (let i = 0; i < (light ? 0 : Math.round(fx.confetti * this.fxScale)); i++) {
             this.confetti.push({
-              x: Math.random() * 480, y: -10 - Math.random() * 40, vx: (Math.random() - 0.5) * 30, vy: 40 + Math.random() * 50,
+              x: Math.random() * this.width, y: -10 - Math.random() * 40, vx: (Math.random() - 0.5) * 30, vy: 40 + Math.random() * 50,
               t: 0, life: 1.6 + Math.random() * 0.8, col: CONFETTI[i % CONFETTI.length], spin: Math.random() * 6,
             });
           }
@@ -312,7 +319,7 @@ export class ShopView {
           this.say({ text: `大入り！ ${ev.secs}秒のあいだ売上アップ`, t: 1.6, col: '#ffe27a' });
           if (this.run) this.run.fired.ooiri = this.time;
           for (let i = 0; i < Math.round(30 * this.fxScale); i++) {
-            this.confetti.push({ x: Math.random() * 480, y: -10 - Math.random() * 40, vx: (Math.random() - 0.5) * 30, vy: 50 + Math.random() * 50, t: 0, life: 1.6 + Math.random() * 0.8, col: i % 2 ? '#ffd25c' : '#fff0a8', spin: Math.random() * 6 });
+            this.confetti.push({ x: Math.random() * this.width, y: -10 - Math.random() * 40, vx: (Math.random() - 0.5) * 30, vy: 50 + Math.random() * 50, t: 0, life: 1.6 + Math.random() * 0.8, col: i % 2 ? '#ffd25c' : '#fff0a8', spin: Math.random() * 6 });
           }
         }
         break;
@@ -375,7 +382,7 @@ export class ShopView {
         this.gotTrip = { id: ev.trip.id, t: 1.6, gains: ev.gains, overflow: ev.overflow, lucky: false };
         break;
       case 'spoil':
-        this.pop('spoil', { x: LW / 2, y: 182, t: 0, text: `${INGREDIENT_NAME[ev.ing]}が${ev.n}つ傷んだ…`, col: '#b8d870', big: true });
+        this.pop('spoil', { x: this.width / 2, y: 182, t: 0, text: `${INGREDIENT_NAME[ev.ing]}が${ev.n}つ傷んだ…`, col: '#b8d870', big: true });
         break;
       case 'decline': {
         const ds = SEATS[ev.seat];
@@ -391,7 +398,7 @@ export class ShopView {
         this.say({ text: `予約の宴会のお客が来た！「${ev.dish.text}」`, t: 2.2, col: '#ffe27a' });
         break;
       case 'spill':
-        this.pop('spill', { x: LW / 2, y: 192, t: 0, text: `${INGREDIENT_NAME[ev.ing]}をこぼした！ −1`, col: '#ff8a7a', big: true });
+        this.pop('spill', { x: this.width / 2, y: 192, t: 0, text: `${INGREDIENT_NAME[ev.ing]}をこぼした！ −1`, col: '#ff8a7a', big: true });
         this.spillAt = this.time;
         break;
       case 'refill': {
@@ -419,7 +426,7 @@ export class ShopView {
     return { x: 60 + i * 118, y: 222 };
   }
 
-  private sparkAt(p: { x: number; y: number }, col: Color, n: number, spread = 30, bounds?: FxBounds) {
+  protected sparkAt(p: { x: number; y: number }, col: Color, n: number, spread = 30, bounds?: FxBounds) {
     for (let i = 0; i < n; i++) {
       this.sparks.push({ bounds, x: p.x + (Math.random() - 0.5) * 20, y: p.y, vx: (Math.random() - 0.5) * spread, vy: -20 - Math.random() * spread / 2, t: 0, col });
     }
@@ -451,7 +458,7 @@ export class ShopView {
       this.flashPeak = 0.22 * this.fxScale;
       this.comboFlash = 0.18;
       for (let i = 0; i < Math.round(70 * this.fxScale); i++) {
-        this.confetti.push({ x: Math.random() * 480, y: -10 - Math.random() * 60, vx: (Math.random() - 0.5) * 40, vy: 45 + Math.random() * 60, t: 0, life: 1.8 + Math.random(), col: CONFETTI[i % CONFETTI.length], spin: Math.random() * 6 });
+        this.confetti.push({ x: Math.random() * this.width, y: -10 - Math.random() * 60, vx: (Math.random() - 0.5) * 40, vy: 45 + Math.random() * 60, t: 0, life: 1.8 + Math.random(), col: CONFETTI[i % CONFETTI.length], spin: Math.random() * 6 });
       }
     }
     for (const p of this.sparks) { const d = p.input ? inputDt : dt; p.t += d; p.x += p.vx * d; p.y += p.vy * d; p.vy += 140 * d; }
@@ -466,7 +473,7 @@ export class ShopView {
         if (prev && (!g || g.id !== prev.id) && prev.state !== 'walk') {
           const s = SEATS[i];
           this.exits.push({ look: prev.look, x: s.x, y: s.ty - 2, start: this.time, distance: 0,
-            path: [{ x: s.x + 26, y: s.ty - 2 }, { x: s.x + 26, y: 156 }, { x: 430, y: 156 }, DOOR] });
+            path: [{ x: s.x + 26, y: s.ty - 2 }, { x: s.x + 26, y: TAVERN_AISLE }, { x: TAVERN_ENTRY_X, y: TAVERN_AISLE }, DOOR] });
         }
       });
       this.prevSeats = [...shop.seats];
@@ -504,7 +511,7 @@ export class ShopView {
     }
   }
 
-  private drawScene(sc: Screen, shop: Shop, t: number, reduce: boolean) {
+  protected drawScene(sc: Screen, shop: Shop, t: number, reduce: boolean) {
     if (this.art) {
       this.drawAmber(sc, shop, this.art);
       this.drawRunFx(sc, shop);
@@ -531,7 +538,7 @@ export class ShopView {
 
   /** 上の帯はウィンドウの上端に、調達欄は下端に付ける（縦に長いウィンドウでも画面の端に揃う） */
   /** 縦長の画面の上の余白：天井の梁と、吊りランプ */
-  private drawCeiling(sc: Screen, top: number, bottom: number) {
+  protected drawCeiling(sc: Screen, top: number, bottom: number) {
     const e = sc.ext;
     sc.PR(e.x0, top, e.w, bottom - top, '#2b1a10');
     // 天井板
@@ -561,7 +568,7 @@ export class ShopView {
   }
 
   /** 縦長の画面の下の余白：木のカウンターに料理や酒が並ぶ */
-  private drawCounter(sc: Screen, top: number, bottom: number) {
+  protected drawCounter(sc: Screen, top: number, bottom: number) {
     const e = sc.ext;
     sc.PR(e.x0, top, e.w, bottom - top, '#2a1a10');
     sc.PR(e.x0, top, e.w, 2, '#a8743f');
@@ -583,7 +590,7 @@ export class ShopView {
    * 式の帯：店の絵の座標で、下の段の席（テーブル）より下・下の素材の欄より上に1行。
    * 注文の札は席の上に出るので、画面の形（16:9・4:3）にかかわらず札とは重ならない
    */
-  private drawFormula(sc: Screen) {
+  protected drawFormula(sc: Screen) {
     const f = this.formula!;
     const a = Math.min(1, f.t * 8, (FORMULA_SECS - f.t) * 3);
     const size = sc.fitSize(f.text, 8, FORMULA_WIDTH, FORMULA_MIN_SIZE);
@@ -593,7 +600,7 @@ export class ShopView {
     sc.T(f.text, x + 6, FORMULA_BAND.y + 1.5, size, '#ffe9b4', 'left', a);
   }
 
-  private drawEdges(sc: Screen, shop: Shop, t: number) {
+  protected drawEdges(sc: Screen, shop: Shop, t: number) {
     const e = sc.ext;
     // 縦に長いウィンドウでは、店内の絵の上下（暗い部分）を帯の地の色で覆い、画面の枠として見せる
     if (e.y0 < 0) {
@@ -609,7 +616,7 @@ export class ShopView {
     sc.shifted(0, e.y1 - 270, () => this.drawSupply(sc, shop, t));
   }
 
-  private drawActors(sc: Screen, shop: Shop, t: number) {
+  protected drawActors(sc: Screen, shop: Shop, t: number) {
     const g = sc.g;
     const R = pen(g);
     const away = shop.away?.who as FamilyId | undefined;
@@ -674,7 +681,7 @@ export class ShopView {
     }
   }
 
-  private drawHud(sc: Screen, shop: Shop) {
+  protected drawHud(sc: Screen, shop: Shop) {
     const ph = shop.phaseIndex;
     const e = sc.ext;
     sc.panel(e.x0 + 3, 2, e.w - 6, 24, 'rgba(42,27,38,0.94)', C.wood3);
@@ -743,7 +750,7 @@ export class ShopView {
   }
 
   /** ひがわりのお題：上の帯の下、画面の左に、お題ごとの小さな札を縦に並べる */
-  private drawRules(sc: Screen, shop: Shop) {
+  protected drawRules(sc: Screen, shop: Shop) {
     const e = sc.ext;
     const r = shop.rules;
     const x0 = e.x0 + (this.run ? 32 : 6);
@@ -819,7 +826,7 @@ export class ShopView {
     }
   }
 
-  private drawOrders(sc: Screen, shop: Shop) {
+  protected drawOrders(sc: Screen, shop: Shop) {
     const typing = shop.input.typed.length > 0;
     const active = shop.input.active;
     // 1つに絞り込めた札には、コンボを付ける（大きさは変えず、隣の注文を隠さない）
@@ -833,7 +840,7 @@ export class ShopView {
   }
 
   /** 注文の札。big は打っている札を大きく描く（コンボもこの札に付ける） */
-  private drawOrderCard(sc: Screen, shop: Shop, i: number, big: boolean, also = false) {
+  protected drawOrderCard(sc: Screen, shop: Shop, i: number, big: boolean, also = false) {
     const gst = shop.seats[i]!;
     const typing = shop.input.typed.length > 0;
     const active = shop.input.active;
@@ -969,7 +976,7 @@ export class ShopView {
   }
 
   /** おかわりの札：「もう1品」と2品目の素材の絵（右端をそろえる） */
-  private drawExtraTag(sc: Screen, extra: Dish, right: number, y: number, dim: boolean) {
+  protected drawExtraTag(sc: Screen, extra: Dish, right: number, y: number, dim: boolean) {
     const ids = Object.keys(extra.need) as IngredientId[];
     const tw = sc.W('＋もう1品', 8) + 8 + ids.length * 11;
     const x = Math.min(LW - 2, right + 4) - tw;
@@ -980,7 +987,7 @@ export class ShopView {
   }
 
   /** はじめての営業の案内：吹き出しと、指し示す矢印 */
-  private drawGuide(sc: Screen, shop: Shop) {
+  protected drawGuide(sc: Screen, shop: Shop) {
     if (!this.guide) return;
     const bob = Math.sin(this.time * 5) * 2;
     let tx: number;
@@ -1030,7 +1037,7 @@ export class ShopView {
   }
 
   /** 調達パネル：調達の言葉・担当・取れる素材と残り数を1つの枠にまとめ、色で結ぶ */
-  private drawSupply(sc: Screen, shop: Shop, t: number) {
+  protected drawSupply(sc: Screen, shop: Shop, t: number) {
     const e = sc.ext;
     sc.PR(e.x0, 210, e.w, e.y1 - 210, C.ink);
     sc.PR(e.x0, 210, e.w, 1, C.wood3);
@@ -1114,7 +1121,7 @@ export class ShopView {
   }
 
   /** 繁盛記：目標の帯（上の帯のすぐ下・左）と、方針の判子（左端に縦に並べる） */
-  private drawRunHud(sc: Screen, shop: Shop, run: RunHud) {
+  protected drawRunHud(sc: Screen, shop: Shop, run: RunHud) {
     const x0 = sc.ext.x0 + 6;
     const w = 150;
     const p = Math.min(1, shop.score / Math.max(1, run.goal));
@@ -1181,7 +1188,7 @@ export class ShopView {
   }
 
   /** 繁盛記：まとめ出しで皿が飛ぶ線、連鎖の掛け声、かけ合わせの知らせ、大入りの縁の光 */
-  private drawRunFx(sc: Screen, shop: Shop) {
+  protected drawRunFx(sc: Screen, shop: Shop) {
     if (!this.run) return;
     const e = sc.ext;
     if (shop.fever) {
@@ -1211,8 +1218,8 @@ export class ShopView {
       const a = Math.min(1, (1 - c.t) * 3);
       const size = (11 + Math.min(4, c.count) * 1.5) * grow;
       // 左の厨房側にまとめ、注文札の言葉と重ならないようにする。
-      sc.TB(`${c.count}皿いっぺん！`, 105, 145 - c.t * 8, size, CHAIN_COL, 'center', C.ink, a);
-      sc.TB(`+${c.total.toLocaleString()}円`, 105, 145 + size - c.t * 8, 9, C.gold3, 'center', C.ink, a);
+      sc.TB(`${c.count}皿いっぺん！`, this.notes.x, this.notes.chain - c.t * 8, size, CHAIN_COL, 'center', C.ink, a);
+      sc.TB(`+${c.total.toLocaleString()}円`, this.notes.x, this.notes.chain + size - c.t * 8, 9, C.gold3, 'center', C.ink, a);
     }
     if (this.pairNote) {
       const n = this.pairNote;
@@ -1220,8 +1227,8 @@ export class ShopView {
       const text = n.set ? `型『${n.name}』` : `かけ合わせ『${n.name}』`;
       const size = sc.fitSize(text, 10, 154, 7);
       const tw = sc.W(text, size) + 14;
-      const x = 105 - tw / 2;
-      const y = 92 - Math.max(0, 0.15 - n.t) * 40;
+      const x = this.notes.x - tw / 2;
+      const y = this.notes.pair - Math.max(0, 0.15 - n.t) * 40;
       const col = n.set ? '#ffb0e0' : '#ffe27a';
       sc.glow(x, y, tw, 20, col, a * (0.6 + 0.3 * Math.sin(this.time * 10)));
       sc.panel(x, y, tw, 20, n.set ? '#3a1030' : '#3a2410', col, a);
@@ -1242,24 +1249,48 @@ export class ShopView {
     if (this.art) this.drawAmber(sc, shop, this.art);
   }
 
-  private drawAmber(sc: Screen, shop: Shop, art: Art) {
+  /** 厨房（かまど・おやじ・カウンター）を描く。スマホ版は画面の左端へ寄せる */
+  protected drawKitchen(_sc: Screen, draw: () => void) {
+    draw();
+  }
+
+  protected drawRoomBack(sc: Screen, art: Art, bg: string) {
+    art.drawBackground(sc, bg);
+  }
+
+  protected drawCounterFront(sc: Screen, art: Art, bg: string) {
+    art.redrawRegion(sc, bg, AMBER.tavern.counterFront);
+  }
+
+  /** 調達中に、残った家族が客をもてなすハートの位置 */
+  protected heartAt(i: number) {
+    return { x: 196 + i * 40, y: 104 + (i % 2) * 60 };
+  }
+
+  /** 入り口で待つ i 人目の位置 */
+  protected queueAt(i: number) {
+    return { x: AMBER.tavern.queue.x + (i % 2) * 9, y: AMBER.tavern.queue.y - i * 10 };
+  }
+
+  protected drawAmber(sc: Screen, shop: Shop, art: Art) {
     const L = AMBER.tavern;
-    const ph = shop.phaseIndex;
-    const bg = ph === 2 ? 'bg-tavern-night' : 'bg-tavern';
+    const bg = shop.phaseIndex === 2 ? 'bg-tavern-night' : 'bg-tavern';
     const t = this.time;
     sc.clearScreen();
-    art.drawBackground(sc, bg);
-    // かまどの炎と鍋の湯気（背景のかまどには火が入っていないので重ならない）
-    art.drawAnim(sc, 'fx', '炎', t, L.fire.x, L.fire.y, art.scaleFor('fx', 0, L.fire.h));
-    art.drawAnim(sc, 'fx', '湯気', t, L.steam.x, L.steam.y, art.scaleFor('fx', 6, L.steam.h), false, 0.7);
-
+    this.drawRoomBack(sc, art, bg);
     const away = shop.away?.who as FamilyId | undefined;
-    // おやじ：カウンターの奥。調理中は鍋を混ぜる。下半身はカウンターの前板で隠す
-    if (away !== 'master') {
-      if (t < this.stirUntil) art.drawAnim(sc, 'master-stir', '調理・鍋を混ぜる', t - (this.stirUntil - 2.4), L.master.x, L.master.y, art.scaleFor('master-stir', 0, L.master.hStir));
-      else art.drawAnim(sc, 'family-master', '待機', t, L.master.x, L.master.y, art.scaleFor('family-master', 0, L.master.h));
-    }
-    art.redrawRegion(sc, bg, L.counterFront);
+    this.drawKitchen(sc, () => {
+      // かまどの炎と鍋の湯気（背景のかまどには火が入っていないので重ならない）
+      art.drawAnim(sc, 'fx', '炎', t, L.fire.x, L.fire.y, art.scaleFor('fx', 0, L.fire.h));
+      art.drawAnim(sc, 'fx', '湯気', t, L.steam.x, L.steam.y, art.scaleFor('fx', 6, L.steam.h), false, 0.7);
+
+      // おやじ：カウンターの奥。調理中は鍋を混ぜる。下半身はカウンターの前板で隠す
+      if (away !== 'master') {
+        if (t < this.stirUntil) art.drawAnim(sc, 'master-stir', '調理・鍋を混ぜる', t - (this.stirUntil - 2.4), L.master.x, L.master.y, art.scaleFor('master-stir', 0, L.master.hStir));
+        else art.drawAnim(sc, 'family-master', '待機', t, L.master.x, L.master.y, art.scaleFor('family-master', 0, L.master.h));
+      }
+      this.drawCounterFront(sc, art, bg);
+    });
 
     const items: { y: number; d: () => void }[] = [];
     for (const k of ['wife', 'daughter'] as const) {
@@ -1320,8 +1351,7 @@ export class ShopView {
     for (const e of this.exits) items.push({ y: e.y, d: () => this.drawWalker(sc, art, e.look, e.x, e.y, e.distance, true) });
     // 入り口で待つ客：歩行の最初のコマで立ち止まる
     shop.queue.forEach((q, i) => {
-      const x = L.queue.x + (i % 2) * 9;
-      const y = L.queue.y - i * 10;
+      const { x, y } = this.queueAt(i);
       items.push({ y, d: () => this.drawWalker(sc, art, q.look, x, y, 0, false, true) });
     });
     items.sort((a, b) => a.y - b.y).forEach((it) => it.d());
@@ -1331,12 +1361,13 @@ export class ShopView {
       // 残った二人が客の機嫌を取っている（ハート）
       for (let i = 0; i < 6; i++) {
         const p = (t * 0.7 + i / 6) % 1;
-        art.drawIcon(sc, 'icons-dishes', 15, 196 + i * 40, 104 + (i % 2) * 60 - p * 18, 9, 1 - p);
+        const h = this.heartAt(i);
+        art.drawIcon(sc, 'icons-dishes', 15, h.x, h.y - p * 18, 9, 1 - p);
       }
     }
   }
 
-  private drawWalker(sc: Screen, art: Art, look: number, x: number, y: number, distance: number, flip: boolean, still = false) {
+  protected drawWalker(sc: Screen, art: Art, look: number, x: number, y: number, distance: number, flip: boolean, still = false) {
     const anim = art.sheet('guests-walk').asset.animations![look % 7];
     const k = art.scaleFor('guests-walk', anim.frames[0], AMBER.tavern.walker.h);
     this.shadow(sc, x, y, 12);
@@ -1344,12 +1375,12 @@ export class ShopView {
     else art.drawFrame(sc, 'guests-walk', walkFrame(anim, distance, AMBER.tavern.walker.h), x, y, k, flip);
   }
 
-  private shadow(sc: Screen, x: number, y: number, w: number) {
+  protected shadow(sc: Screen, x: number, y: number, w: number) {
     sc.PR(x - w / 2 + 2, y - 1.5, w - 4, 3, '#1a0c10', 0.28);
     sc.PR(x - w / 2, y - 0.5, w, 1.5, '#1a0c10', 0.22);
   }
 
-  private drawFx(sc: Screen, shop: Shop) {
+  protected drawFx(sc: Screen, shop: Shop) {
     const e = sc.ext;
     // 画面の縁の光：コンボが続いている間、段階に応じて脈打つ（15 以上は色が巡る）
     const live = comboFx(shop.combo);
@@ -1427,13 +1458,13 @@ export class ShopView {
       const a = Math.min(1, (1.1 - c.t) * 3);
       const size = (14 + c.level * 1.2) * grow;
       const drawSize = sc.fitSize(c.text, size, 150);
-      const cx = 105;
-      const cy = 123;
+      const cx = this.notes.x;
+      const cy = this.notes.callout;
       const col = c.level >= 10 ? CONFETTI[Math.floor(this.time * 12) % CONFETTI.length] : c.col;
       sc.TB(c.text, cx + 1.5, cy + 1.5 - drawSize / 2, drawSize, C.ink, 'center', col, a * 0.8);
       sc.TB(c.text, cx, cy - drawSize / 2, drawSize, col, 'center', C.ink, a);
     }
-    if (this.banner && !this.run) {
+    if (this.banner && !this.run && this.canvasBanner) {
       // 家族のひとことは、注文の札がない厨房の上に出す（繁盛記は上の帯の行に出す。drawRunHud）
       const size = this.run ? sc.fitSize(this.banner.text, 10, 154, 7) : 10;
       const tw = sc.W(this.banner.text, size) + 20;

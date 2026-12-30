@@ -1,0 +1,178 @@
+// スマホ版の進行。営業・調達・記録・モードの規則は PC版の Game をそのまま使い、
+// 画面と操作（フリックキー・タップ）だけを差し替える。
+import type { TripId } from '../core/shopConfig';
+import { FAMILY_NAME, INGREDIENT_NAME } from '../core/shopConfig';
+import { SaveStore } from '../core/save';
+import { MOD, firstStroke } from '../core/flick';
+import { GatheringGame } from '../core/minigames';
+import { Game, localStore } from '../ui/game';
+import { C } from '../ui/palette';
+import { drawCheers } from '../ui/screens/title';
+import type { ShopView } from '../ui/shopView';
+import { PortraitScreen, MW } from './screen';
+import { MobileShopView } from './shopView';
+import { MobileMinigameView } from './tripView';
+import { Keypad } from './keypad';
+import type { MobileUI } from './ui';
+
+/** 保存の枠の名前。PC版（接尾辞なし）と混ざらない */
+export const MOBILE_SLOT = 'mobile';
+
+export class MobileGame extends Game {
+  readonly pad = new Keypad({ onKey: (k) => this.press(k), onBack: () => this.press('Backspace'), onClear: () => this.press(' ') });
+  ui: MobileUI | null = null;
+
+  protected override makeStore(slot: string) { return new SaveStore(localStore(), slot ? `${slot}.${MOBILE_SLOT}` : MOBILE_SLOT); }
+  protected override makeScreen(canvas: HTMLCanvasElement) { return new PortraitScreen(canvas); }
+  override makeView(): ShopView { return new MobileShopView(); }
+  override makeTripView() { return new MobileMinigameView(); }
+
+  /** 外付けキーボードでは Esc の一時停止・戻るだけ受け付ける */
+  override onKey(e: KeyboardEvent) {
+    if (e.key === 'Escape') super.onKey(e);
+  }
+
+  /** 営業以外の画面は、すべてにぎわう店を背景にする */
+  override get overTavern() { return this.mode !== 'play'; }
+
+  /** 営業・調達で打てる状態か */
+  get playing() {
+    return this.mode === 'play' && !!this.session && !this.paused && this.countdown <= 0 && this.tutorial?.step !== 'done' && !this.runUI.pick;
+  }
+
+  /** 言葉を打って進む周辺画面（はじめの案内・試し打ち）か */
+  get trying() {
+    return this.mode === 'intro' || (this.mode === 'help' && this.helpPage === 0);
+  }
+
+  press(k: string) {
+    this.sound.unlock();
+    this.lastInput = this.t;
+    if (this.playing) {
+      const input = this.trip ? this.trip.game : this.shop!;
+      const before = input === this.shop ? this.shop!.stats.missKeys : this.trip!.game.missKeys;
+      this.session!.input(k);
+      const after = input === this.shop ? this.shop!.stats.missKeys : this.trip?.game.missKeys ?? before;
+      if (after > before) this.ui?.miss();
+      this.drainEvents();
+      return;
+    }
+    if (!this.trying) return;
+    if (k === 'Backspace') { this.menu.backspace(); return; }
+    if (k === ' ') { this.menu.reset(); return; }
+    const r = this.menu.key(k);
+    if (r.kind === 'miss') {
+      this.sound.miss();
+      this.ui?.miss();
+      if (this.intro) this.intro.missAt = this.t;
+      return;
+    }
+    this.sound.key(this.menu.typed.length || 1);
+    if (r.done.length) { r.done[0].data.act(); this.menu.reset(); }
+  }
+
+  /** 調達の札を押して出発する */
+  tapTrip(id: TripId) {
+    if (!this.playing || this.trip) return;
+    if (this.session!.input(`trip:${id}`)) this.drainEvents();
+  }
+
+  /** 調達から早めに戻る */
+  tapHome() {
+    if (!this.playing) return;
+    this.session!.input('Enter');
+    this.drainEvents();
+  }
+
+  override autoPause() {
+    super.autoPause();
+    this.pad.release();
+  }
+
+  override draw() {
+    const sc = this.sc;
+    if (this.artState === 'loading') {
+      sc.clearScreen();
+      this.ui?.update();
+      return;
+    }
+    if (this.mode === 'play' && this.shop) {
+      if (this.trip?.phase === 'game' || this.trip?.phase === 'outro') {
+        this.tripView.draw(sc, this.trip.game, this.shop, this.t, this.trip.phase === 'game');
+      } else this.view.draw(sc, this.shop, this.t, false);
+      if (this.trip && this.trip.phase !== 'game') this.drawTripSign();
+      this.drawCountdownSign();
+    } else if (this.demo) {
+      this.demo.view.drawTavern(sc, this.demo.shop);
+      drawCheers(this);
+      sc.cover('#170e0a', this.mode === 'title' ? 0.12 : 0.55);
+    } else sc.clearScreen();
+    this.ui?.update();
+  }
+
+  /** 見えている範囲の中心（縦） */
+  private get midY() {
+    const e = this.sc.ext;
+    return (e.y0 + e.y1) / 2;
+  }
+
+  /** 調達への出発と、帰ってきたときの知らせ */
+  private drawTripSign() {
+    const sc = this.sc;
+    const away = this.shop!.away;
+    const trip = this.trip!;
+    if (!away) return;
+    const y = this.midY - 30;
+    sc.cover(C.bg, 0.45);
+    sc.panel(16, y, MW - 32, 52, 'rgba(42,27,38,0.96)', C.gold);
+    if (this.art) this.art.drawHead(sc, `family-${away.who}`, 0, 24, y + 8, 36, 0.5);
+    if (trip.phase === 'intro') {
+      sc.TB(`${FAMILY_NAME[away.who]}が${away.place}へ`, 70, y + 9, 13, C.gold3, 'left');
+      sc.TB(`${away.act}に出かけた！`, 70, y + 29, 12, C.w, 'left');
+      return;
+    }
+    const gains = trip.game.result().gains;
+    sc.TB(trip.earlyReturn ? `${FAMILY_NAME[away.who]}が戻った！` : `${FAMILY_NAME[away.who]}「ただいま！」`, 70, y + 9, 12, C.gold3, 'left');
+    const text = away.gives.map((id) => `${INGREDIENT_NAME[id]}+${Math.max(trip.earlyReturn ? 0 : away.minimum[id] ?? 0, gains[id] ?? 0)}`).join('　');
+    sc.TB(text, 70, y + 29, sc.fitSize(text, 12, 146), C.w, 'left');
+  }
+
+  private drawCountdownSign() {
+    const sc = this.sc;
+    const cx = MW / 2;
+    const cy = this.midY;
+    if (this.countdown > 0) {
+      const n = Math.ceil(this.countdown);
+      const p = 1 - (this.countdown - (n - 1));
+      const size = 64 * (p < 0.15 ? 1.6 - (p / 0.15) * 0.6 : 1 - (p - 0.15) * 0.15);
+      sc.cover(C.bg, 0.45);
+      sc.radialGlow(cx, cy, 40 + p * 80, '#ffd25c', 0.5 * (1 - p));
+      sc.TB(String(n), cx, cy - size / 2, size, '#ffe7a6', 'center', '#3a1408', Math.min(1, (1 - p) * 4));
+      sc.TB('開店まで', cx, cy - 56, 13, C.cream, 'center', C.ink);
+      return;
+    }
+    if (this.goShown > 0) {
+      const p = 1 - this.goShown / 0.9;
+      const a = Math.min(1, this.goShown * 3);
+      const size = 40 * (p < 0.12 ? 0.6 + (p / 0.12) * 0.6 : 1.2 - Math.min(0.2, (p - 0.12) * 0.5));
+      sc.radialGlow(cx, cy, 50 + p * 120, '#ffb45a', 0.55 * a);
+      sc.TB('開店！', cx, cy - size / 2, size, '#ffd25c', 'center', '#3a1408', a);
+    }
+  }
+
+  /** 自動の通しプレイ用：今の場面で次に押すキー（毒と、素材の足りない注文は選ばない） */
+  nextKey(): string | null {
+    const target = this.trip?.phase === 'game' ? this.trip.game : this.trip ? null : this.shop;
+    if (!target) return null;
+    const live = target.input.active[0];
+    if (live) return (live.matcher as unknown as { strokes: string }).strokes[0] ?? MOD;
+    const ok = (t: { id: string }) => {
+      if (target instanceof GatheringGame) return !!target.sprouts.find((s) => s.id === t.id)?.ing;
+      if (target !== this.shop) return true;
+      const g = t.id.startsWith('seat:') ? target.seats[Number(t.id.slice(5))] : null;
+      return !!g && !target.canMake(g.dish).length;
+    };
+    const next = (target.targets() as { id: string; kana: string }[]).find(ok);
+    return next ? firstStroke(next.kana) : null;
+  }
+}

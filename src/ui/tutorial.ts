@@ -19,9 +19,9 @@ export interface TutorialState {
 /** 練習の入口：最初から（エールを出す）／寸劇でエールを出した続きから（魚が足りない焼き魚から） */
 export type TutorialEntry = 'start' | 'afterAle';
 
-/** 手順ごとに使う席（上の段の左から2つめと、下の段の右から2つめ） */
+/** 手順ごとに使う席（上の段の左から2つめと、下の段の右から2つめ。スマホ版の6席では下の段の真ん中） */
 export const FIRST_SEAT = 1;
-export const SECOND_SEAT = 6;
+export const SECOND_SEAT = SHOP.seats > 6 ? 6 : 4;
 
 const dish = (id: string) => DISHES.find((d) => d.id === id)!;
 
