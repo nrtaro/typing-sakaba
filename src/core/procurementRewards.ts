@@ -1,9 +1,9 @@
-import { defaultRomaji } from './romaji';
+import { inputStyle } from './inputStyle';
 import { PROCUREMENT_BONUS, type DifficultyId, type TripId } from './shopConfig';
 
 /** 推奨綴りを基準にする。別綴り・ミス・打ち直しでは報酬を増やさない。 */
 export function rewardKeys(kana: string): number {
-  return defaultRomaji(kana).length;
+  return inputStyle.length(kana);
 }
 
 /** 端数は獲得単位に丸める。大物は複数語の合計に対して一度だけ計算する。 */

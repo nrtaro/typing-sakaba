@@ -1,5 +1,5 @@
 // フリック入力の核：キーの並び、指の動きの読み取り、1語分のかなの判定。画面と音は扱わない。
-import type { WordMatcher } from '../core/candidates';
+import type { WordMatcher } from './candidates';
 
 /** 「小゛゜」キー。押すたびに直前の文字が か→が、は→ば→ぱ、つ→っ→づ のように変わる */
 export const MOD = '゛';
@@ -64,6 +64,11 @@ export class FlickMatcher implements WordMatcher {
   /** 元のかなは打ったが、「小゛゜」がまだ残っている */
   get needsMod() {
     return this.sub > 0;
+  }
+
+  /** 残りの操作（次に押すキーが先頭） */
+  get remaining() {
+    return this.units.slice(this.pos).join('').slice(this.sub);
   }
 
   get done() {

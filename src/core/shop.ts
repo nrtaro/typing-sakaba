@@ -2,6 +2,8 @@ import { startingStock } from './startingStock';
 import { Crew } from './crew';
 import { BANQUET_MULT, BANQUET_PENALTY_MULT, BANQUET_WAIT_MULT, HIDEN_MULT, NORMAL_RULES, type DayRules } from './daily';
 import { CandidateInput, type Target } from './candidates';
+import { inputStyle } from './inputStyle';
+import type { RomajiMatcher } from './romaji';
 import { BIG_NEED, ENCHO_COMBO, FEVER_EVERY, KEIKI_EVERY, HEAT_GAP, HEAT_MISS_KEEP, HEAT_STEP, IDLE_MIN, LATE_RATIO, LONG_KANA, YOI_DAY, PLENTY_AT, PREP_SECS, IPPATSU_MISS, SETS, setKey, QUICK_RATIO, REFILL_EAT, emptyBuildStats, isPolicy, pairKey, pairOf, type BuildMods, type BuildStats, type PolicyId } from './build';
 import { priceOf, type Factor, type Price } from './dishPrice';
 import { Rng } from './rng';
@@ -199,7 +201,7 @@ export class Shop {
     if (rules.spoilAfter !== null) for (const id of INGREDIENT_ORDER) if (this.stock[id] > 0) this.lots.push({ ing: id, n: this.stock[id], at: 0 });
     this.banquetsLeft = [...rules.banquets].sort((a, b) => a.at - b.at);
     if (rules.callIn) for (let i = 0; i < CALLIN_OPEN_GUESTS; i++) this.queue.push(this.makeGuest());
-    this.input = new CandidateInput(() => this.targets());
+    this.input = new CandidateInput(() => this.targets(), (kana) => inputStyle.matcher(kana, difficulty.id === 'easy') as RomajiMatcher);
   }
 
   get phaseIndex(): number {
@@ -739,6 +741,14 @@ export class Shop {
     this.events.push({ type: 'spill', ing });
   }
 
+  /** 調達の札を押して出発する（スマホ版。言葉を打つのと同じ条件で受け付ける） */
+  departByTap(id: TripId): boolean {
+    const t = this.targets().find((x) => x.data.kind === 'trip' && x.data.trip.id === id);
+    if (!t || t.data.kind !== 'trip' || this.ended) return false;
+    this.startTrip(t.data.trip);
+    return true;
+  }
+
   private startTrip(trip: Trip) {
     if (this.away) return;
     this.away = trip;
@@ -993,10 +1003,10 @@ export class Shop {
     const on = (d: Dish) => d.from - shift <= ph;
     // 同時に出ている注文（席と列）と読みの最初の音が重ならない料理から選ぶ（打ち始めの1文字で、どの注文か分かるように）
     // おかわりの2品目（後から注文になる）も含める
-    const busy = new Set([...this.seats, ...this.queue].filter((g): g is Guest => !!g).flatMap((g) => (g.extra ? [g.dish, g.extra] : [g.dish])).map((d) => firstMora(d.kana)));
-    if (also) busy.add(firstMora(also.kana));
+    const busy = new Set([...this.seats, ...this.queue].filter((g): g is Guest => !!g).flatMap((g) => (g.extra ? [g.dish, g.extra] : [g.dish])).map((d) => inputStyle.firstSound(d.kana)));
+    if (also) busy.add(inputStyle.firstSound(also.kana));
     const open = DISHES.filter((d) => on(d) && !taken.has(d.id));
-    const fresh = open.filter((d) => !busy.has(firstMora(d.kana)));
+    const fresh = open.filter((d) => !busy.has(inputStyle.firstSound(d.kana)));
     const menu = fresh.length ? fresh : open.length ? open : DISHES.filter(on);
     // 新しく出る料理と、夜のエールを少し多めに
     // 出やすさはレシピ（仲間）ごとに決め、同じレシピの料理で等分する
@@ -1016,7 +1026,6 @@ export class Shop {
   }
 }
 
-/** 読みの最初の音（小さい「ゃゅょ」などは前の文字と一緒に数える） */
-export const firstMora = (kana: string) => (/^.[ぁぃぅぇぉゃゅょ]/.test(kana) ? kana.slice(0, 2) : kana.slice(0, 1));
+export { firstMora } from './inputStyle';
 
 export { INGREDIENT_ORDER };

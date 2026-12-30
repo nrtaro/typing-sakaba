@@ -1,0 +1,67 @@
+// フリック版の自動プレイ。人の遊び方に近づけるため、言葉を見つける時間・ミス・打ち直しを入れる。
+// useFlick() / withFlick() の中で使う。
+import { PlaySession } from '../src/core/session';
+import type { DayRules } from '../src/core/daily';
+import type { BuildMods } from '../src/core/build';
+import { Rng } from '../src/core/rng';
+import { FlickMatcher } from '../src/core/flick';
+import { GatheringGame } from '../src/core/minigames';
+import { SOURCE, difficultyOf, type DifficultyId, type IngredientId } from '../src/core/shopConfig';
+
+export interface FlickPlayer {
+  /** 1秒の操作数 */
+  sps: number;
+  /** ミス率 */
+  miss: number;
+  /** 言葉を見つけて打ち始めるまでの秒数 */
+  think: number;
+}
+/** 【想定する人】遅い・普通・速い（仮の値。実際の人では測っていない） */
+export const PLAYERS: Record<'slow' | 'mid' | 'fast', FlickPlayer> = {
+  slow: { sps: 1.6, miss: 0.08, think: 0.8 },
+  mid: { sps: 2.8, miss: 0.05, think: 0.5 },
+  fast: { sps: 4.5, miss: 0.03, think: 0.3 },
+};
+
+export function flickPlay(seed: number, diff: DifficultyId, rules: DayRules, p: FlickPlayer, o: { prep?: Record<IngredientId, number> | null; build?: BuildMods | null; onTick?: (s: PlaySession) => void } = {}) {
+  const s = new PlaySession(seed, difficultyOf(diff), rules, o.prep ?? null, o.build ?? null);
+  const rng = new Rng(seed * 31 + 7);
+  let wait = p.think;
+  while (!s.finished) {
+    s.tick();
+    s.drain();
+    o.onTick?.(s);
+    wait -= 1 / 60;
+    if (wait > 0 || s.finished) continue;
+    const loose = diff === 'easy';
+    const start = (kana: string) => {
+      s.input(new FlickMatcher(kana, loose).remaining[0]);
+      wait = 1 / p.sps;
+    };
+    const go = (rest: string) => {
+      s.input(rng.next() < p.miss ? 'ぬ' : rest[0]);
+      wait = 1 / p.sps;
+      const input = (s.trip ? s.trip.game : s.shop).input;
+      if (!input.active.length) wait += p.think;
+    };
+    const rest = (m: unknown) => (m as FlickMatcher).remaining;
+    if (s.trip) {
+      if (s.trip.phase !== 'game') { wait = 0.1; continue; }
+      const g = s.trip.game;
+      if (g.input.active[0]) { go(rest(g.input.active[0].matcher)); continue; }
+      const t = (g.targets() as { id: string; kana: string }[]).find((x) => !(g instanceof GatheringGame) || !!g.sprouts.find((sp) => sp.id === x.id)?.ing);
+      if (t) start(t.kana); else wait = 0.1;
+      continue;
+    }
+    const shop = s.shop;
+    if (shop.input.active[0]) { go(rest(shop.input.active[0].matcher)); continue; }
+    const waiting = shop.seats.map((g, i) => ({ g, i })).filter((x) => x.g?.state === 'wait');
+    const ok = waiting.filter((x) => !shop.canMake(x.g!.dish).length).sort((a, b) => a.g!.wait - b.g!.wait)[0];
+    const blocked = waiting.filter((x) => shop.canMake(x.g!.dish).length);
+    // 作れる注文がないか、作れない注文が2つ以上たまったら取りに行く
+    const want = ok && blocked.length < 2 ? `seat:${ok.i}` : blocked.length ? `trip:${SOURCE[shop.canMake(blocked[0].g!.dish)[0]]}` : ok ? `seat:${ok.i}` : null;
+    const target = shop.targets().find((t) => t.id === want);
+    if (target) start(target.kana); else wait = 0.1;
+  }
+  return s;
+}

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DISHES, TRIPS } from '../src/core/shopConfig';
 import { Rng } from '../src/core/rng';
 import { inputMode } from '../src/mobile/inputMode';
-import { FlickMatcher, MOD, firstStroke, flickDir, strokesFor } from '../src/mobile/flick';
+import { FlickMatcher, MOD, firstStroke, flickDir, strokesFor } from '../src/core/flick';
 import { TRIAL, Trial } from '../src/mobile/trial';
 
 const type = (m: FlickMatcher, keys: string) => [...keys].map((k) => m.input(k));

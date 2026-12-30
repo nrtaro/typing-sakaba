@@ -1,8 +1,9 @@
 import { CandidateInput, type Target } from './candidates';
-import { defaultRomaji, firstKeys } from './romaji';
+import { inputStyle } from './inputStyle';
+import type { RomajiMatcher } from './romaji';
 import { Rng } from './rng';
 import { procurementReward, rewardKeys } from './procurementRewards';
-import { DIFFICULTIES, EASY_MINIGAME_SECONDS, MINIGAME_SECONDS, type Difficulty, type IngredientId, type TripId } from './shopConfig';
+import { DIFFICULTIES, type Difficulty, type IngredientId, type TripId } from './shopConfig';
 
 export interface Word {
   text: string;
@@ -43,9 +44,9 @@ export abstract class Minigame<T = unknown> {
   feats: MinigameFeats = { bigFish: 0, deer: 0, streak: 0 };
 
   constructor(protected readonly rng: Rng, readonly difficulty: Difficulty = DIFFICULTIES[1]) {
-    this.duration = difficulty.id === 'easy' ? EASY_MINIGAME_SECONDS : MINIGAME_SECONDS;
+    this.duration = inputStyle.tripSeconds[difficulty.id];
     this.timeLeft = this.duration;
-    this.input = new CandidateInput(() => this.targets());
+    this.input = new CandidateInput(() => this.targets(), (kana) => inputStyle.matcher(kana, difficulty.id === 'easy') as RomajiMatcher);
   }
 
   get finished() {
@@ -98,13 +99,13 @@ export abstract class Minigame<T = unknown> {
 }
 
 function pickWord<W extends Word>(rng: Rng, list: W[], avoidFirst: Set<string>, avoid?: Word): W {
-  const ok = list.filter((w) => w !== avoid && [...firstKeys(w.kana)].every((k) => !avoidFirst.has(k)));
+  const ok = list.filter((w) => w !== avoid && [...inputStyle.firstKeys(w.kana)].every((k) => !avoidFirst.has(k)));
   return rng.pick(ok.length ? ok : list.filter((w) => w !== avoid));
 }
 
 /** 初心者は短めの語で、表示を読んで入力する時間を確保する。 */
 function wordsForDifficulty<W extends Word>(list: W[], difficulty: Difficulty): W[] {
-  return difficulty.id === 'easy' ? list.filter(word => defaultRomaji(word.kana).length <= 7) : list;
+  return difficulty.id === 'easy' ? list.filter(word => inputStyle.length(word.kana) <= 7) : list;
 }
 
 // ================= つり（女将）：あわせて、巻き上げる =================
@@ -246,7 +247,7 @@ export class FishingGame extends Minigame<null> {
 
   private reelWord(avoid?: Word) {
     const maxKeys = this.difficulty.id === 'easy' ? 5 : this.difficulty.id === 'normal' ? 6 : 8;
-    return pickWord(this.rng, REEL_WORDS.filter(w => defaultRomaji(w.kana).length <= maxKeys), new Set(), avoid);
+    return pickWord(this.rng, REEL_WORDS.filter(w => inputStyle.length(w.kana) <= maxKeys), new Set(), avoid);
   }
 
   protected onWord(t: Target<null>) {
@@ -363,7 +364,7 @@ export class HuntingGame extends Minigame<Prey> {
 
   private usedFirst(except?: Prey) {
     const s = new Set<string>();
-    for (const p of this.prey) if (p !== except) for (const k of firstKeys(p.word.kana)) s.add(k);
+    for (const p of this.prey) if (p !== except) for (const k of inputStyle.firstKeys(p.word.kana)) s.add(k);
     return s;
   }
 
@@ -491,7 +492,7 @@ export class GatheringGame extends Minigame<Sprout> {
       const free = Array.from({ length: GATHER_SLOTS }, (_, i) => i).filter((i) => !this.sprouts.some((s) => s.slot === i));
       if (free.length) {
         const used = new Set<string>();
-        for (const s of this.sprouts) for (const k of firstKeys(s.word.kana)) used.add(k);
+        for (const s of this.sprouts) for (const k of inputStyle.firstKeys(s.word.kana)) used.add(k);
         const bad = this.rng.next() < this.difficulty.poisonRate;
         // 片方だけの畑にしない。不足している食材を狙って摘めるように両方を出す。
         const present = new Set(this.sprouts.map(s => s.ing));
@@ -608,7 +609,7 @@ export class TradingGame extends Minigame<null> {
     const list = item === 'ale' ? ALE_GOODS : SPICE_GOODS;
     const word = pickWord(this.rng, wordsForDifficulty(list, this.difficulty), new Set(), avoid);
     return {
-      item, word, rival: 0, rivalKeys: defaultRomaji(word.kana).length, delay: TRADING.rivalDelay, missed: false, outcome: 'open',
+      item, word, rival: 0, rivalKeys: inputStyle.length(word.kana), delay: TRADING.rivalDelay, missed: false, outcome: 'open',
       rivalSpeed: Math.min(TRADING.rivalMax, TRADING.rivalSpeed + index * TRADING.rivalGrow) * this.difficulty.rivalMult,
     };
   }

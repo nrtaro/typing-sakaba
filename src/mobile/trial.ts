@@ -2,7 +2,7 @@
 import { CandidateInput } from '../core/candidates';
 import { Rng } from '../core/rng';
 import { DISHES, SHOP, type Dish } from '../core/shopConfig';
-import { FlickMatcher, firstStroke, MOD } from './flick';
+import { FlickMatcher, firstStroke, MOD } from '../core/flick';
 
 /** 調整用の数値（すべて仮の値。実機で触って決める） */
 export const TRIAL = {

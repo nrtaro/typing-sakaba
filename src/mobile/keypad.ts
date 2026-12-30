@@ -1,5 +1,5 @@
 // 自作のフリックキー。指ごとに動きを追い、文字が決まったら onKey を呼ぶ。
-import { KEYS, MOD, flickDir, type Dir } from './flick';
+import { KEYS, MOD, flickDir, type Dir } from '../core/flick';
 
 /** 【はじいたとみなす距離】px（仮の値。実機で決める） */
 export const FLICK_PX = 18;

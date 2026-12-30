@@ -1,0 +1,69 @@
+// スマホ版（縦画面・フリック入力）の入力方式と調整値。useFlick() を呼ぶまでは何も変えない。
+import { FlickMatcher, firstStroke, MOD, strokesFor } from './flick';
+import { setInputStyle, type InputStyle } from './inputStyle';
+import { DIFFICULTIES, SHOP, type Difficulty, type DifficultyId } from './shopConfig';
+import { CREW_HOME } from './crew';
+import { setTavernLayout } from './tavernNavigation';
+
+/** 言葉をフリックで打つときの操作の数（濁点・小さい字の操作を含む） */
+export const flickCount = (kana: string) => [...kana].reduce((n, c) => n + (strokesFor(c)?.length ?? 1), 0);
+
+/**
+ * 【1操作あたりの長さ】フリックの1操作を、ローマ字の何打鍵ぶんとみなすか。
+ * 料理96品の平均がローマ字11.0打鍵・フリック7.8操作、調達の言葉が7.0打鍵・4.6操作なので、その間をとる。
+ */
+export const KEYS_PER_FLICK = 1.5;
+
+export const FLICK_STYLE: InputStyle = {
+  matcher: (kana, loose) => new FlickMatcher(kana, loose),
+  firstKeys: (kana) => new Set([firstStroke(kana)]),
+  firstSound: firstStroke,
+  length: (kana) => Math.round(flickCount(kana) * KEYS_PER_FLICK),
+  typable: new RegExp(`^[ぁ-んー${MOD}]$`),
+  recordChar: `[ぁ-んー${MOD}BSEFHGM]`,
+  /** 【調達の時間】PC版は 15/10/10 秒。1語に時間がかかるので長くする */
+  tripSeconds: { easy: 18, normal: 14, hard: 12 },
+};
+
+/** 縦の店内の席（幅240・3列×2段）。描画と、歩く時間の計算で同じ値を使う */
+export const FLICK_TAVERN = {
+  seats: [196, 270].flatMap((ty) => [40, 120, 200].map((x) => ({ x, ty }))),
+  door: { x: 236, y: 208 },
+  aisle: 232,
+  entryX: 222,
+};
+export const FLICK_CREW_HOME = { wife: { x: 152, y: 148 }, daughter: { x: 172, y: 150 } };
+
+/** 【難易度ごとの調整】PC版の値から変える所だけ */
+export const FLICK_DIFFICULTY: Record<DifficultyId, Partial<Difficulty>> = {
+  easy: { everyMult: 2.6, waitMult: 2.6, preyMult: 0.4, rivalMult: 0.3, rankMult: 0.5 },
+  normal: { everyMult: 1.7, waitMult: 1.7, preyMult: 0.65, rivalMult: 0.6, hookMult: 2, sproutLifeMult: 1.6, rankMult: 0.8 },
+  hard: { everyMult: 1.2, waitMult: 1.3, preyMult: 0.8, rivalMult: 0.8, hookMult: 1.5, sproutLifeMult: 1.35, rankMult: 1 },
+};
+
+/** フリック版の設定に切り替える。戻す関数を返す（サーバーでの検証とテストで使う） */
+export function useFlick(): () => void {
+  const style = setInputStyle(FLICK_STYLE);
+  const layout = setTavernLayout(FLICK_TAVERN);
+  const home = structuredClone(CREW_HOME);
+  const seats = SHOP.seats;
+  const diffs = structuredClone(DIFFICULTIES);
+  Object.assign(CREW_HOME.wife, FLICK_CREW_HOME.wife);
+  Object.assign(CREW_HOME.daughter, FLICK_CREW_HOME.daughter);
+  SHOP.seats = FLICK_TAVERN.seats.length;
+  for (const d of DIFFICULTIES) Object.assign(d, FLICK_DIFFICULTY[d.id]);
+  return () => {
+    setInputStyle(style);
+    setTavernLayout(layout);
+    Object.assign(CREW_HOME.wife, home.wife);
+    Object.assign(CREW_HOME.daughter, home.daughter);
+    SHOP.seats = seats;
+    DIFFICULTIES.forEach((d, i) => Object.assign(d, diffs[i]));
+  };
+}
+
+/** フリック版の設定で計算し、終わったら必ずPC版へ戻す */
+export function withFlick<T>(run: () => T): T {
+  const back = useFlick();
+  try { return run(); } finally { back(); }
+}

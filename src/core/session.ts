@@ -5,6 +5,7 @@
 import { Shop, type ShopEvent } from './shop';
 import { createMinigame, type Minigame, type MinigameFeats } from './minigames';
 import { Rng } from './rng';
+import { inputStyle } from './inputStyle';
 import { DAY_LENGTH, INGREDIENT_ORDER, MINIGAME_SECONDS, SHOP, type Difficulty, type IngredientId, type TripId } from './shopConfig';
 import type { DayRules } from './daily';
 import type { BuildMods } from './build';
@@ -28,7 +29,9 @@ export type SessionEvent =
 /** 記録に使う文字：小文字と「-」はそのまま、Backspace=B、スペース=S、Enter=E */
 const CODE: Record<string, string> = { Backspace: 'B', ' ': 'S', Enter: 'E' };
 const FROM_CODE: Record<string, string> = { B: 'Backspace', S: ' ', E: 'Enter' };
-const TYPABLE = /^[a-z-]$/;
+/** 調達の札を押した（スマホ版）：記録では1文字、入力では trip:行き先 */
+const TAP: Record<string, TripId> = { F: 'fishing', H: 'hunting', G: 'gathering', M: 'trading' };
+for (const [c, id] of Object.entries(TAP)) { CODE[`trip:${id}`] = c; FROM_CODE[c] = `trip:${id}`; }
 
 export class PlaySession {
   readonly shop: Shop;
@@ -72,7 +75,9 @@ export class PlaySession {
     if (!target) return false;
     if (key === 'Backspace') target.input.backspace();
     else if (key === ' ') target.input.reset();
-    else if (TYPABLE.test(key)) target.key(key);
+    else if (key.startsWith('trip:') && target === this.shop) {
+      if (!this.shop.departByTap(key.slice(5) as TripId)) return false;
+    } else if (inputStyle.typable.test(key)) target.key(key);
     else return false;
     this.note(key);
     this.pump();
@@ -186,7 +191,7 @@ export type ReplayResult = { ok: true; summary: ReturnType<PlaySession['summary'
 /** 記録を読み取る（数字＋1文字の並び） */
 export function parseRecord(record: string): { gap: number; key: string }[] | null {
   const out: { gap: number; key: string }[] = [];
-  const re = /(\d{1,6})([a-z\-BSE])/gy;
+  const re = new RegExp(`(\\d{1,6})(${inputStyle.recordChar})`, 'gy');
   let m: RegExpExecArray | null;
   let pos = 0;
   while ((m = re.exec(record))) {

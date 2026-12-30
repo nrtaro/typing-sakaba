@@ -8,7 +8,7 @@ import { GAME_TITLE } from '../core/shopConfig';
 import { DEFAULT_SETTINGS } from '../core/save';
 import { sourceRect, type Manifest } from '../ui/amber/manifest';
 import { Sound } from '../ui/audio';
-import { MOD } from './flick';
+import { MOD } from '../core/flick';
 import { Keypad } from './keypad';
 import { TRIAL, Trial, type TrialEvent, type TrialMode } from './trial';
 

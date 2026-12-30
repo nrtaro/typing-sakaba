@@ -9,10 +9,23 @@ export function serverWalkSpeed(guests: number) {
   return SERVER_WALK_SPEED * (1 + Math.min(6, Math.max(0, guests - 2)) * 0.25);
 }
 export const TAVERN_DOOR = { x: 452, y: 202 };
-export const TAVERN_AISLE = 156;
+export let TAVERN_AISLE = 156;
+/** 入り口から通路へ入る角の横の位置 */
+export let TAVERN_ENTRY_X = 430;
+
+export interface TavernLayout { seats: { x: number; ty: number }[]; door: { x: number; y: number }; aisle: number; entryX: number }
+/** 席と通路の配置を入れ替える（スマホ版の縦の店内）。今の配置を返すので、同じ関数で戻せる */
+export function setTavernLayout(l: TavernLayout): TavernLayout {
+  const old = { seats: [...TAVERN_SEATS], door: { ...TAVERN_DOOR }, aisle: TAVERN_AISLE, entryX: TAVERN_ENTRY_X };
+  TAVERN_SEATS.splice(0, TAVERN_SEATS.length, ...l.seats);
+  Object.assign(TAVERN_DOOR, l.door);
+  TAVERN_AISLE = l.aisle;
+  TAVERN_ENTRY_X = l.entryX;
+  return old;
+}
 
 export function entryPath(seat: { x: number; ty: number }) {
-  return [TAVERN_DOOR, { x: 430, y: TAVERN_AISLE }, { x: seat.x - 26, y: TAVERN_AISLE },
+  return [TAVERN_DOOR, { x: TAVERN_ENTRY_X, y: TAVERN_AISLE }, { x: seat.x - 26, y: TAVERN_AISLE },
     { x: seat.x - 26, y: seat.ty - 2 }, { x: seat.x, y: seat.ty - 2 }];
 }
 

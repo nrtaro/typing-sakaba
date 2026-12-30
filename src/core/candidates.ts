@@ -1,4 +1,5 @@
-import { RomajiMatcher } from './romaji';
+import { inputStyle } from './inputStyle';
+import type { RomajiMatcher } from './romaji';
 
 /** 1語分の入力判定。ローマ字（RomajiMatcher）とフリック（FlickMatcher）で共通の形 */
 export interface WordMatcher {
@@ -30,10 +31,10 @@ export class CandidateInput<T, M extends WordMatcher = RomajiMatcher> {
   private live: Live<T, M>[] | null = null;
   private typedKeys = '';
 
-  /** make は1語分の判定の作り方。省略時はローマ字 */
+  /** make は1語分の判定の作り方。省略時は今の入力方式（PC版はローマ字） */
   constructor(
     private readonly source: () => Target<T>[],
-    private readonly make: (kana: string) => M = (kana) => new RomajiMatcher(kana) as unknown as M,
+    private readonly make: (kana: string) => M = (kana) => inputStyle.matcher(kana, false) as unknown as M,
   ) {}
 
   /** 打った途中のローマ字（絞り込み中だけ空でない） */
