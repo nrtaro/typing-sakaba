@@ -85,7 +85,7 @@ export class MobileShopView extends ShopView {
   protected override drawScene(sc: Screen, shop: Shop, t: number) {
     if (!this.art) return;
     void t;
-    this.phaseNow = shop.phaseIndex;
+    this.light = (['morning', 'noon', 'night'] as const)[shop.phaseIndex] ?? 'night';
     this.drawAmber(sc, shop, this.art);
     this.drawRunFx(sc, shop);
     this.drawOrders(sc, shop);
@@ -101,18 +101,16 @@ export class MobileShopView extends ShopView {
   protected override drawRoomBack(sc: Screen, art: Art, bg: string) {
     const e = sc.ext;
     if (e.y0 < ROOM_Y) this.drawCeiling(sc, e.y0, ROOM_Y + 1);
-    const img = this.room.get(art, bg, e.w);
+    const img = this.room.get(art, bg, e.w, this.light);
     const k = img.width / Math.ceil(e.w);
     const y0 = Math.max(e.y0, ROOM_Y);
     const h = Math.min(e.y1, ROOM_Y + ROOM_H) - y0;
     sc.blit(img, 0, (y0 - ROOM_Y) * k, e.w * k, h * k, e.x0, y0, e.w, h);
     this.shift = -e.x0;
-    // 朝は窓から赤みのある光が低く差し、昼は店全体が明るい
-    if (this.phaseNow === 0) { sc.cover('#3a2a6a', 0.1); sc.fade(e.x1, y0, -e.w * 0.8, e.h, '#ffa552', 0.34, 0, 'x'); }
-    else if (this.phaseNow === 1) sc.cover('#fff2c4', 0.12);
   }
 
-  private phaseNow = 1;
+  /** 朝は窓から赤みのある光が低く差し、昼は店全体が明るい */
+  private light: 'morning' | 'noon' | 'night' = 'noon';
   /** 広い枠では、厨房と入り口を左右の端へ寄せる（席は中央のまま） */
   private shift = 0;
 
@@ -121,7 +119,7 @@ export class MobileShopView extends ShopView {
   }
 
   protected override drawCounterFront(sc: Screen, art: Art, bg: string) {
-    const img = this.room.get(art, bg, sc.ext.w);
+    const img = this.room.get(art, bg, sc.ext.w, this.light);
     const k = img.width / Math.ceil(sc.ext.w);
     sc.blit(img, COUNTER.x * k, (COUNTER.y - ROOM_Y) * k, COUNTER.w * k, COUNTER.h * k, COUNTER.x, COUNTER.y, COUNTER.w, COUNTER.h);
   }

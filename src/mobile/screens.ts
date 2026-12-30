@@ -139,9 +139,12 @@ function difficulty({ g, sheet }: MobileUI) {
     normal: '標準の忙しさ。慣れたフリックで、ちょうどよい',
     hard: 'お客が次々来て、待ってくれない。速く打てる人に',
   };
-  sheet.show('difficulty', [isDaily, g.settings.difficulty], (u) => u.page(isDaily ? 'ひがわり営業の難しさ' : '難しさをえらぶ', tap(g, items[items.length - 1].act), DIFFICULTIES.map((d, i) => {
+  // まだ記録のない人には「やさしい」を目立たせる
+  const fresh = !DIFFICULTIES.some((d) => g.store.loadBest(d.id));
+  const pick = fresh ? 'easy' : g.settings.difficulty;
+  sheet.show('difficulty', [isDaily, pick], (u) => u.page(isDaily ? 'ひがわり営業の難しさ' : '難しさをえらぶ', tap(g, items[items.length - 1].act), DIFFICULTIES.map((d, i) => {
     const b = isDaily ? g.store.loadDailyBest(jstDate(), d.id) : g.store.loadBest(d.id);
-    return u.btn(`<span><b>${d.name}${d.id === 'easy' ? ' <i class="tag green">はじめての人に</i>' : ''}</b><small>${text[d.id]}</small><em>${isDaily ? '今日のベスト' : 'ベスト'} ${b ? `${yen(b.score)}（${rankFor(b.score, d).name}）` : 'まだなし'}</em></span>`, tap(g, items[i].act), { cls: `card ${d.id}${d.id === g.settings.difficulty ? ' cur' : ''}` });
+    return u.btn(`<span><b>${d.name}${d.id === 'easy' ? ' <i class="tag green">はじめての人に</i>' : ''}</b><small>${text[d.id]}</small><em>${isDaily ? '今日のベスト' : 'ベスト'} ${b ? `${yen(b.score)}（${rankFor(b.score, d).name}）` : 'まだなし'}</em></span>`, tap(g, items[i].act), { cls: `card ${d.id}${d.id === pick ? ' cur' : ''}` });
   }).join('')));
 }
 
@@ -189,7 +192,9 @@ function prep({ g, sheet, icons }: MobileUI) {
   const d = difficultyOf(g.settings.difficulty);
   sheet.show('prep', [p.alloc, left], (u) => u.page('開店前の仕込み', tap(g, () => g.returnToDaily()), `
     <p class="lead ${left ? '' : 'ok'}">残り <b>${left}</b> / ${rules.prepBudget}個　${left ? 'まだ振り分けられます' : '振り分け終わり'}</p>
-    <div class="preps">${INGREDIENT_ORDER.map((id: IngredientId) => `<div>${icons.img('icons-dishes', ICON_INDEX[id])}<span>${INGREDIENT_NAME[id]}</span>${u.btn('−', () => g.prepAdd(id, -1), { cls: 'step', off: p.alloc[id] <= 0, label: `${INGREDIENT_NAME[id]}を減らす` })}<b>${p.alloc[id]}</b>${u.btn('＋', () => g.prepAdd(id, 1), { cls: 'step', off: left <= 0 || p.alloc[id] >= cap, label: `${INGREDIENT_NAME[id]}を増やす` })}</div>`).join('')}</div>
+    <div class="preps">${INGREDIENT_ORDER.map((id: IngredientId) => `<div>${icons.img('icons-dishes', ICON_INDEX[id])}<span>${INGREDIENT_NAME[id]}</span>
+      ${u.btn('−', () => g.prepAdd(id, -1), { cls: 'step', off: p.alloc[id] <= 0, label: `${INGREDIENT_NAME[id]}を減らす` })}<b>${p.alloc[id]}</b>
+      ${u.btn('＋', () => g.prepAdd(id, 1), { cls: 'step', off: left <= 0 || p.alloc[id] >= cap, label: `${INGREDIENT_NAME[id]}を増やす` })}</div>`).join('')}</div>
     ${g.daily!.conds.map((c) => condCard(c, d.id, g.daily!.date)).join('')}`,
   `${u.btn('おまかせ', tap(g, () => g.prepReset()))}${u.btn('開店する', tap(g, () => g.start()), { cls: 'b main' })}`));
 }
@@ -208,6 +213,8 @@ function result({ g, sheet, icons }: MobileUI) {
   const s = g.submission;
   const boards = r.daily && g.boards?.date === r.daily.date && g.boards.state === 'ready' ? g.boards.value?.[r.difficultyId] : null;
   const old = r.daily ? g.store.loadDailyBest(r.daily.date, r.difficultyId) : g.store.loadBest(r.difficultyId);
+  // Cで3人以上怒らせたときは、やさしい営業への近道を出す（ほかの難易度へ下げるのを、負けと感じさせない言い方で）
+  const easier = !r.daily && r.difficultyId !== 'easy' && r.rank === 'C' && r.angry >= 3 && ready;
   const step = age > 2.6 ? 3 : age > 2 ? 2 : age > 1.65 ? 1 : 0;
   sheet.show('result', [r.finishedAt, step, s.state, s.message, s.receipt, items.map((i) => i.text), boards?.total], (u) => {
     const main = items[0];
@@ -219,7 +226,7 @@ function result({ g, sheet, icons }: MobileUI) {
       <h1>${r.daily ? `ひがわり営業 ${dateLabel(r.daily.date)}` : '本日の営業終了'}</h1>
       <div class="sum"><b id="count">0</b><small>円</small></div>
       <div class="stamp"><b>${r.rank}</b><span><small>${r.difficulty}</small>${esc(r.title)}<em>${up ? `${up.name}まで あと${yen(up.need)}` : 'いちばん上のランク！'}</em></span></div>
-      <p class="best ${r.best ? 'new' : ''}">${r.best ? (r.daily ? '今日のベスト更新！' : '自己ベスト更新！') : old ? `${r.daily ? '今日のベスト' : '自己ベスト'} ${yen(old.score)}まで あと${yen(old.score - r.score)}` : ''}</p>
+      <p class="best ${r.best ? 'new' : ''}">${r.best ? (g.firstRecord ? `はじめての記録！${up ? `　つぎは${up.name}をめざそう` : ''}` : r.daily ? '今日のベスト更新！' : '自己ベスト更新！') : old && r.score < old.score ? `${r.daily ? '今日のベスト' : '自己ベスト'} ${yen(old.score)}まで あと${yen(old.score - r.score)}` : ''}</p>
       <div class="stats">${[[`${r.served}皿`, '出した料理'], [r.maxCombo, '最大コンボ'], [`${r.angry}人`, '怒って帰った'], [r.kps.toFixed(2), '入力/秒'], [`${(r.accuracy * 100).toFixed(1)}%`, '正確さ'], [`${r.trips}回`, '調達']].map(([v, l]) => `<div><b>${v}</b><small>${l}</small></div>`).join('')}</div>
       ${first ? `<div class="unlock">🏅 実績が開いた！ 「${esc(first.title)}」${r.unlocked.length > 1 ? `ほか${r.unlocked.length - 1}件` : ''}<small>タイトルの「きろく」で会話が読めます</small></div>` : ''}
       ${r.credited ? `<p class="note">貯金箱 +${yen(r.credited)}${r.canPull ? '' : short > 0 ? `（ふくびきまで あと${yen(short)}）` : ''}</p>` : ''}
@@ -227,6 +234,7 @@ function result({ g, sheet, icons }: MobileUI) {
       <div class="family">${icons.img('family-master', 0)}${icons.img('family-wife', 0)}${icons.img('family-daughter', 0)}</div>
     </div>
     <footer class="acts">${main ? u.btn(main.kana === 'のせる' ? `ランキングに${esc(main.text)}` : esc(MENU_NAME[main.kana] ?? main.text), tap(g, main.act), { cls: 'b main big' }) : u.btn('結果を見る', () => { if (g.t - g.resultAt > 0.5) g.resultAt = g.t - RESULT_READY; }, { cls: 'b' })}
+      ${easier ? u.btn('「やさしい」でゆっくり営業する', tap(g, () => g.start('easy')), { cls: 'b wide' }) : ''}
       ${rest.length ? `<div class="grid${rest.length === 4 ? 2 : Math.min(3, rest.length)}">${rest.map((it) => u.btn(esc(MENU_NAME[it.kana] ?? it.text), tap(g, it.act))).join('')}</div>` : ''}</footer>`;
   });
   const c = document.getElementById('count');

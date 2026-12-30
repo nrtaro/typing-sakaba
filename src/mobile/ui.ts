@@ -129,7 +129,7 @@ export class MobileUI {
   private showAsk() {
     const a = this.asking;
     if (!a) return false;
-    this.dialog.show('ask', [a.title], (u) => `<div class="box"><h2>${esc(a.title)}</h2><p>${esc(a.text)}</p><div class="stack">${u.btn('やめておく', () => { this.g.sound.select(); this.asking = null; }, { cls: 'b main' })}${u.btn(esc(a.yes), () => { this.g.sound.select(); this.asking = null; a.act(); }, { cls: 'b danger' })}</div></div>`);
+    this.dialog.show('ask', [a.title], (u) => `<div class="box"><h2>${esc(a.title)}</h2><p>${esc(a.text)}</p><div class="stack">${u.btn('もどる', () => { this.g.sound.select(); this.asking = null; }, { cls: 'b main' })}${u.btn(esc(a.yes), () => { this.g.sound.select(); this.asking = null; a.act(); }, { cls: 'b danger' })}</div></div>`);
     return true;
   }
 

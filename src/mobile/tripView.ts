@@ -1,5 +1,6 @@
 // 縦画面の調達4種。獲物の動き・演出・出来事の受け取りは PC版（MinigameView）のまま使い、
 // 背景・人の位置・打つ札だけを縦画面用にする。
+import type { Art } from '../ui/amber/art';
 import type { FlickMatcher } from '../core/flick';
 import { FISHING, FishingGame, GatheringGame, HuntingGame, TradingGame, type Minigame, type Prey } from '../core/minigames';
 import { procurementReward, rewardKeys } from '../core/procurementRewards';
@@ -28,6 +29,9 @@ const LAYOUT: typeof AMBER = {
   trading: { ...AMBER.trading, master: { x: 46, y: 252, h: 50 }, merchant: { x: 196, y: 246, h: 54 } },
 };
 
+/** 背景が届かないときの地の色（上・下） */
+const PLAIN = { fishing: ['#7fb4cc', '#123a6a'], hunting: ['#e88a3a', '#7a4a22'], gathering: ['#5a7a4a', '#4a2c18'], trading: ['#7fb0d8', '#c08a4a'] } as const;
+
 export class MobileMinigameView extends MinigameView {
   protected override L = LAYOUT;
   protected override lotAt = { x: CX, y: 150 };
@@ -48,18 +52,34 @@ export class MobileMinigameView extends MinigameView {
     return { x: 86 + (i % 5) * 16, y: 280 - Math.floor(i / 5) * 13 };
   }
 
+  /** 店の絵（調達先の背景が届かないと art は空になるので、人物と素材の絵はこちらで描く） */
+  base: Art | null = null;
+
   protected override drawInner(sc: Screen, game: Minigame<unknown>, shop: Shop) {
+    const keep = this.art;
+    this.art ??= this.base;
+    try { this.drawTrip(sc, game, shop); } finally { this.art = keep; }
+  }
+
+  private drawTrip(sc: Screen, game: Minigame<unknown>, shop: Shop) {
     const art = this.art;
     if (!art) return;
+    // 背景が届かなかったときは、地の色だけの場所で遊べるようにする
+    const plain = !art.hasTrip(game.kind);
     const e = sc.ext;
     sc.clearScreen();
     if (game instanceof GatheringGame) {
       const cell = GARDEN.cell(e.w);
       this.L.gathering.slots.forEach((s, i) => { s.x = CX + ((i % 3) - 1) * cell; });
     }
-    drawTripRoom(sc, art, game.kind);
+    if (plain) {
+      const [sky, ground] = PLAIN[game.kind];
+      sc.PR(e.x0, e.y0, e.w, e.h, ground);
+      sc.fade(e.x0, e.y0, e.w, e.h, sky, 1, 0, 'y');
+    } else drawTripRoom(sc, art, game.kind);
     if (shop.phaseIndex === 2) sc.PR(e.x0, e.y0, e.w, e.h, '#141032', 0.32);
-    if (game instanceof FishingGame) this.drawFishingArt(sc, art, game);
+    if (plain && (game instanceof FishingGame || game instanceof HuntingGame)) { /* 人物と獲物の絵も届いていない */ }
+    else if (game instanceof FishingGame) this.drawFishingArt(sc, art, game);
     else if (game instanceof HuntingGame) this.drawHuntingArt(sc, art, game);
     else if (game instanceof GatheringGame) this.drawGatheringArt(sc, art, game);
     else if (game instanceof TradingGame) this.drawTradingArt(sc, art, game);

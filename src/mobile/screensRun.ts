@@ -21,7 +21,8 @@ const T = (s: string) => esc(flickWords(s));
 /** 方針の判子の並び。押すと効果が開く */
 function build(owned: Owned[], open = false) {
   if (!owned.length) return '<p class="note">いまの方針：まだなし</p>';
-  return `<details class="build"${open ? ' open' : ''}><summary>方針 ${owned.length}/${MAX_SLOTS}<span class="seals">${owned.map((o) => `<i style="--c:${FAMILY_COLOR[policyOf(o.id).family]}">${POLICY_SEAL[o.id]}<sub>${o.lv}</sub></i>`).join('')}</span><em>効果を見る</em></summary>${owned.map((o) => `<p><b style="color:${FAMILY_COLOR[policyOf(o.id).family]}">${policyOf(o.id).name} Lv${o.lv}</b>　${T(descOf(o.id, o.lv))}</p>`).join('')}</details>`;
+  const seals = owned.map((o) => `<i style="--c:${FAMILY_COLOR[policyOf(o.id).family]}">${POLICY_SEAL[o.id]}<sub>${o.lv}</sub></i>`).join('');
+  return `<details class="build"${open ? ' open' : ''}><summary>方針 ${owned.length}/${MAX_SLOTS}<span class="seals">${seals}</span><em>効果を見る</em></summary>${owned.map((o) => `<p><b style="color:${FAMILY_COLOR[policyOf(o.id).family]}">${policyOf(o.id).name} Lv${o.lv}</b>　${T(descOf(o.id, o.lv))}</p>`).join('')}</details>`;
 }
 
 function rewards(ids: string[]) {
@@ -101,7 +102,14 @@ export function buildRun(ui: MobileUI) {
       <div class="panel"><b>あそびかた</b><ul><li>毎日の売上目標に届かないと、そこで店じまい</li><li>朝・昼・夜に「方針」を1つずつ選ぶ</li><li>同じ皿に効く方針は、倍率が掛け算で重なる</li></ul></div>
       ${run ? u.btn('この挑戦をやめて、さいしょから', tap(g, () => ui.ask('さいしょから始める？', `のれん${run.loop}枚目・${run.day + 1}日目までの挑戦と、集めた方針が消えます。元には戻せません。`, 'さいしょから', act('さいしょから'))), { cls: 'b small wide' }) : ''}
       ${trials.length ? `<div class="panel"><b class="bad">のれん${loop}枚目の試練</b>${trials.map((t) => `<p><b>${t.name}</b>　${T(t.text(loop))}</p>`).join('')}</div>` : ''}
-      <div class="panel"><b>これまでの記録</b><dl>${[['届いたのれん', `${m.loop}枚目`], ['クリア', `${m.clears}回`], ['挑戦', `${m.runs}回`], ['のれんの格', `${rank.name}${next ? `（あと${next.at - bestCleared(m)}枚で${next.name}）` : ''}`], ['常連のおまけ', `${PERKS.filter((p) => m.daysCleared >= p.at).length}/${PERKS.length}${perk ? `（あと${perk.at - m.daysCleared}日）` : ''}`], ['四日間の最高', m.best.total ? yen(m.best.total) : '―'], ['1日の最高', m.best.day ? yen(m.best.day) : '―'], ['一皿の最高', m.best.serve ? yen(m.best.serve) : '―'], ['最大コンボ', m.best.combo || '―'], ['同時の皿', m.best.chain > 1 ? `${m.best.chain}皿` : '―'], ['かけ合わせ・型', `${m.discovered.length}/${PAIRS.length}・${m.sets.length}/${SETS.length}`]].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></div>`,
+      <div class="panel"><b>これまでの記録</b><dl>${[
+        ['届いたのれん', `${m.loop}枚目`], ['クリア', `${m.clears}回`], ['挑戦', `${m.runs}回`],
+        ['のれんの格', `${rank.name}${next ? `（あと${next.at - bestCleared(m)}枚で${next.name}）` : ''}`],
+        ['常連のおまけ', `${PERKS.filter((p) => m.daysCleared >= p.at).length}/${PERKS.length}${perk ? `（あと${perk.at - m.daysCleared}日）` : ''}`],
+        ['四日間の最高', m.best.total ? yen(m.best.total) : '―'], ['1日の最高', m.best.day ? yen(m.best.day) : '―'],
+        ['一皿の最高', m.best.serve ? yen(m.best.serve) : '―'], ['最大コンボ', m.best.combo || '―'],
+        ['同時の皿', m.best.chain > 1 ? `${m.best.chain}皿` : '―'], ['かけ合わせ・型', `${m.discovered.length}/${PAIRS.length}・${m.sets.length}/${SETS.length}`],
+      ].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></div>`,
     `${u.btn('ずかん', tap(g, act('ずかん')))}${u.btn(run ? 'つづきから' : 'はじめる', tap(g, run ? act('つづき') : act('はじめる')), { cls: 'b main' })}`));
     return;
   }
@@ -211,7 +219,9 @@ function book({ g, sheet }: MobileUI) {
       const avail = availablePolicies(m);
       body = POLICIES.map((p, i) => {
         const open = avail.includes(p.id);
-        return row(i, `<b style="color:${open ? FAMILY_COLOR[p.family] : ''}">${open ? p.name : '？？？'}</b><small>${FAMILY_NAME[p.family]}</small>`, () => (open ? `<p>${rich(descAll(p.id))}</p><p class="note">色の付いた数字は Lv1→Lv2→Lv3</p><p>かけ合わせ：${PAIRS.filter((q) => q.a === p.id || q.b === p.id).map((q) => (m.discovered.includes(pairKey(q.a, q.b)) ? `『${q.name}』` : `${policyOf(q.a === p.id ? q.b : q.a).name}と…`)).join(' ')}</p>` : `<p>解放の条件：${T(p.unlock ?? '')}</p>`), open ? 'got' : '');
+        const pairs = PAIRS.filter((q) => q.a === p.id || q.b === p.id)
+          .map((q) => (m.discovered.includes(pairKey(q.a, q.b)) ? `『${q.name}』` : `${policyOf(q.a === p.id ? q.b : q.a).name}と…`)).join(' ');
+        return row(i, `<b style="color:${open ? FAMILY_COLOR[p.family] : ''}">${open ? p.name : '？？？'}</b><small>${FAMILY_NAME[p.family]}</small>`, () => (open ? `<p>${rich(descAll(p.id))}</p><p class="note">色の付いた数字は Lv1→Lv2→Lv3</p><p>かけ合わせ：${pairs}</p>` : `<p>解放の条件：${T(p.unlock ?? '')}</p>`), open ? 'got' : '');
       }).join('');
     } else {
       const loop = r.run?.loop ?? m.pick;

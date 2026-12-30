@@ -27,7 +27,11 @@ export class MobileGame extends Game {
   protected override makeScreen(canvas: HTMLCanvasElement) { return new PortraitScreen(canvas); }
   protected override makeRanking() { return new MobileRankingClient(); }
   override makeView(): ShopView { return new MobileShopView(); }
-  override makeTripView() { return new MobileMinigameView(); }
+  override makeTripView() {
+    const v = new MobileMinigameView();
+    v.base = this.art;
+    return v;
+  }
 
   /** 外付けキーボードでは Esc の一時停止・戻るだけ受け付ける */
   override onKey(e: KeyboardEvent) {
@@ -44,7 +48,15 @@ export class MobileGame extends Game {
 
   private failed = '';
   /** 1コマの描画で失敗しても、次のコマから続ける（画面が止まって再読み込みしかなくなるのを防ぐ） */
+  /** 開店したら、調達先の背景を1か所ずつ先に読む（遅い回線で、出発のたびに待たせない） */
+  private warmed = false;
+  private async warm() {
+    this.warmed = true;
+    for (const id of ['fishing', 'hunting', 'gathering', 'trading'] as const) await this.art?.ensureTrip(id).catch(() => {});
+  }
+
   override frame(now: number) {
+    if (!this.warmed && this.art && this.mode === 'play') void this.warm();
     try { super.frame(now); } catch (e) {
       const name = String(e);
       if (name !== this.failed) { this.failed = name; reportError(e); }
@@ -88,6 +100,17 @@ export class MobileGame extends Game {
     }
     this.sound.key(this.menu.typed.length || 1);
     if (r.done.length) { r.done[0].data.act(); this.menu.reset(); }
+  }
+
+  /** この営業の前に、同じ難易度の記録がなかった */
+  firstRecord = false;
+
+  override finish() {
+    const d = this.session!.shop.difficulty.id;
+    this.firstRecord = !(this.daily ? this.store.loadDailyBest(this.daily.date, d) : this.store.loadBest(d));
+    super.finish();
+    // 1円も売れていない日は、更新として祝わない
+    if (this.result && this.result.score <= 0) this.result.best = false;
   }
 
   /** 調達の札を押して出発する */

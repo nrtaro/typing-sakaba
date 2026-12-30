@@ -33,7 +33,9 @@ export function buildFukubiki({ g, sheet }: MobileUI) {
   sheet.show('fukubiki', [step, run, last?.items.map((i) => i.id), c.coins, c.tickets, f.message], (u) => {
     const prizes = step === 'cards' ? last!.items.map((got) => {
       const it = itemById(got.id)!;
-      return `<div class="prize s${it.star}" style="background-image:url(${fukubikiUrl(`card-${it.star}`)})"><i style="color:${STAR_COLOR[it.star]}">${stars(it.star)}</i><small>${kind(it)}</small>${it.kind === 'sticker' ? `<img src="${stickerUrl(it.id)}" alt="">` : it.kind === 'plate' ? plate(it.id, g.settings.rankingName || '店主') : ''}<b>${esc(it.name)}</b>${it.kind === 'sound' ? u.btn('♪ 音を試す', () => { g.previewPulledSound(); }, { cls: 'b small' }) : ''}<em>${got.isNew ? 'NEW!' : `かぶり → おまけ札+${got.tickets}`}</em></div>`;
+      const art = it.kind === 'sticker' ? `<img src="${stickerUrl(it.id)}" alt="">` : it.kind === 'plate' ? plate(it.id, g.settings.rankingName || '店主') : '';
+      return `<div class="prize s${it.star}" style="background-image:url(${fukubikiUrl(`card-${it.star}`)})"><i style="color:${STAR_COLOR[it.star]}">${stars(it.star)}</i>
+        <small>${kind(it)}</small>${art}<b>${esc(it.name)}</b>${it.kind === 'sound' ? u.btn('♪ 音を試す', () => { g.previewPulledSound(); }, { cls: 'b small' }) : ''}<em>${got.isNew ? 'NEW!' : `かぶり → おまけ札+${got.tickets}`}</em></div>`;
     }).join('') : '';
     return u.page('ふくびき', tap(g, () => { g.mode = 'title'; }), `${purse}
       <div class="stage-f ${step} star${star}" style="background-image:url(${fukubikiUrl('bg')})">

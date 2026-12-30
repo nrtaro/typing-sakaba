@@ -244,6 +244,8 @@ export interface Difficulty {
   rivalMult: number;
   /** ランクのしきい値の倍率 */
   rankMult: number;
+  /** ランクの基準額（円）をこの難易度だけ直接決めるとき（スマホ版で使う。無ければ 基準×rankMult） */
+  rankMins?: Partial<Record<string, number>>;
 }
 
 export const DIFFICULTIES: Difficulty[] = [
@@ -266,12 +268,15 @@ export const RANKS = [
   { name: 'C', min: 0, title: 'あたたかい家族の店' },
 ];
 
+/** その難易度で、このランクに届く売上 */
+const rankMin = (r: { name: string; min: number }, diff: Difficulty) => diff.rankMins?.[r.name] ?? r.min * diff.rankMult;
+
 export function rankFor(score: number, diff: Difficulty = DIFFICULTIES[1]) {
-  return RANKS.find((r) => score >= r.min * diff.rankMult) ?? RANKS[RANKS.length - 1];
+  return RANKS.find((r) => score >= rankMin(r, diff)) ?? RANKS[RANKS.length - 1];
 }
 
 /** ひとつ上のランクと、あと何円で届くか（いちばん上なら null） */
 export function nextRank(score: number, diff: Difficulty = DIFFICULTIES[1]): { name: string; need: number } | null {
-  const up = [...RANKS].reverse().find((r) => score < r.min * diff.rankMult);
-  return up ? { name: up.name, need: Math.ceil(up.min * diff.rankMult - score) } : null;
+  const up = [...RANKS].reverse().find((r) => score < rankMin(r, diff));
+  return up ? { name: up.name, need: Math.ceil(rankMin(up, diff) - score) } : null;
 }

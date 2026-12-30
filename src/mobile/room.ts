@@ -74,16 +74,37 @@ export function buildRoom(art: Art, id: string, width: number): HTMLCanvasElemen
 export const COUNTER = { x: 6, y: 113, w: 137, h: 40 };
 
 /** 絵を保管して、大きさが変わったときだけ作り直す */
+/** 時間帯の光を、描き置きの絵に一度だけ重ねる（毎コマ重ねると遅い） */
+function tint(c: HTMLCanvasElement, light: 'morning' | 'noon' | 'night') {
+  if (light === 'night') return;
+  const g = c.getContext('2d')!;
+  g.globalCompositeOperation = 'source-atop';
+  if (light === 'noon') {
+    g.fillStyle = 'rgba(255, 242, 196, 0.12)';
+    g.fillRect(0, 0, c.width, c.height);
+    return;
+  }
+  g.fillStyle = 'rgba(58, 42, 106, 0.1)';
+  g.fillRect(0, 0, c.width, c.height);
+  const f = g.createLinearGradient(c.width, 0, c.width * 0.2, 0);
+  f.addColorStop(0, 'rgba(255, 165, 82, 0.34)');
+  f.addColorStop(1, 'rgba(255, 165, 82, 0)');
+  g.fillStyle = f;
+  g.fillRect(0, 0, c.width, c.height);
+}
+
 export class Room {
   private readonly made = new Map<string, HTMLCanvasElement>();
 
-  get(art: Art, id: string, width: number) {
+  /** morning なら、窓から差す赤みのある光を重ねておく。夜でない昼は全体を明るくする */
+  get(art: Art, id: string, width: number, light: 'morning' | 'noon' | 'night' = 'night') {
     const w = Math.ceil(width);
-    const key = `${id}:${w}`;
+    const key = `${id}:${w}:${light}`;
     let c = this.made.get(key);
     if (!c) {
       if (this.made.size > 3) this.made.clear();
       c = buildRoom(art, id, w);
+      tint(c, light);
       this.made.set(key, c);
     }
     return c;

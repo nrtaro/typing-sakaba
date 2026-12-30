@@ -7,7 +7,7 @@
 | 場所 | 中身 |
 |---|---|
 | `http://localhost:8787/` | 本番ビルド＋ランキングのローカルサーバー（ローカルD1）。`?input=flick` でスマホ版、`?input=keyboard` でPC版 |
-| `http://localhost:5292/` | 開発サーバー（変更がすぐ映る） |
+| `http://localhost:5292/` | 開発サーバー（変更がすぐ映る）。**動作の判定は必ず 8787 の本番ビルドで行う** |
 
 `&debug` を付けると、本番ビルドでも `window.__game` を使える。`&slot=名前` で保存を分けられる。
 
@@ -15,13 +15,15 @@
 - `node scripts/mobile/playall.mjs <normal|daily|run|lost|practice|fuku> [幅 高さ 撮影先の頭 元のURL]`
   ボタンは本物のタップ。長い営業は早送り。各場面を撮影し、はみ出し・小さい字・小さいボタンも調べる。
 - `scripts/mobile/drive.mjs`：`start({width,height,base,intro})` で開き、`press('ボタンの文字')`・`kana('え')`（本物のフリック）・`type([...])`・`shot(ファイル)`・`js(式)`・`flick(x,y,dx,dy)`・`size(幅,高さ)`・`errors` を使って自分の手順を書ける。
+- `node scripts/mobile/scenes.mjs 幅 高さ 撮影先の頭 [元のURL]`：営業・怒り・行列・夜・調達4種の場面を作って撮る。
+- `node scripts/mobile/perf.mjs [元のURL]`：CPUを4倍遅くした夜の満席で、1秒のコマ数を測る。
 - `node scripts/mobile/sheet.mjs 出力.png 列数 1枚の幅 画像…`：画像を1枚に並べる。
 - 早送り：`__game.step(1/60)` を繰り返す。次に打つキーは `__game.nextKey()`、打つのは `__game.press(キー)`。
 
 例（スクラッチに置いて実行する）：
 ```js
 import { start, sleep } from 'file:///C:/Users/khrrn/Desktop/My_App/Last-Order/typing-sakaba-mobile/scripts/mobile/drive.mjs';
-const p = await start({ width: 375, height: 812 });
+const p = await start({ width: 375, height: 812, base: 'http://localhost:8787' });
 await p.press('はじめる'); await p.press('通常営業'); await p.press('ふつう');
 await p.until('__game.countdown<=0', 9000);
 await p.shot('C:/…/a.png'); console.log(p.errors); await p.close();

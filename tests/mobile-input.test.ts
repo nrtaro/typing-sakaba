@@ -6,7 +6,7 @@ import { withFlick } from '../src/core/flickStyle';
 import { NORMAL_RULES } from '../src/core/daily';
 import { parseRecord, PlaySession } from '../src/core/session';
 import { SaveStore } from '../src/core/save';
-import { difficultyOf } from '../src/core/shopConfig';
+import { DIFFICULTIES, difficultyOf, nextRank, rankFor } from '../src/core/shopConfig';
 import { Keypad } from '../src/mobile/keypad';
 import { flickLink, inputMode } from '../src/mobile/inputMode';
 import { flickPlay, PLAYERS } from './flickBot';
@@ -118,5 +118,23 @@ describe('版の切り替え', () => {
     document.getElementById('legal-link')!.hidden = false;
     await new Promise((r) => setTimeout(r));
     expect(a.style.display).toBe('');
+  });
+});
+
+describe('ランクの基準', () => {
+  it('スマホ版だけ上の2段を離し、戻すとPC版の値に戻る', () => {
+    const pc = [15000, 18000].map((n) => rankFor(n, difficultyOf('normal')).name);
+    withFlick(() => {
+      expect(rankFor(13499, difficultyOf('normal')).name).toBe('S');
+      expect(rankFor(13500, difficultyOf('normal')).name).toBe('SS');
+      expect(nextRank(13500, difficultyOf('normal'))).toEqual({ name: 'SSS', need: 4000 });
+      expect(rankFor(12499, difficultyOf('easy')).name).toBe('SS');
+      for (const d of DIFFICULTIES) {
+        const at = ['B', 'A', 'S', 'SS', 'SSS'].map((n) => { let s = 0; while (rankFor(s, d).name !== n) s += 10; return s; });
+        expect([...at].sort((a, b) => a - b)).toEqual(at);
+      }
+    });
+    expect(DIFFICULTIES.some((d) => 'rankMins' in d)).toBe(false);
+    expect([15000, 18000].map((n) => rankFor(n, difficultyOf('normal')).name)).toEqual(pc);
   });
 });

@@ -28,6 +28,7 @@ export function flickPlay(seed: number, diff: DifficultyId, rules: DayRules, p: 
   const s = new PlaySession(seed, difficultyOf(diff), rules, o.prep ?? null, o.build ?? null);
   const rng = new Rng(seed * 31 + 7);
   let wait = p.think;
+  let aim = '';
   while (!s.finished) {
     s.tick();
     s.drain();
@@ -35,7 +36,8 @@ export function flickPlay(seed: number, diff: DifficultyId, rules: DayRules, p: 
     wait -= 1 / 60;
     if (wait > 0 || s.finished) continue;
     const loose = diff === 'easy';
-    const start = (kana: string) => {
+    const start = (id: string, kana: string) => {
+      aim = id;
       s.input(new FlickMatcher(kana, loose).strokes[0]);
       wait = 1 / p.sps;
     };
@@ -45,24 +47,25 @@ export function flickPlay(seed: number, diff: DifficultyId, rules: DayRules, p: 
       const input = (s.trip ? s.trip.game : s.shop).input;
       if (!input.active.length) wait += p.think;
     };
-    const rest = (m: unknown) => (m as FlickMatcher).strokes;
+    // 同じ字で始まる言葉が並んでいても、狙った相手の続きを打つ（狙いが消えたら、残った候補の続き）
+    const rest = (list: readonly { target: { id: string }; matcher: unknown }[]) => ((list.find((a) => a.target.id === aim) ?? list[0]).matcher as FlickMatcher).strokes;
     if (s.trip) {
       if (s.trip.phase !== 'game') { wait = 0.1; continue; }
       const g = s.trip.game;
-      if (g.input.active[0]) { go(rest(g.input.active[0].matcher)); continue; }
+      if (g.input.active[0]) { go(rest(g.input.active)); continue; }
       const t = (g.targets() as { id: string; kana: string }[]).find((x) => !(g instanceof GatheringGame) || !!g.sprouts.find((sp) => sp.id === x.id)?.ing);
-      if (t) start(t.kana); else wait = 0.1;
+      if (t) start(t.id, t.kana); else wait = 0.1;
       continue;
     }
     const shop = s.shop;
-    if (shop.input.active[0]) { go(rest(shop.input.active[0].matcher)); continue; }
+    if (shop.input.active[0]) { go(rest(shop.input.active)); continue; }
     const waiting = shop.seats.map((g, i) => ({ g, i })).filter((x) => x.g?.state === 'wait');
     const ok = waiting.filter((x) => !shop.canMake(x.g!.dish).length).sort((a, b) => a.g!.wait - b.g!.wait)[0];
     const blocked = waiting.filter((x) => shop.canMake(x.g!.dish).length);
     // 作れる注文がないか、作れない注文が2つ以上たまったら取りに行く
     const want = ok && blocked.length < 2 ? `seat:${ok.i}` : blocked.length ? `trip:${SOURCE[shop.canMake(blocked[0].g!.dish)[0]]}` : ok ? `seat:${ok.i}` : null;
     const target = shop.targets().find((t) => t.id === want);
-    if (target) start(target.kana); else wait = 0.1;
+    if (target) start(target.id, target.kana); else wait = 0.1;
   }
   return s;
 }

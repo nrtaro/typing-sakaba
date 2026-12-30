@@ -91,9 +91,9 @@ export class Hud {
       ? `<b>${shop.combo}</b>コンボ${shop.multiplier > 1 ? `<em>×${shop.multiplier.toFixed(1)}</em>` : ''}<span class="life" aria-label="ミス猶予あと${shop.comboMissesLeft}回">${allow <= 6 ? Array.from({ length: allow }, (_, i) => `<i class="${i < shop.comboMissesLeft ? 'on' : ''}"></i>`).join('') : ''}</span>`
       : '');
     cls(this.combo, 'hot', shop.combo >= 10);
-    // left ではなく transform で動かす（毎コマの配置の計算を避ける）
-    const at = `translateX(${Math.min(100, (shop.clock / DAY_LENGTH) * 100).toFixed(1)}%)`;
-    if (at !== this.markAt) { this.markAt = at; this.mark.style.transform = at; }
+    // 0.5%（約1秒）ごとにだけ動かす（毎コマ動かすと、そのたびに配置の計算が走る）
+    const at = `${Math.round(Math.min(100, (shop.clock / DAY_LENGTH) * 100) * 2) / 2}%`;
+    if (at !== this.markAt) { this.markAt = at; this.mark.style.left = at; }
     const ph = String(shop.phaseIndex);
     if (this.phases.dataset.ph !== ph) this.phases.dataset.ph = ph;
 

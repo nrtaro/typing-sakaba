@@ -2,7 +2,7 @@
 // PC=1 で、同じ指標のPC版（ローマ字のボット）を測る。TUNE='{"easy":{"everyMult":2}}' で値を仮に変えて試せる。
 import { writeFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { NORMAL_RULES } from '../../src/core/daily';
+import { STANDARD_RULES } from '../../src/core/daily';
 import { withFlick } from '../../src/core/flickStyle';
 import type { PlaySession } from '../../src/core/session';
 import { rankFor, difficultyOf, type DifficultyId } from '../../src/core/shopConfig';
@@ -36,8 +36,8 @@ const CASES: [string, (typeof PLAYERS)['mid']][] = [
 ];
 // 難易度ごとに分けて、同時に測る
 test.concurrent.each(LEVELS)('%s', async (d) => {
-  const rows = process.env.PC ? [2, 3.5, 5, 8].map((kps) => measure(d, `PC ${kps}打/秒`, (seed, tick) => botPlay(seed, d, NORMAL_RULES, kps, null, tick)))
-    : withFlick(() => { Object.assign(difficultyOf(d), TUNE[d]); return CASES.map(([k, p]) => measure(d, k, (seed, tick) => flickPlay(seed, d, NORMAL_RULES, p, { onTick: tick }))); });
+  const rows = process.env.PC ? [2, 3.5, 5, 8].map((kps) => measure(d, `PC ${kps}打/秒`, (seed, tick) => botPlay(seed, d, STANDARD_RULES, kps, null, tick)))
+    : withFlick(() => { Object.assign(difficultyOf(d), TUNE[d]); return CASES.map(([k, p]) => measure(d, k, (seed, tick) => flickPlay(seed, d, STANDARD_RULES, p, { onTick: tick }))); });
   writeFileSync(`${process.env.OUT ?? 'node_modules/.balance'}.${d}.json`, JSON.stringify(rows));
   expect(rows.length).toBeGreaterThan(3);
 });

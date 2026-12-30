@@ -1,8 +1,9 @@
 // 全モードの通しプレイ。ボタンは本物のタップ、言葉ははじめだけ本物のフリックで打ち、長い営業は早送りする。
 // 使い方：node scripts/mobile/playall.mjs <normal|daily|run|lost|practice|fuku> [幅 高さ 撮影先の頭 元のURL]
+// 既定は本番ビルド（npm run build のあと npx wrangler dev --local --port 8787）。開発サーバーだけで確かめない
 import { start, sleep } from './drive.mjs';
 
-const [mode, w = '375', h = '812', out = '', base = 'http://localhost:5292'] = process.argv.slice(2);
+const [mode, w = '375', h = '812', out = '', base = 'http://localhost:8787'] = process.argv.slice(2);
 setTimeout(() => { console.log(mode, '時間切れ'); process.exit(1); }, mode === 'run' ? 110000 : 75000).unref();
 const p = await start({ width: +w, height: +h, base, seed: { tutorialDone: mode !== 'practice' } });
 let n = 0;
@@ -22,7 +23,7 @@ const snap = async (name) => {
 let failed = 0;
 const fast = (sps, stop = 'false', seconds = 400) => p.js(`await (async()=>{const g=__game;let a=0;for(let i=0;i<${seconds}*60;i++){if(g.mode!=='play'||g.runUI.pick||(${stop}))return i;
   g.step(1/60);a+=${sps}/60;if(a>=1){a-=1;const k=g.nextKey();if(k)g.press(k);else if(g.playing&&!g.trip){const s=g.shop,b=s.seats.find(q=>q&&q.state==='wait'&&s.canMake(q.dish).length);if(b){const id={fish:'fishing',meat:'hunting',veg:'gathering',mush:'gathering',ale:'trading',spice:'trading'}[s.canMake(b.dish)[0]];g.tapTrip(id)}}}
-  if(i%1200===0)await new Promise(r=>setTimeout(r))}return -1})()`);
+  if(i%1200===0||(g.trip?.phase==='intro'&&g.trip.t<=1/60&&g.tripView.art&&!g.tripView.art.hasTrip(g.trip.game.kind)&&(--i,1)))await new Promise(r=>setTimeout(r))}return -1})()`);
 /** 本物のフリックで打つ */
 const real = async (ms) => { const t = Date.now(); while (Date.now() - t < ms) { const c = await p.js('__game.nextKey()'); if (c) await p.kana(c); await sleep(90); } };
 const opened = () => p.until('__game.mode==="play"&&__game.countdown<=0', 15000);
@@ -38,7 +39,7 @@ try {
     await fast(2.6); await sleep(700); await snap('結果1'); await sleep(2600); await snap('結果2');
     say('売上', await p.js('JSON.stringify([__game.result.score,__game.result.rank,__game.result.best])'));
     await p.press('もういちど'); await opened(); await p.press('Ⅱ').catch(async () => p.js('__game.autoPause()')); await snap('一時停止'); await p.press('営業にもどる'); await sleep(300);
-    say('再開', await p.js('__game.paused+" "+__game.mode')); await p.js('__game.autoPause()'); await sleep(200); await p.press('やめて'); await sleep(200); await p.press('やめて'); await sleep(200); say('やめた後', await p.mode());
+    say('再開', await p.js('__game.paused+" "+__game.mode')); await p.js('__game.autoPause()'); await sleep(200); await p.press('やめて'); await sleep(200); await p.press('やめてタイトルへ'); await sleep(200); say('やめた後', await p.mode());
     await p.js('location.reload()'); await sleep(600); await p.until('window.__game&&__game.artState!=="loading"', 30000);
     say('再読み込み後のベスト', await p.js('JSON.stringify(__game.store.loadBest("normal"))?.slice(0,60)'), '保存名', await p.js('Object.keys(localStorage).join(",")'));
   } else if (mode === 'daily') {

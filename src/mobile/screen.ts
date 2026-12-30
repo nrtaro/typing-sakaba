@@ -22,7 +22,22 @@ export class PortraitScreen extends Screen {
     this.fit();
   }
 
+  /** 測った文字の幅（基準の座標）。同じ札の字を毎コマ測り直さない */
+  private readonly widths = new Map<string, number>();
+
+  override W(text: string, size: number) {
+    const key = `${size}|${text}`;
+    let w = this.widths.get(key);
+    if (w === undefined) {
+      if (this.widths.size > 600) this.widths.clear();
+      w = super.W(text, size);
+      this.widths.set(key, w);
+    }
+    return w;
+  }
+
   override fit() {
+    this.widths?.clear();
     const box = this.canvas.parentElement?.getBoundingClientRect();
     const dpr = Math.min(3, window.devicePixelRatio || 1);
     const cw = Math.max(1, Math.round((box?.width || window.innerWidth) * dpr));

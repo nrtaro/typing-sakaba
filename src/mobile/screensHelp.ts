@@ -50,7 +50,9 @@ export function buildHelp(ui: MobileUI) {
         gathering: ['野菜やきのこの【名前】をはじく', '毒きのこは打たない', '生えている間に摘もう'],
         trading: ['【品物の名前】を最後まで入れる', 'ライバルより先に落札', 'ミスなしで1箱おまけ'],
       };
-      body = TRIPS.map((t) => `<div class="card trip-help ${t.id}">${icons.img(`family-${t.who}`, 0, 'pic', 0.5)}<span><b>${t.text}</b><small>${t.place}で${FAMILY_NAME[t.who]}が${t.act}　${t.gives.map((id) => `${icons.img('icons-dishes', ICON_INDEX[id])}${INGREDIENT_NAME[id]}`).join(' ')}</small><em>${text[t.id].map((l) => splitHot(l).map(([p, h]) => (h ? `<mark>${p}</mark>` : p)).join('')).join('<br>')}</em></span></div>`).join('')
+      body = TRIPS.map((t) => `<div class="card trip-help ${t.id}">${icons.img(`family-${t.who}`, 0, 'pic', 0.5)}<span><b>${t.text}</b>
+          <small>${t.place}で${FAMILY_NAME[t.who]}が${t.act}　${t.gives.map((id) => `${icons.img('icons-dishes', ICON_INDEX[id])}${INGREDIENT_NAME[id]}`).join(' ')}</small>
+          <em>${text[t.id].map((l) => splitHot(l).map(([p, h]) => (h ? `<mark>${p}</mark>` : p)).join('')).join('<br>')}</em></span></div>`).join('')
         + '<p class="note">長い言葉ほど多く取れます。「店に戻る」でいつでも切り上げられます</p>';
     } else if (page === 2) {
       body = `<div class="panel"><b>通常営業</b><ul><li>3分間で、売上の自己ベストに挑戦</li><li>お客の来かたは、遊ぶたびに変わる</li><li>自己ベストは難易度ごとに残る</li></ul></div>

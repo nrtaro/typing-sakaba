@@ -36,11 +36,14 @@ export const FLICK_TAVERN = {
 };
 export const FLICK_CREW_HOME = { wife: { x: 160, y: 137 }, daughter: { x: 180, y: 139 } };
 
-/** 【難易度ごとの調整】PC版の値から変える所だけ */
+/**
+ * 【難易度ごとの調整】PC版の値から変える所だけ。
+ * rankMins は【SSの売上】【SSSの売上】：S までの倍率のままだと、普通の人・速い人が最高ランクに張り付くため、上の2段だけ離す
+ */
 export const FLICK_DIFFICULTY: Record<DifficultyId, Partial<Difficulty>> = {
-  easy: { everyMult: 2.1, waitMult: 1.5, preyMult: 0.4, rivalMult: 0.3, rankMult: 0.42 },
-  normal: { everyMult: 1.5, waitMult: 1.05, preyMult: 0.65, rivalMult: 0.6, hookMult: 2, sproutLifeMult: 1.6, rankMult: 0.72 },
-  hard: { everyMult: 1.05, waitMult: 0.78, preyMult: 0.8, rivalMult: 0.8, hookMult: 1.5, sproutLifeMult: 1.35, rankMult: 1 },
+  easy: { everyMult: 2.1, waitMult: 1.5, preyMult: 0.4, rivalMult: 0.3, rankMult: 0.42, rankMins: { SS: 9500, SSS: 12500 } },
+  normal: { everyMult: 1.5, waitMult: 1.05, preyMult: 0.72, rivalMult: 0.6, hookMult: 2, sproutLifeMult: 1.6, rankMult: 0.85, rankMins: { SS: 13500, SSS: 17500 } },
+  hard: { everyMult: 1.05, waitMult: 0.78, preyMult: 0.8, rivalMult: 0.8, hookMult: 1.5, sproutLifeMult: 1.35, rankMult: 1, rankMins: { SSS: 20000 } },
 };
 
 /** 【繁盛記の倍率】お客の間隔・待ち時間・目標額（日ごと）。PC版が 1。遅い人が1日目で終わらないよう、はじめの2日を軽くする */
@@ -66,7 +69,7 @@ export function useFlick(): () => void {
     Object.assign(CREW_HOME.daughter, home.daughter);
     SHOP.seats = seats;
     Object.assign(RUN_TUNE, run);
-    DIFFICULTIES.forEach((d, i) => Object.assign(d, diffs[i]));
+    DIFFICULTIES.forEach((d, i) => { delete d.rankMins; Object.assign(d, diffs[i]); });
   };
 }
 
