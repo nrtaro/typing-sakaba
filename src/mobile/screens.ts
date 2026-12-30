@@ -11,12 +11,13 @@ import { ICON_INDEX } from '../ui/amber/layout';
 import { SETTING_ROWS } from '../ui/screens/settings';
 import { RESULT_READY } from '../ui/screens/shared';
 import { finishIntro } from '../ui/screens/intro';
+import { fukubikiUrl } from '../ui/screens/fukubiki';
 import { esc, yen } from './dom';
 import { switchInput } from './inputMode';
 import { MENU_NAME, type MobileUI } from './ui';
 import { buildHelp, tryBox } from './screensHelp';
 import { buildRecords } from './screensRecords';
-import { buildFukubiki } from './screensFukubiki';
+import { FUKU_ART, buildFukubiki } from './screensFukubiki';
 import { buildRun } from './screensRun';
 
 type G = MobileUI['g'];
@@ -72,18 +73,27 @@ function boardTop(b: DailyBoard | null | undefined) {
   return t ? `👑 ${esc(t.name)} ${yen(t.score)}` : b ? 'まだ1位がいません' : '';
 }
 
+/** ふくびきの絵を先に読む（開いた直後に枠が空にならないように） */
+let loaded = false;
+function preload() {
+  if (loaded) return;
+  loaded = true;
+  setTimeout(() => { for (const f of FUKU_ART) new Image().src = fukubikiUrl(f); }, 1500);
+}
+
 function title({ g, sheet, icons }: MobileUI) {
   const [start, help, rank, rec, fuku, conf] = g.menuItems();
+  preload();
   const best = DIFFICULTIES.map((d) => ({ d, b: g.store.loadBest(d.id) }));
   const top = g.boards?.state === 'ready' ? boardTop(g.boards.value?.[g.settings.difficulty]) : '';
   const state = [best.map((x) => x.b?.score), top, g.coinsNow(), g.unreadRecords(), g.canPullNow(), g.settings.difficulty];
   sheet.show('title', state, (u) => `
     <div class="title">
-      <div class="sign"><h1 class="logo">タイピング酒場</h1><p>～おやじと女将と看板娘～</p></div>
+      <div class="front"><div class="sign"><h1 class="logo">タイピング酒場</h1><p>～おやじと女将と看板娘～</p></div>
       <div class="board"><b>自己ベスト</b>${best.map(({ d, b }) => `<div class="${d.id === g.settings.difficulty ? 'cur' : ''}"><span>${d.name}</span><span>${b ? b.score.toLocaleString() : '―'}</span><em>${b ? rankFor(b.score, d).name : ''}</em></div>`).join('')}</div>
       <div class="gap"></div>
       <div class="info">${top ? `<span>今日の1位（${difficultyOf(g.settings.difficulty).name}）　${top}</span>` : ''}<span>貯金箱 ${yen(g.coinsNow())}</span></div>
-      <div class="counter">
+      </div><div class="counter">
         ${u.btn('はじめる', tap(g, start.act), { cls: 'b main big' })}
         <div class="grid3">
           ${u.btn('あそびかた', tap(g, help.act))}

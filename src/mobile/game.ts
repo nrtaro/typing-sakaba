@@ -20,7 +20,7 @@ import type { MobileUI } from './ui';
 export const MOBILE_APP = '~mobile';
 
 export class MobileGame extends Game {
-  readonly pad = new Keypad({ onKey: (k) => this.press(k), onBack: () => this.press('Backspace'), onClear: () => this.press(' ') });
+  readonly pad = new Keypad({ onKey: (k) => this.press(k), onBack: () => this.press('Backspace'), onClear: () => this.press(' '), onTouch: () => { if (this.playing || this.trying) this.sound.tick(); } });
   ui: MobileUI | null = null;
 
   protected override makeStore(slot: string) { return new SaveStore(localStore(), slot, MOBILE_APP); }

@@ -39,6 +39,9 @@ export class Hud {
   private readonly cards = new Map<string, HTMLButtonElement>();
   private readonly home = document.createElement('button');
   private missAt = -10;
+  private markAt = '';
+  /** 横向きのタブレットだけに出す注文の一覧（右の上の空きを使う） */
+  readonly orders = div('orders');
 
   constructor(private readonly g: MobileGame, private readonly icons: Icons) {
     const pause = document.createElement('button');
@@ -88,7 +91,9 @@ export class Hud {
       ? `<b>${shop.combo}</b>コンボ${shop.multiplier > 1 ? `<em>×${shop.multiplier.toFixed(1)}</em>` : ''}<span class="life" aria-label="ミス猶予あと${shop.comboMissesLeft}回">${allow <= 6 ? Array.from({ length: allow }, (_, i) => `<i class="${i < shop.comboMissesLeft ? 'on' : ''}"></i>`).join('') : ''}</span>`
       : '');
     cls(this.combo, 'hot', shop.combo >= 10);
-    this.mark.style.left = `${Math.min(100, (shop.clock / DAY_LENGTH) * 100)}%`;
+    // left ではなく transform で動かす（毎コマの配置の計算を避ける）
+    const at = `translateX(${Math.min(100, (shop.clock / DAY_LENGTH) * 100).toFixed(1)}%)`;
+    if (at !== this.markAt) { this.markAt = at; this.mark.style.transform = at; }
     const ph = String(shop.phaseIndex);
     if (this.phases.dataset.ph !== ph) this.phases.dataset.ph = ph;
 
@@ -108,13 +113,11 @@ export class Hud {
         const b = this.cards.get(t.id)!;
         const live = shop.input.active.some((l) => l.target.id === `trip:${t.id}`);
         const lucky = shop.luckyTrip() === t.id;
+        const note = this.stockNote(t.gives);
         put(b, `${this.icons.img(`family-${t.who}`, 0, 'face', 0.42)}<b>${t.kana}</b><span>${t.gives.map((id) => {
           const n = shop.stock[id];
-          const coming = shop.pendingFor(id);
-          const rots = n > 0 ? shop.spoilsIn(id) : null;
-          const full = shop.rules.storageCap !== null && n >= shop.rules.storageCap;
-          return `<i class="${need.has(id) ? 'need' : n <= 2 ? 'low' : ''}">${this.icons.img('icons-dishes', ICON_INDEX[id], '', 1, INGREDIENT_NAME[id])}${n}${coming ? `<u>+${coming.n}…${Math.ceil(coming.in)}秒</u>` : rots !== null && rots <= 12 ? `<u class="rot">傷む${Math.ceil(rots)}秒</u>` : full ? '<u>満</u>' : ''}</i>`;
-        }).join('')}</span>${lucky ? `<em>当たり×${shop.rules.luckyMult}</em>` : ''}`);
+          return `<i class="${need.has(id) ? 'need' : n <= 2 ? 'low' : ''}">${this.icons.img('icons-dishes', ICON_INDEX[id], '', 1, INGREDIENT_NAME[id])}${n}</i>`;
+        }).join('')}</span>${note ? `<u class="${note[1]}">${note[0]}</u>` : ''}${lucky ? `<em>当たり×${shop.rules.luckyMult}</em>` : ''}`);
         cls(b, 'live', live);
         cls(b, 'dim', (typing && !live) || !!shop.away || shop.noTrips || (!!shop.onlyTrip && shop.onlyTrip !== t.id));
         cls(b, 'need', t.gives.some((id) => need.has(id)));
@@ -125,8 +128,31 @@ export class Hud {
     }
     this.updateTyped(inTrip);
     this.updateChips();
+    this.updateOrders();
     const bn = g.view.banner;
     put(this.voice, bn && !inTrip ? `<span style="color:${bn.col}">${esc(bn.text)}</span>` : '');
+  }
+
+  /** 調達の札の上に1行で出す、在庫の知らせ（届くまで ＞ 傷む ＞ 満杯） */
+  private stockNote(ids: readonly IngredientId[]): [string, string] | null {
+    const shop = this.g.shop!;
+    const coming = ids.map((id) => ({ id, p: shop.pendingFor(id) })).filter((x) => x.p);
+    if (coming.length) return [`${coming.map((x) => `+${x.p!.n}`).join(' ')} あと${Math.ceil(Math.min(...coming.map((x) => x.p!.in)))}秒`, ''];
+    const rots = ids.filter((id) => shop.stock[id] > 0).map((id) => ({ id, s: shop.spoilsIn(id) })).filter((x) => x.s !== null && x.s <= 12).sort((a, b) => a.s! - b.s!)[0];
+    if (rots) return [`${INGREDIENT_NAME[rots.id]}が傷む ${Math.ceil(rots.s!)}秒`, 'rot'];
+    const cap = shop.rules.storageCap;
+    const full = cap === null ? [] : ids.filter((id) => shop.stock[id] >= cap);
+    return full.length ? [full.length === ids.length ? '満杯' : `${INGREDIENT_NAME[full[0]]}が満杯`, 'rot'] : null;
+  }
+
+  private updateOrders() {
+    if (!this.orders.offsetParent) return;
+    const shop = this.g.shop!;
+    const list = shop.seats.filter((s) => s?.state === 'wait').sort((a, b) => a!.wait - b!.wait);
+    put(this.orders, `<b>注文 ${list.length}件${shop.queue.length ? `・外で${shop.queue.length}人待ち` : ''}</b>${list.map((s) => {
+      const p = Math.max(0, Math.round((s!.wait / s!.maxWait) * 20) * 5);
+      return `<p class="${p <= 30 ? 'red' : ''}"><span>${s!.dish.kana}<small>${esc(s!.dish.text)}</small></span><i>${INGREDIENT_ORDER.filter((id) => s!.dish.need[id]).map((id) => `<em class="${shop.stock[id] < s!.dish.need[id]! ? 'need' : ''}">${this.icons.img('icons-dishes', ICON_INDEX[id])}×${s!.dish.need[id]}</em>`).join('')}</i><s style="width:${p}%"></s></p>`;
+    }).join('')}`);
   }
 
   /** 打ちかけの言葉。候補が1つに決まったら、読みを大きく出して次の字を示す */
@@ -152,7 +178,11 @@ export class Hud {
     const base = strokesFor(next)?.[0] ?? next;
     put(this.typed, one
       ? `<span class="${kana.length > 9 ? 'long' : ''}"><i>${kana.slice(0, pos)}</i><u${m.needsMod ? ' class="mod"' : ''}>${next}</u>${kana.slice(pos + 1)}</span>${m.needsMod ? `<small class="how">${base}→${next}</small>` : ''}`
-      : `<span><i>${kana.slice(0, pos)}</i>${m.needsMod ? base : ''}</span><small>${act.length}つの候補</small>`);
+      : `<span class="multi">${act.slice(0, 3).map((x) => {
+        const n = (x.matcher as FlickMatcher).kanaPos;
+        const k = x.target.kana;
+        return `<b><i>${k.slice(0, n)}</i><u>${k[n] ?? ''}</u>${k.slice(n + 1)}</b>`;
+      }).join('')}</span>${act.length > 3 ? `<small>ほか${act.length - 3}</small>` : ''}`);
     g.pad.guide(one || m.needsMod ? m.strokes[0] : null, g.tutorial !== null || g.shop!.difficulty.id === 'easy' || m.strokes[0] === MOD);
   }
 
@@ -166,7 +196,7 @@ export class Hud {
     const run = g.view.run;
     if (run) {
       const done = shop.score >= run.goal;
-      out.push(`<div class="goal ${done ? 'done' : ''}"><s style="width:${Math.min(100, (shop.score / Math.max(1, run.goal)) * 100)}%"></s><b>${run.day + 1}日目</b>${done ? `目標突破！ +${(shop.score - run.goal).toLocaleString()}` : `目標まで あと${(run.goal - shop.score).toLocaleString()}円`}</div>`);
+      out.push(`<div class="goal ${done ? 'done' : ''}"><s style="width:${Math.min(100, (shop.score / Math.max(1, run.goal)) * 100)}%"></s><b>${run.day + 1}日目</b>${done ? `目標突破！ +${(shop.score - run.goal).toLocaleString()}` : `<span>目標まで </span>あと${(run.goal - shop.score).toLocaleString()}円`}</div>`);
       if (run.owned.length) {
         out.push(`<div class="seals">${run.owned.map((o) => {
           const hot = g.view.time - (run.fired[o.id as PolicyId] ?? -10) < 0.5;
@@ -189,6 +219,7 @@ export class Hud {
       put(this.chips, waiting.length ? `<span class="${worst < 0.3 ? 'red' : ''}">店で${waiting.length}人が待っている${worst < 0.3 ? '！' : ''}</span>` : '');
       return;
     }
+    if (shop.queue.length) chip(`外で${shop.queue.length}人待ち`, shop.queue.length > 1 ? 'red' : '');
     if (g.tutorial) chip('れんしゅう中・時計は止まっています', 'gold');
     if (r.storageCap !== null) chip(`倉庫は${r.storageCap}個まで`);
     if (r.awayWaitRate > 0) chip('調達中もお客が待つ', 'red');

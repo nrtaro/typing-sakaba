@@ -8,6 +8,8 @@ export interface KeypadHandlers {
   onKey(key: string): void;
   onBack(): void;
   onClear(): void;
+  /** 指が触れた瞬間（音で受け付けを知らせる） */
+  onTouch?(): void;
 }
 
 interface Touch { btn: HTMLElement; chars: string[]; x: number; y: number; dir: Dir }
@@ -70,6 +72,7 @@ export class Keypad {
       b.setPointerCapture(e.pointerId);
       this.touches.set(e.pointerId, { btn: b, chars, x: e.clientX, y: e.clientY, dir: 0 });
       b.classList.add('on');
+      this.on.onTouch?.();
       this.show(b, chars[0] === MOD ? '' : chars[0]);
     });
     return b;
@@ -117,11 +120,14 @@ export class Keypad {
     for (const id of [...this.touches.keys()]) this.drop(id);
   }
 
-  /** 指で隠れないよう、キーの上に今の文字を大きく出す */
+  /** 指で隠れないよう、キーの上（上の段は横）に今の文字を大きく出す */
   private show(b: HTMLElement, ch: string) {
     this.pop.hidden = !ch;
     this.pop.textContent = ch;
-    this.pop.style.left = `${b.offsetLeft + b.offsetWidth / 2}px`;
-    this.pop.style.top = `${b.offsetTop}px`;
+    // いちばん上の段だけは横に出す（上に出すと、打ちかけの言葉と調達の札を隠す）
+    const upper = b.offsetTop < 20;
+    const side = b.offsetLeft < 20 || b.offsetLeft + b.offsetWidth * 2 < this.el.offsetWidth ? 1 : -1;
+    this.pop.style.left = `${b.offsetLeft + b.offsetWidth / 2 + (upper ? side * (b.offsetWidth / 2 + 33) : 0)}px`;
+    this.pop.style.top = `${b.offsetTop + (upper ? 62 : 0)}px`;
   }
 }

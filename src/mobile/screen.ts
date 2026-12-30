@@ -7,7 +7,7 @@ export const MW = 240;
 export const MIN_H = 206;
 /** 店内の下端（手前の机の足元の少し下） */
 export const FLOOR_BOTTOM = 290;
-/** 横に広げる上限（これより広い枠では左右に陰を付ける） */
+/** 横に広げる上限（これより広い枠では、全体を大きくして上を切る） */
 const MAX_W = 420;
 
 export class PortraitScreen extends Screen {
@@ -29,7 +29,8 @@ export class PortraitScreen extends Screen {
     const ch = Math.max(1, Math.round((box?.height || window.innerHeight) * dpr));
     if (this.canvas.width !== cw) this.canvas.width = cw;
     if (this.canvas.height !== ch) this.canvas.height = ch;
-    this.S = Math.min(cw / MW, ch / MIN_H);
+    // とても横長の枠では、左右に黒い帯が出ないところまで広げる
+    this.S = Math.max(Math.min(cw / MW, ch / MIN_H), cw / MAX_W);
     this.vw = Math.min(MAX_W, cw / this.S);
     this.vh = ch / this.S;
     this.DX = (this.vw - MW) / 2;

@@ -7,10 +7,9 @@ const KITCHEN_W = 151;
 const WALL_TOP = 17;
 /** 床板だけが写っている所 */
 const PLANK = { x: 28, y: 163, w: 108, h: 58 };
-const RUG = { x: 177, y: 106, w: 258, h: 103 };
-const DOOR = { x: 451, y: 112, h: 96 };
+const RUG = { x: 177, y: 107, w: 129, h: 102 };
+const DOOR = { x: 451, y: 107, h: 101 };
 const ROOM_BOTTOM = 310;
-const BLEND = 14;
 
 /** 店内を1枚の絵にする。width は基準の幅（240以上） */
 export function buildRoom(art: Art, id: string, width: number): HTMLCanvasElement {
@@ -26,48 +25,46 @@ export function buildRoom(art: Art, id: string, width: number): HTMLCanvasElemen
   const put = (sx: number, sy: number, w: number, h: number, x: number, y: number) => {
     if (w > 0 && h > 0) g.drawImage(img, r(sx), r(sy), r(w), r(h), r(x), r(y - WALL_TOP), r(w), r(h));
   };
-  const soft = (sx: number, sy: number, w: number, h: number, x: number, y: number) => {
-    const t = document.createElement('canvas');
-    t.width = r(w);
-    t.height = r(h);
-    const tg = t.getContext('2d')!;
-    tg.drawImage(img, r(sx), r(sy), r(w), r(h), 0, 0, r(w), r(h));
-    const fade = tg.createLinearGradient(0, 0, r(BLEND * 2), 0);
-    fade.addColorStop(0, 'transparent');
-    fade.addColorStop(1, '#000');
-    tg.globalCompositeOperation = 'destination-in';
-    tg.fillStyle = fade;
-    tg.fillRect(0, 0, t.width, t.height);
-    g.drawImage(t, r(x), r(y - WALL_TOP));
-  };
   // 床板を敷き詰める（1段ごとに横へずらして、継ぎ目をそろえない）
   for (let row = 0, y = 104; y < ROOM_BOTTOM; row++, y += PLANK.h) {
     for (let x = -((row * 47) % PLANK.w); x < width; x += PLANK.w) put(PLANK.x, PLANK.y, PLANK.w, PLANK.h, x, y);
   }
-  // 右側：壁・窓と、入り口の横の植木
+  // 右側：壁と窓
   const rightW = width - KITCHEN_W;
-  put(480 - rightW, WALL_TOP, rightW, 106 - WALL_TOP, KITCHEN_W, WALL_TOP);
-  put(438, 100, 42, 70, width - 42, 100);
-  // 左側：厨房とカウンター
+  put(480 - rightW, WALL_TOP, rightW, 108 - WALL_TOP, KITCHEN_W, WALL_TOP);
+  // 左側：厨房とカウンター。棚の柱は、足元の瓶の台まで切り出す
   put(0, WALL_TOP, KITCHEN_W, 118 - WALL_TOP, 0, WALL_TOP);
-  put(0, 118, 143, 35, 0, 118);
-  // じゅうたん：左右と上下の半分ずつを切り出し、足りない真ん中だけ足す
-  const x0 = 8, x1 = width - 8, y0 = 170, y1 = 288;
-  const cw = Math.min((x1 - x0) / 2, RUG.w / 2), ch = Math.min((y1 - y0) / 2, RUG.h / 2);
-  const mid = RUG.y + RUG.h / 2;
-  const half = (sy: number, h: number, y: number) => {
-    if (x1 - x0 > RUG.w) for (let x = x0 + cw; x < x1 - cw; x += 60) put(RUG.x + 100, sy, Math.min(61, x1 - cw - x + 1), h, x, y);
-    put(RUG.x, sy, cw + BLEND, h, x0, y);
-    // 右半分は左端をぼかして重ね、明るさの違いによる縦の筋を消す
-    soft(RUG.x + RUG.w - cw - BLEND, sy, cw + BLEND, h, x1 - cw - BLEND, y);
+  put(142, 82, 15, 42, 142, 82);
+  put(0, 118, 142, 35, 0, 118);
+  // じゅうたん：左半分を切り出し、右半分は鏡写しにする（明るさの違いによる筋と、横の植木の切れ端が出ない）
+  const x0 = 8, y0 = 170, y1 = 288;
+  const half = width / 2 - x0;
+  const rug = document.createElement('canvas');
+  rug.width = r(half) + 1;
+  rug.height = r(y1 - y0);
+  const rg = rug.getContext('2d')!;
+  // じゅうたんの左の縁は斜めなので、外側の床を写さないように切り抜く
+  rg.beginPath();
+  rg.moveTo(r(3.2), 0);
+  rg.lineTo(rug.width, 0);
+  rg.lineTo(rug.width, rug.height);
+  rg.lineTo(r(0.6), rug.height);
+  rg.clip();
+  const cut = (sx: number, sy: number, w: number, h: number, x: number, y: number) => rg.drawImage(img, r(sx), r(sy), r(w), r(h), r(x), r(y), r(w), r(h));
+  const row = (sy: number, h: number, y: number) => {
+    for (let x = RUG.w; x < half; x += 60) cut(RUG.x + 60, sy, 61, h, x, y);
+    cut(RUG.x, sy, Math.min(half + 1, RUG.w), h, 0, y);
   };
-  const gap = y1 - y0 - ch * 2;
-  if (gap > 0) half(mid - gap / 2, gap + 1, y0 + ch);
-  half(RUG.y, ch + .5, y0);
-  half(RUG.y + RUG.h - ch, ch, y1 - ch);
-  // 絵の右端に残る植木の切れ端を床板で隠す
-  put(PLANK.x, PLANK.y, 12, PLANK.h, width - 12, 206);
-  put(PLANK.x, PLANK.y, 9, PLANK.h, width - 9, 206 + PLANK.h);
+  const ch = RUG.h / 2;
+  row(RUG.y + ch - 10, 20, ch - 1);
+  row(RUG.y, ch, 0);
+  row(RUG.y + ch, ch, y1 - y0 - ch);
+  g.drawImage(rug, r(x0), r(y0 - WALL_TOP));
+  g.save();
+  g.translate(c.width, 0);
+  g.scale(-1, 1);
+  g.drawImage(rug, r(x0), r(y0 - WALL_TOP));
+  g.restore();
   // 入り口は、じゅうたんより手前の壁
   put(DOOR.x, DOOR.y, 480 - DOOR.x, DOOR.h, width - (480 - DOOR.x), DOOR.y);
   return c;

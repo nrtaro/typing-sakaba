@@ -35,7 +35,7 @@ export class MobileUI {
     this.turn.innerHTML = '<p>画面を縦にすると遊べます</p>';
     stage.append(this.hud.chips, this.hud.voice, this.coach);
     root.prepend(this.hud.bar);
-    root.append(this.hud.trips, this.hud.typed, g.pad.el, this.sheet.el, this.dialog.el, this.turn);
+    root.append(this.hud.orders, this.hud.trips, this.hud.typed, g.pad.el, this.sheet.el, this.dialog.el, this.turn);
     // 選択・長押しのメニュー・2本指の拡大・引っぱっての更新を止める（送れる所は残す）
     root.addEventListener('contextmenu', (e) => e.preventDefault());
     document.addEventListener('gesturestart', (e) => e.preventDefault());
@@ -107,7 +107,7 @@ export class MobileUI {
     this.coach.hidden = true;
     buildScreen(this);
     const low = this.sheet.el.querySelector<HTMLElement>('.title .counter') ?? (view === 'try' ? g.pad.el : null);
-    (g.sc as PortraitScreen).setUnder(low?.offsetHeight ?? 0);
+    (g.sc as PortraitScreen).setUnder(low && low.offsetHeight < innerHeight * 0.8 ? low.offsetHeight : 0); // 横向きでは札が右に並ぶので、店内は上げない
   }
 
   /** れんしゅうの手順の札 */

@@ -36,6 +36,14 @@ export class MobileMinigameView extends MinigameView {
     return { x: 50 + p.x * 190, y: 160 + p.lane * 112 };
   }
 
+  protected override anchor(game: Minigame<unknown>, ev: Parameters<MinigameView['anchor']>[1]) {
+    const p = super.anchor(game, ev);
+    if (!(game instanceof GatheringGame)) return p;
+    // いちばん近い畑の、作物の少し上
+    const near = this.L.gathering.slots.reduce((a, b) => (Math.hypot(b.x - p.x, b.y - p.y) < Math.hypot(a.x - p.x, a.y - p.y) ? b : a));
+    return { x: near.x, y: near.y - 14 };
+  }
+
   protected override crateAt(i: number) {
     return { x: 86 + (i % 5) * 16, y: 280 - Math.floor(i / 5) * 13 };
   }
@@ -63,12 +71,24 @@ export class MobileMinigameView extends MinigameView {
     else if (game instanceof GatheringGame) this.gatheringUi(sc, game);
     else if (game instanceof TradingGame) this.tradingUi(sc, game);
     this.topBar(sc, game);
-    for (const p of this.pops) sc.TB(p.text, Math.max(34, Math.min(MW - 34, p.x)), p.y - p.t * 18, 12, p.col, 'center', C.ink, Math.min(1, (1.2 - p.t) * 3));
+    // 取れた数：しいれは積んだ箱の上、さいしゅは畑のすぐ上に出し、打つ札と人の顔を隠さない
+    this.pops.forEach((p, i) => {
+      const at = game instanceof TradingGame ? { x: 118, y: 232 - (this.pops.length - 1 - i) * 16 } : { x: p.x, y: p.y - p.t * 18 };
+      const w = sc.W(p.text, 12) + 8;
+      const x = Math.max(e.x0 + w / 2 + 2, Math.min(e.x1 - w / 2 - 2, at.x));
+      const a = Math.min(1, (1.2 - p.t) * 5);
+      sc.panel(x - w / 2, at.y - 2, w, 16, 'rgba(26,14,9,0.82)', p.col, a);
+      sc.TB(p.text, x, at.y, 12, p.col, 'center', C.ink, a);
+    });
     if (this.shout) {
       const sh = this.shout;
       const pop = sh.big ? 1 + Math.max(0, sh.t - 1.2) * 2.5 : 1;
       const size = Math.min((sh.big ? 17 : 15) * pop, sc.fitSize(sh.text, 20, MW - 12));
-      sc.TB(sh.text, CX, Math.max(e.y0 + 26, game instanceof FishingGame ? 180 : 112), size, sh.col, 'center', C.ink, Math.min(1, sh.t * 3));
+      const y = game instanceof FishingGame ? 180 : game instanceof TradingGame ? Math.max(e.y0 + 26, 122) + 72 : Math.max(e.y0 + 26, 112);
+      const a = Math.min(1, sh.t * 5);
+      const w = sc.W(sh.text, size) + 12;
+      sc.panel(CX - w / 2, y - 3, w, size + 6, 'rgba(26,14,9,0.85)', sh.col, a);
+      sc.TB(sh.text, CX, y, size, sh.col, 'center', C.ink, a);
     }
     if (this.missFlash > 0) sc.PR(e.x0, e.y1 - 3, e.w, 3, C.red, this.missFlash * 3);
   }
@@ -109,8 +129,7 @@ export class MobileMinigameView extends MinigameView {
   private fishingUi(sc: Screen, game: FishingGame) {
     const e = sc.ext;
     if (!game.word || (game.phase !== 'hook' && game.phase !== 'land' && game.phase !== 'reel')) {
-      if (!this.shout && !this.catchFx) return;
-      if (!this.shout) this.hint(sc, '浮きが沈むのを待とう…', e.y1 - 40);
+      if (!this.shout && !this.catchFx) this.hint(sc, '浮きが沈むのを待とう…', e.y1 - 40);
       return;
     }
     const y = Math.min(232, e.y1 - 56);

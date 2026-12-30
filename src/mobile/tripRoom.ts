@@ -28,16 +28,34 @@ function garden(art: Art, width: number) {
   // 奥のガラスと棚
   const sx = Math.max(0, Math.min(480 - width, 268 - width / 2));
   put(sx, 0, width, 116, 0, 0);
-  // 手前の土。畑と畑の間の土を敷く
-  for (let x = 0; x < width; x += 88) put(160, 240, 88, 8, x, 158, 88, 160);
-  // 看板娘が立つ石畳
-  for (let x = 0, i = 0; x < width; x += 58, i++) put(84, 128 + (i % 2) * 26, 58, 46, x, 116, 58, 46);
-  // 畑：6つを、元の絵から1つずつ写す
+  // 手前の土：畑の下の土を、上下に折り返しながら並べる（段の境目の明るさがそろい、継ぎ目が見えない）
+  const soil = { x: 146, y: 227, w: 290, h: 13 };
+  for (let y = 119, i = 0; y < 310; y += soil.h, i++) {
+    g.save();
+    g.translate(0, (i % 2 ? y + soil.h : y) * k);
+    g.scale(1, i % 2 ? -1 : 1);
+    for (let x = -((i >> 1) * 83 % soil.w); x < width; x += soil.w) put(soil.x, soil.y, soil.w, soil.h, x, 0);
+    g.restore();
+  }
+  // 畑：6つを、元の絵から1つずつ写す。まわりの土は、ふちをぼかしてなじませる
   const cell = GARDEN.cell(width);
   const beds = [[[152, 122, 90], [251, 122, 90], [350, 122, 90]], [[142, 176, 94], [249, 176, 94], [358, 176, 96]]];
   beds.forEach((row, r) => row.forEach(([bx, by, bw], n) => {
     const h = r ? 50 : 45;
-    put(bx, by, bw, h, width / 2 + (n - 1.5) * cell, GARDEN.rows[r] - (r ? 29 : 28), cell, h);
+    const t = document.createElement('canvas');
+    t.width = Math.ceil(cell * k);
+    t.height = Math.ceil(h * k);
+    const tg = t.getContext('2d')!;
+    tg.drawImage(img, bx * k, by * k, bw * k, h * k, 0, 0, t.width, t.height);
+    tg.globalCompositeOperation = 'destination-in';
+    for (const [x1, y1] of [[t.width, 0], [0, t.height]]) {
+      const f = tg.createLinearGradient(0, 0, x1, y1);
+      const edge = (3 * k) / (x1 || y1);
+      f.addColorStop(0, 'transparent'); f.addColorStop(edge, '#000'); f.addColorStop(1 - edge, '#000'); f.addColorStop(1, 'transparent');
+      tg.fillStyle = f;
+      tg.fillRect(0, 0, t.width, t.height);
+    }
+    g.drawImage(t, (width / 2 + (n - 1.5) * cell) * k, (GARDEN.rows[r] - (r ? 29 : 28)) * k);
   }));
   cache.clear();
   cache.set(key, c);
@@ -59,10 +77,11 @@ export function drawTripRoom(sc: Screen, art: Art, kind: TripId) {
   // 枠が広いときも、絵の外（黒い帯）が見えない所まで寄せる
   const at = { ...TRIP_CROP[kind] };
   at.x = Math.max(-e.x0, Math.min(480 - e.x1, at.x));
+  // 絵の下端が見える高さなら、絵ごと下げる（端を引き伸ばすと縦じまになる）。上は空なので、伸ばしても目立たない
+  at.y = Math.max(at.y, e.y1 - 270);
   const sy = Math.max(0, e.y0 - at.y);
   const h = Math.min(270, e.y1 - at.y) - sy;
   sc.blit(img, (e.x0 + at.x) * k, sy * k, e.w * k, h * k, e.x0, at.y + sy, e.w, h);
-  // 絵より上・下は、端の1段を引き伸ばしてつなぐ
+  // 絵より上は、端の1段を引き伸ばしてつなぐ
   if (e.y0 < at.y) sc.blit(img, (e.x0 + at.x) * k, 0, e.w * k, 2, e.x0, e.y0, e.w, at.y - e.y0 + 0.5);
-  if (e.y1 > at.y + 270) sc.blit(img, (e.x0 + at.x) * k, img.naturalHeight - 3, e.w * k, 2, e.x0, at.y + 269.5, e.w, e.y1 - at.y - 269);
 }

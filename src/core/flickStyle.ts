@@ -34,7 +34,7 @@ export const FLICK_TAVERN = {
   aisle: 232,
   entryX: 222,
 };
-export const FLICK_CREW_HOME = { wife: { x: 152, y: 148 }, daughter: { x: 172, y: 150 } };
+export const FLICK_CREW_HOME = { wife: { x: 160, y: 137 }, daughter: { x: 180, y: 139 } };
 
 /** 【難易度ごとの調整】PC版の値から変える所だけ */
 export const FLICK_DIFFICULTY: Record<DifficultyId, Partial<Difficulty>> = {

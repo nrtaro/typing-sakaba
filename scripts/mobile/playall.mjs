@@ -38,7 +38,7 @@ try {
     await fast(2.6); await sleep(700); await snap('結果1'); await sleep(2600); await snap('結果2');
     say('売上', await p.js('JSON.stringify([__game.result.score,__game.result.rank,__game.result.best])'));
     await p.press('もういちど'); await opened(); await p.press('Ⅱ').catch(async () => p.js('__game.autoPause()')); await snap('一時停止'); await p.press('営業にもどる'); await sleep(300);
-    say('再開', await p.js('__game.paused+" "+__game.mode')); await p.js('__game.autoPause()'); await sleep(200); await p.press('やめて'); await sleep(200); say('やめた後', await p.mode());
+    say('再開', await p.js('__game.paused+" "+__game.mode')); await p.js('__game.autoPause()'); await sleep(200); await p.press('やめて'); await sleep(200); await p.press('やめて'); await sleep(200); say('やめた後', await p.mode());
     await p.js('location.reload()'); await sleep(600); await p.until('window.__game&&__game.artState!=="loading"', 30000);
     say('再読み込み後のベスト', await p.js('JSON.stringify(__game.store.loadBest("normal"))?.slice(0,60)'), '保存名', await p.js('Object.keys(localStorage).join(",")'));
   } else if (mode === 'daily') {
@@ -69,7 +69,7 @@ try {
       if (st.m !== 'run') { say('途中で別の画面', st.m); break; }
       if (st.s === 'day') { await sleep(3500); await snap(`${st.d + 1}日目の結果`); await p.press('つぎへ'); await sleep(400); continue; }
       if (st.s === 'road') { await snap('道'); await p.js(`(()=>{const e=[...document.querySelectorAll('.mb button.card')].find(b=>b.offsetParent);const r=e.getBoundingClientRect();window.__xy=[r.x+r.width/2,r.y+r.height/2]})()`); await p.tap(...await p.js('window.__xy')); await sleep(700); continue; }
-      if (st.s === 'lost') { await sleep(2500); await snap('負けた日'); if (await p.js('__game.runUI.run.retry')) { await p.press('この日をやり直す'); await sleep(500); } else await p.press('店じまい'); await sleep(500); continue; }
+      if (st.s === 'lost') { await sleep(2500); await snap('負けた日'); if (await p.js('__game.runUI.run.retry')) { await p.press('この日をやり直す'); await sleep(500); } else { await p.press('店じまい'); await sleep(200); await p.js("[...document.querySelectorAll('.dialog .danger')].at(-1)?.click()"); } await sleep(500); continue; }
       if (st.s === 'end') { await sleep(2600); await snap('最終結果'); say('結果', await p.js('JSON.stringify(__game.runUI.outcome.summary).slice(0,120)')); break; }
       await sleep(400);
     }

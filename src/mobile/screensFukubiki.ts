@@ -7,6 +7,9 @@ import type { MobileUI } from './ui';
 import { tap } from './screens';
 import { plate } from './screensRecords';
 
+/** 開いた直後に見える絵 */
+export const FUKU_ART = ['bg', 'girl-0', 'girl-1', 'drum-0', 'drum-1', 'drum-2'];
+
 const kind = (it: Item) => KIND_NAME[it.kind].replace('打鍵音', '入力の音');
 const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
 

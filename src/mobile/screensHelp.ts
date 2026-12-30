@@ -21,7 +21,7 @@ export function tryBox(g: MobileUI['g'], word: string | null, label: string, don
   const next = word[pos] ?? '';
   const base = strokesFor(next)?.[0] ?? next;
   g.pad.guide(m.strokes[0] ?? null, true);
-  return `<div class="try"><small>${esc(label)}</small><b><i>${word.slice(0, pos)}</i><u>${next}</u>${word.slice(pos + 1)}</b><p>${m.needsMod ? `${base}のあとに「小゛゜」で「${next}」` : m.strokes[0] === MOD ? '「小゛゜」キーを押す' : '光るキーを、しるしの向きへ'}</p></div>`;
+  return `<div class="try"><small>${esc(label)}</small><b><i>${word.slice(0, pos)}</i><u>${next}</u>${word.slice(pos + 1)}</b><p>${m.needsMod ? `${base}のあとに「小゛゜」で「${next}」` : m.strokes[0] === MOD ? '「小゛゜」キーを押す' : m.strokes[0] && strokesFor(m.strokes[0]) && 'あかさたなはまやらわー'.includes(m.strokes[0]) ? '光るキーを押す（はじかない）' : '光るキーを、しるしの向きへはじく'}</p></div>`;
 }
 
 const PAGES = ['基本', '調達', '営業の種類', RUN_NAME];

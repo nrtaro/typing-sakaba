@@ -25,6 +25,11 @@ export function kanaSize(sc: Screen, base = 11) {
   return Math.max(base, Math.min(base * 1.22, 14.5 / css));
 }
 
+/** 添え書きの字の大きさ：画面の上で11px相当より小さくしない */
+export function minSize(sc: Screen, base: number, px = 11) {
+  return Math.max(base, px / (sc.S / Math.min(3, window.devicePixelRatio || 1)));
+}
+
 /** 長い読みを2行に分ける。小さい字や「ー」が行の頭に来ないようにする */
 export function splitKana(kana: string, max = 6): string[] {
   if (kana.length <= max) return [kana];
