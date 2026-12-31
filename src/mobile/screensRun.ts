@@ -15,7 +15,7 @@ import { esc, mark, yen, type Sheet } from './dom';
 import type { MobileUI } from './ui';
 import { flickWords, tap } from './screens';
 import { plate } from './screensRecords';
-import { FAMILY_CLOTH, crew, noren, road, seal } from './festive';
+import { FAMILY_CLOTH, crew, growth, noren, seal } from './festive';
 
 const SLOT = ['朝', '昼', '夜'];
 const rich = (segs: { t: string; hot: boolean }[]) => segs.map((s) => (s.hot ? `<mark>${esc(flickWords(s.t))}</mark>` : esc(flickWords(s.t)))).join('');
@@ -161,7 +161,7 @@ export function buildRun(ui: MobileUI) {
   }
 
   if (r.screen === 'road' && run) {
-    sheet.show('road', [run.id, run.day], (u) => u.page(`${run.day + 2}日目の営業をえらぶ`, tap(g, () => r.escape()), `${road(ui.icons, run.day + 1, RUN_DAYS, Array.from({ length: RUN_DAYS }, (_, d) => (d <= run.day ? '突破' : `${goalFor(d, run.loop, 'joren').toLocaleString()}円`)))}
+    sheet.show('road', [run.id, run.day], (u) => u.page(`${run.day + 2}日目の営業をえらぶ`, tap(g, () => r.escape()), `${growth(ui.icons, run.day + 1, RUN_DAYS, Array.from({ length: RUN_DAYS }, (_, d) => (d <= run.day ? '突破' : `${goalFor(d, run.loop, 'joren').toLocaleString()}円`)), (n) => g.art?.sheet('guests-seated').asset.animations?.[n]?.states?.smile ?? n * 4)}
       ${roadOffers(run.seed, run.day).map((o, i) => {
         const good = o.good.filter((p) => run.owned.some((q) => q.id === p));
         return u.btn(`<span><b>${o.name}</b><small>${o.lines.map(T).join('<br>')}</small><em>目標 ${yen(goalFor(run.day + 1, run.loop, o.id))}${good.length ? `　相性◎ ${good.map((p) => policyOf(p).name).join('・')}` : ''}</em></span>`, tap(g, items[i].act), { cls: `card sign${o.goalMult > 1.12 ? ' hard' : o.goalMult < 1 ? ' easy' : ''}` });

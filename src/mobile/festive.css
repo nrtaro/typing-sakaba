@@ -77,16 +77,33 @@
 .enter > .seq > :is(.found, .note, .unlock, p.ok, .build) { animation-delay: 1.75s; }
 @keyframes seq { from { opacity: 0; transform: translateY(12px); } }
 
-/* 繁盛記の道 */
-.road { position: relative; margin: 2px -4px 12px; border: 3px solid #2e1a0c; box-shadow: 0 0 0 2px #c79a52, 0 4px 0 2px #0c060488; }
-.road .scene { display: block; width: 100%; image-rendering: pixelated; }
-.road .walk { position: absolute; bottom: 25%; display: flex; align-items: flex-end; transform: translateX(-50%); animation: stroll 1.2s ease-out; }
-.road .walk .ic { height: clamp(36px, 11.5vw, 54px); margin-inline: -7px; filter: drop-shadow(0 2px 0 #0007); }
-@keyframes stroll { from { left: 0; } }
-.road ol { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0; padding: 4px 0 5px; list-style: none; text-align: center; font-size: 13px; line-height: 1.25; background: #2a1a10; border-top: 2px solid #6b4422; color: #cbb58c; }
-.road li small { display: block; font-size: 11px; font-variant-numeric: tabular-nums; }
-.road li.done { color: #a9e08f; }
-.road li.now { color: #ffe27a; }
+/* 繁盛記の4日間：同じ店が育っていく絵と、4枚の日めくり */
+.growth { margin: 2px -4px 12px; }
+.growth .room { position: relative; aspect-ratio: 480 / 172; overflow: hidden; border: 3px solid #2e1a0c; box-shadow: 0 0 0 2px #c79a52, 0 4px 0 2px #0c060488; background: #2a1a10; }
+.growth .bg, .growth .deco { position: absolute; left: 0; width: 100%; image-rendering: pixelated; }
+.growth .bg { top: -10.4%; }
+.growth .deco { top: 0; }
+.growth .at { position: absolute; transform: translateX(-50%); }
+.growth .at .ic { display: block; height: 100%; width: auto; max-width: none; }
+.growth .come { animation: come .3s ease-out .5s backwards; }
+@keyframes come { from { opacity: 0; margin-bottom: -6px; } }
+.growth .oiri { position: absolute; left: 60%; top: 3%; padding: 3px 7px 4px; font-size: clamp(14px, 4.4vw, 22px); line-height: 1.1; color: #fff0c8; background: #a83224; border: 2px solid #e8b85c; box-shadow: 0 2px 0 #0c060499; transform: translateX(-50%); }
+.growth .say { margin: 5px 0 0; padding: 3px 6px 4px; font-size: 14px; line-height: 1.35; text-align: center; color: #ffe7b0; background: #1a0e08cc; }
+.growth ol { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin: 5px 0 0; padding: 0; list-style: none; text-align: center; }
+.growth li { padding: 4px 0 5px; color: #d8c29a; background: #2a1a10; border: 2px solid #5a3c22; border-radius: 3px; line-height: 1.25; }
+.growth li b { display: block; font-weight: normal; font-size: 14px; }
+.growth li small { display: block; font-size: 11px; font-variant-numeric: tabular-nums; }
+.growth li.done { color: #6a2418; background: #f0dcae; border-color: #b8945e; }
+.growth li.now { color: #3a2010; background: #f3c878; border-color: #fff0c4; }
+
+/* 低い横向き：絵の右に日めくりを置き、営業の選択肢を隠さない */
+@media (orientation: landscape) and (max-height: 520px) {
+  .growth { display: grid; grid-template: auto 1fr / 48% 1fr; gap: 5px 8px; }
+  .growth .room { grid-row: 1 / 3; align-self: start; }
+  .growth .oiri { padding: 1px 4px 2px; font-size: 13px; }
+  .growth .say, .growth ol { margin: 0; }
+  .growth ol { grid-template-columns: 1fr 1fr; align-content: start; }
+}
 
 /* 選択肢・方針の看板は、少しずつ遅れて下りる */
 .enter > .body > .card, .enter > .full > .cards > .policy, .enter > .box > .cards > .policy { animation: lower-in .3s cubic-bezier(.3, 1.4, .5, 1) backwards; }
@@ -166,7 +183,9 @@
   .noren.big i { font-size: 38px; }
 }
 @media (min-width: 600px) and (min-height: 600px) {
-  .road .walk .ic { height: 74px; margin-inline: -9px; }
+  .growth .say { font-size: 17px; }
+  .growth li b { font-size: 18px; }
+  .growth li small { font-size: 15px; }
   .rank li { font-size: 19px; }
   .rank b { font-size: 21px; }
 }

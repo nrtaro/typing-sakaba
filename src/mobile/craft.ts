@@ -1,5 +1,5 @@
 // 細かいドット絵を、形と光の当て方から組み立てる（左上から光。濃い茶の輪郭と、明・中・暗の3段の影）。
-// 大きな升目の絵（pixels.ts）では粗く見える、棚の道具・ちょうちん・繁盛記の道に使う。
+// 大きな升目の絵（pixels.ts）では粗く見える、棚の道具・ちょうちん・繁盛記の店の飾りに使う。
 import type { ConditionId } from '../core/daily';
 
 const LINE = '#2a160a';
@@ -211,32 +211,39 @@ export const darkLanternUrl = () => once('dark', () => {
   return c.box(18, 2, 24, 5, '#3a2114').box(18, 37, 24, 5, '#3a2114').outline('#1a0c08');
 });
 
-/** 繁盛記の道：4軒の店を道でつなぐ。終えた日は灯りがともり、先の日は暗い */
-export const roadUrl = (done: number) => once(`road${done}`, () => {
-  const c = new Craft(180, 60);
-  ['#1c1a3a', '#2c2348', '#463052', '#6d4256', '#99584f'].forEach((s, i) => c.flat(0, i * 8, 180, 8, s));
-  for (const [x, y] of [[9, 5], [31, 11], [58, 4], [84, 13], [101, 6], [128, 10], [151, 4], [171, 13]]) c.set(x, y, '#ffe9b0');
-  c.ball(163, 12, 5, 5, '#ffe2a0');
-  for (let x = 0; x < 180; x++) { const y = 31 + Math.round(Math.sin(x / 17) * 4 + Math.sin(x / 7) * 1.5); c.flat(x, y, 1, 60 - y, '#3a2c3c'); }
-  c.flat(0, 44, 180, 16, '#4a3628').flat(0, 44, 180, 1, '#6d5238');
-  c.flat(0, 49, 180, 7, '#8f7048').flat(0, 49, 180, 1, '#b8945e').flat(0, 55, 180, 1, '#5e452b');
-  for (let x = 3; x < 180; x += 11) c.flat(x, 51 + (x % 3), 4, 1, '#ab8857');
-  for (let i = 0; i < 4; i++) {
-    const x = 6 + i * 45;
-    const on = i <= done;
-    const h = 17 + i * 2; // 店は日ごとに少しずつ大きくなる
-    const y = 47 - h;
-    const wall = on ? '#9a6a38' : '#4b3a38';
-    c.box(x, y, 33, h, wall);
-    for (let k = 4; k < h; k += 5) c.flat(x + 1, y + k, 31, 1, on ? '#7d5229' : '#3d2f2f');
-    c.poly([[x - 4, y + 1], [x + 3, y - 9], [x + 30, y - 9], [x + 37, y + 1]], on ? '#a83c2a' : '#4a3340');
-    for (let k = 0; k < 8; k++) c.line([x + 5 + k * 3.6, y - 8], [x - 1 + k * 5, y], on ? '#7d2719' : '#3a2733', 1);
-    c.flat(x - 4, y, 41, 2, on ? '#5a2a18' : '#2f2229');
-    c.box(x + 12, y + 7, 10, h - 7, on ? '#ffc65a' : '#2b2024');
-    for (const w of [x + 3, x + 25]) c.box(w, y + 7, 6, 6, on ? '#ffdc84' : '#2b2024');
-    for (let k = 0; k < 3; k++) c.flat(x + 12 + k * 3.4, y + 5, 3, 5, on ? '#2f6fa8' : '#3a3648');
-    c.ball(x + 1, y + 7, 2.4, 3, on ? '#ff8a3a' : '#3f2c30');
-    if (on) { c.flat(x + 11, 47, 12, 2, '#e8b45c').flat(x + 9, 49, 16, 2, '#c99a58'); }
+/** 繁盛記：1日突破するごとに店へ増える飾り。1=旗、2=ちょうちん、3=祝いの花（店の絵に重ねる。座標は店の絵と同じ） */
+export const decorUrl = (cleared: number) => once(`decor${cleared}`, () => {
+  const c = new Craft(480, 172);
+  const sag = (x: number, a: number, b: number, d: number) => 4 * d * ((x - a) / (b - a)) * (1 - (x - a) / (b - a));
+  // 右の広間の梁に、旗のひもを3つ渡す
+  if (cleared >= 1) for (const [a, b] of [[170, 268], [268, 366], [366, 464]]) {
+    for (let x = a; x < b; x++) c.set(x, 8 + sag(x, a, b, 11), '#e9cf96');
+    for (let k = 0; k < 7; k++) {
+      const x = a + 5 + k * 13;
+      const y = Math.round(9 + sag(x + 4, a, b, 11));
+      const col = ['#c8452e', '#f0c860', '#3f7d78'][k % 3];
+      c.poly([[x, y], [x + 9, y], [x + 4.5, y + 12]], col).flat(x, y, 9, 1, tone(col, -0.35));
+    }
+  }
+  // 調理場の梁に、灯の入ったちょうちんを並べる
+  if (cleared >= 2) {
+    for (let x = 6; x < 156; x++) c.set(x, 4 + sag(x, 6, 156, 7), '#e9cf96');
+    for (const x of [24, 62, 100, 138]) {
+      const y = Math.round(18 + sag(x, 6, 156, 7));
+      for (let v = -9; v <= 9; v++) for (let u = -8; u <= 8; u++) {
+        const q = (u / 8) ** 2 + (v / 9) ** 2;
+        if (q > 1) continue;
+        // 中の灯で明るく、ふちへ行くほど赤い。3本おきに骨の影
+        c.set(x + u, y + v, v % 3 === 0 && q > 0.12 ? '#b83a1c' : q < 0.14 ? '#fff0b0' : q < 0.4 ? '#ffb04a' : q < 0.72 ? '#f0702c' : '#c8421e');
+      }
+      c.flat(x - 4, y - 11, 9, 3, LINE).flat(x - 4, y + 9, 9, 2, LINE).flat(x, y + 11, 1, 4, '#e8b85c');
+    }
+  }
+  // 祝いの花：カウンターの上と、じゅうたんの右奥
+  if (cleared >= 3) for (const [x, y] of [[128, 88], [434, 84]]) {
+    for (const [dx, dy] of [[-8, 0], [8, 0], [-5, -6], [6, -7], [0, -10]]) c.ball(x + dx, y + dy, 4, 3, '#4f7a35');
+    for (const [dx, dy, col] of [[-6, -4, '#f4ead8'], [6, -4, '#f0b840'], [0, -8, '#e0503c'], [-3, -11, '#f0b840'], [5, -11, '#f4ead8'], [0, -2, '#e0503c']] as const) c.ball(x + dx, y + dy, 3, 3, col).set(x + dx, y + dy, '#7a4a18');
+    c.poly([[x - 7, y + 1], [x + 7, y + 1], [x + 5, y + 11], [x - 5, y + 11]], '#b8683a').flat(x - 7, y + 1, 14, 2, '#8a4524');
   }
   return c;
 });
