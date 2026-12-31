@@ -33,7 +33,13 @@ export function minSize(sc: Screen, base: number, px = 11) {
 /** 長い読みを2行に分ける。小さい字や「ー」が行の頭に来ないようにする */
 export function splitKana(kana: string, max = 6): string[] {
   if (kana.length <= max) return [kana];
-  let at = Math.ceil(kana.length / 2);
-  while (at < kana.length - 1 && /[ぁぃぅぇぉゃゅょっーん]/.test(kana[at])) at++;
+  // 真ん中に近い所から探す。どちらの行も2字以上にする（1字だけ残さない）
+  const mid = Math.ceil(kana.length / 2);
+  const ok = (at: number) => at >= 2 && at <= kana.length - 2 && at <= max && !/[ぁぃぅぇぉゃゅょっーん]/.test(kana[at]);
+  let at = mid;
+  for (let d = 0; d < mid; d++) {
+    if (ok(mid + d)) { at = mid + d; break; }
+    if (ok(mid - d)) { at = mid - d; break; }
+  }
   return [kana.slice(0, at), kana.slice(at)];
 }

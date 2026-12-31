@@ -6,9 +6,12 @@ import type { Art } from '../ui/amber/art';
 const KITCHEN_W = 151;
 const WALL_TOP = 17;
 /** 床板だけが写っている所 */
-const PLANK = { x: 28, y: 163, w: 108, h: 58 };
+const PLANK = { x: 20, y: 170, w: 118, h: 38.4 };
 const RUG = { x: 177, y: 107, w: 129, h: 102 };
-const DOOR = { x: 451, y: 107, h: 101 };
+/** 入り口の戸枠（足元の床は含めない）と、縦の店内での上端 */
+const DOOR = { x: 448.5, y: 107, h: 89.5, top: 92 };
+/** 窓のガラス（絵の中の位置）。縦の店内では、右の壁に出る分だけを使う */
+const PANES = [[217, 255.6], [306, 344], [400.5, 439]];
 const ROOM_BOTTOM = 310;
 
 /** 店内を1枚の絵にする。width は基準の幅（240以上） */
@@ -37,7 +40,7 @@ export function buildRoom(art: Art, id: string, width: number): HTMLCanvasElemen
   put(142, 82, 15, 42, 142, 82);
   put(0, 118, 142, 35, 0, 118);
   // じゅうたん：左半分を切り出し、右半分は鏡写しにする（明るさの違いによる筋と、横の植木の切れ端が出ない）
-  const x0 = 8, y0 = 170, y1 = 288;
+  const x0 = 8, y0 = DOOR.top + DOOR.h, y1 = 288;
   const half = width / 2 - x0;
   const rug = document.createElement('canvas');
   rug.width = r(half) + 1;
@@ -66,18 +69,62 @@ export function buildRoom(art: Art, id: string, width: number): HTMLCanvasElemen
   g.drawImage(rug, r(x0), r(y0 - WALL_TOP));
   g.restore();
   // 入り口は、じゅうたんより手前の壁
-  put(DOOR.x, DOOR.y, 480 - DOOR.x, DOOR.h, width - (480 - DOOR.x), DOOR.y);
+  put(DOOR.x, DOOR.y, 480 - DOOR.x, DOOR.h, width - (480 - DOOR.x), DOOR.top);
+  // 戸口から床へ差す光。四角く切れないように、丸くぼかして重ねる（夜は外が暗いので差さない）
+  if (!id.includes('night')) {
+    g.save();
+    g.beginPath();
+    g.rect(0, r(y0 - WALL_TOP), c.width, c.height);
+    g.clip();
+    g.translate(c.width - r(6), r(y0 - WALL_TOP));
+    g.scale(1, 0.75);
+    const f = g.createRadialGradient(0, 0, 0, 0, 0, r(44));
+    f.addColorStop(0, 'rgba(255, 232, 170, 0.62)');
+    f.addColorStop(1, 'rgba(255, 232, 170, 0)');
+    g.fillStyle = f;
+    g.fillRect(-r(50), 0, r(60), r(60));
+    g.restore();
+  }
   return c;
 }
 
 /** 店内の絵のうち、カウンターの前板（おやじの腰から下を隠す） */
 export const COUNTER = { x: 6, y: 113, w: 137, h: 40 };
 
-/** 絵を保管して、大きさが変わったときだけ作り直す */
+/** 朝の窓：昼の青空を、朝焼けの色に染める（窓の外の景色で、朝と昼を見分けられるように） */
+function dawn(g: CanvasRenderingContext2D, k: number, width: number) {
+  const off = width - 480;
+  g.save();
+  for (const [x0, x1] of PANES) {
+    const from = Math.max(KITCHEN_W, x0 + off);
+    if (x1 + off <= from) continue;
+    const y = 32 - WALL_TOP;
+    const h = 28;
+    g.globalCompositeOperation = 'color';
+    const f = g.createLinearGradient(0, y * k, 0, (y + h) * k);
+    f.addColorStop(0, 'rgba(240, 130, 110, 0.85)');
+    f.addColorStop(0.7, 'rgba(255, 176, 90, 0.85)');
+    f.addColorStop(1, 'rgba(255, 190, 110, 0)');
+    g.fillStyle = f;
+    g.fillRect(from * k, y * k, (x1 + off - from) * k, h * k);
+    // 低い日の光
+    g.globalCompositeOperation = 'screen';
+    const sx = (x1 + off - 9) * k, sy = (y + 19) * k;
+    const sun = g.createRadialGradient(sx, sy, 0, sx, sy, 15 * k);
+    sun.addColorStop(0, 'rgba(255, 226, 150, 0.95)');
+    sun.addColorStop(0.25, 'rgba(255, 190, 110, 0.55)');
+    sun.addColorStop(1, 'rgba(255, 160, 90, 0)');
+    g.fillStyle = sun;
+    g.fillRect(from * k, y * k, (x1 + off - from) * k, h * k);
+  }
+  g.restore();
+}
+
 /** 時間帯の光を、描き置きの絵に一度だけ重ねる（毎コマ重ねると遅い） */
-function tint(c: HTMLCanvasElement, light: 'morning' | 'noon' | 'night') {
+function tint(c: HTMLCanvasElement, light: 'morning' | 'noon' | 'night', width: number) {
   if (light === 'night') return;
   const g = c.getContext('2d')!;
+  if (light === 'morning') dawn(g, c.width / width, width);
   g.globalCompositeOperation = 'source-atop';
   if (light === 'noon') {
     g.fillStyle = 'rgba(255, 242, 196, 0.12)';
@@ -93,6 +140,7 @@ function tint(c: HTMLCanvasElement, light: 'morning' | 'noon' | 'night') {
   g.fillRect(0, 0, c.width, c.height);
 }
 
+/** 絵を保管して、大きさが変わったときだけ作り直す */
 export class Room {
   private readonly made = new Map<string, HTMLCanvasElement>();
 
@@ -104,7 +152,7 @@ export class Room {
     if (!c) {
       if (this.made.size > 3) this.made.clear();
       c = buildRoom(art, id, w);
-      tint(c, light);
+      tint(c, light, w);
       this.made.set(key, c);
     }
     return c;

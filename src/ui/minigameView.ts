@@ -59,6 +59,8 @@ export class MinigameView {
   protected dealStart = 0;
   /** 釣り上げた魚が飛んでくる演出 */
   protected catchFx: { start: number; x: number; y: number; big: boolean; landed?: boolean } | null = null;
+  /** 釣り上げた魚が描く弧の高さ（大物・小物） */
+  protected catchRise = { big: 105, small: 95 };
   /** 飛び散る粒（火花・土ぼこり・葉・水滴） */
   protected bursts: { x: number; y: number; vx: number; vy: number; t: number; life: number; col: string; size: number; g: number }[] = [];
   /** 手元へ飛んでいく素材（採取でかごへ） */
@@ -722,16 +724,17 @@ export class MinigameView {
       const c = this.catchFx!;
       const p = (t - c.start) / CATCH_TIME;
       const ease = 1 - Math.pow(1 - p, 2);
+      const rise = c.big ? this.catchRise.big : this.catchRise.small;
       const tx = L.wife.x + 14;
       const ty = L.wife.y - 30;
       const fx = c.x + (tx - c.x) * ease;
-      const fy = c.y + (ty - c.y) * ease - Math.sin(p * Math.PI) * (c.big ? 105 : 95);
+      const fy = c.y + (ty - c.y) * ease - Math.sin(p * Math.PI) * rise;
       this.line(sc, sx, sy, fx, fy, 1);
       // 水滴を散らしながら飛ぶ
       for (let d = 0; d < 6; d++) {
         const q = Math.max(0, p - d * 0.04);
         const dx = c.x + (tx - c.x) * (1 - Math.pow(1 - q, 2));
-        const dy = c.y + (ty - c.y) * (1 - Math.pow(1 - q, 2)) - Math.sin(q * Math.PI) * (c.big ? 105 : 95) + d * 3;
+        const dy = c.y + (ty - c.y) * (1 - Math.pow(1 - q, 2)) - Math.sin(q * Math.PI) * rise + d * 3;
         sc.PR(dx + (d % 2 ? 3 : -3), dy, 1.2, 1.2, '#d8f0ff', 0.8 - d * 0.12);
       }
       // 大物は金色の光の尾を引いて飛ぶ
@@ -741,7 +744,7 @@ export class MinigameView {
           const q = Math.max(0, p - d * 0.03);
           const qe = 1 - Math.pow(1 - q, 2);
           const gx = c.x + (tx - c.x) * qe;
-          const gy = c.y + (ty - c.y) * qe - Math.sin(q * Math.PI) * 105;
+          const gy = c.y + (ty - c.y) * qe - Math.sin(q * Math.PI) * rise;
           sc.PR(gx - 1, gy - 1, 3, 3, d % 2 ? '#ffd25c' : '#fff0a8', 0.9 - d * 0.09);
         }
       }

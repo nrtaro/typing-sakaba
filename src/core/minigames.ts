@@ -74,6 +74,7 @@ export abstract class Minigame<T = unknown> {
       this.onMiss();
       return;
     }
+    if (r.rest) return;
     this.correctKeys++;
     this.events.push({ type: 'key', ok: true, count: r.count });
     for (const t of r.done) {

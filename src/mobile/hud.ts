@@ -1,12 +1,11 @@
 // 営業中の画面のうち、Canvas ではない部分：上の帯、調達の札、打ちかけの文字、お題と繁盛記の札。
-import { FAMILY_COLOR, policyOf, type PolicyId } from '../core/build';
+import { FAMILY_COLOR, POLICY_SEAL, policyOf, type PolicyId } from '../core/build';
 import { DAY_LENGTH, DISHES, INGREDIENT_NAME, INGREDIENT_ORDER, PHASES, TRIPS, type IngredientId } from '../core/shopConfig';
 import type { FlickMatcher } from '../core/flick';
 import { MOD, strokesFor } from '../core/flick';
 import { SKILL_KANA } from '../core/shop';
 import { ICON_INDEX } from '../ui/amber/layout';
 import { paceState } from '../core/pace';
-import { POLICY_SEAL } from '../core/build';
 import { esc, type Icons } from './dom';
 import type { MobileGame } from './game';
 
@@ -161,13 +160,16 @@ export class Hud {
     const input = inTrip ? g.trip!.game.input : g.shop!.input;
     const act = input.active as { target: { id: string; kana: string }; matcher: unknown }[];
     cls(this.typed, 'miss', g.t - this.missAt < 0.25);
+    if (act.length) cls(this.typed, 'first', false);
     if (!act.length) {
       // れんしゅうでは、打ち始めのキーも光らせる（素材が足りない手順では「つり」）
       const t = g.tutorial;
       g.pad.guide(t && !t.gained ? (t.step === 'lack' && g.shop!.seats.some((x) => x?.state === 'wait') ? 'つ' : g.nextKey()) : t?.step === 'serve2' ? g.nextKey() : null, !!t);
       const s = g.shop!;
       const waiting = s.seats.some((x) => x?.state === 'wait');
-      put(this.typed, `<small>${inTrip ? '出てきた言葉をはじこう' : waiting ? '注文の読みをはじくと、料理が出る' : s.away ? '' : 'お客さんを待っています…'}</small>`);
+      const first = !inTrip && g.view.guide === 'order' && waiting;
+      cls(this.typed, 'first', first);
+      put(this.typed, `<small>${inTrip ? '出てきた言葉をはじこう' : first ? '札の読みを、キーではじいて料理を出そう！' : waiting ? '注文の読みをはじくと、料理が出る' : s.away ? '' : 'お客さんを待っています…'}</small>`);
       return;
     }
     const m = act[0].matcher as FlickMatcher;
@@ -183,7 +185,9 @@ export class Hud {
         const k = x.target.kana;
         return `<b><i>${k.slice(0, n)}</i><u>${k[n] ?? ''}</u>${k.slice(n + 1)}</b>`;
       }).join('')}</span>${act.length > 3 ? `<small>ほか${act.length - 3}</small>` : ''}`);
-    g.pad.guide(one || m.needsMod ? m.strokes[0] : null, g.tutorial !== null || g.shop!.difficulty.id === 'easy' || m.strokes[0] === MOD);
+    // 候補が分かれている間は、次のキーが同じときだけ光らせる（片方だけを光らせると、もう片方を打つ人を迷わせる）
+    const same = act.every((x) => (x.matcher as FlickMatcher).strokes[0] === m.strokes[0]);
+    g.pad.guide(same ? m.strokes[0] : null, g.tutorial !== null || g.shop!.difficulty.id === 'easy' || m.strokes[0] === MOD);
   }
 
   /** お題の札・繁盛記の目標と方針 */
@@ -196,7 +200,7 @@ export class Hud {
     const run = g.view.run;
     if (run) {
       const done = shop.score >= run.goal;
-      out.push(`<div class="goal ${done ? 'done' : ''}"><s style="width:${Math.min(100, (shop.score / Math.max(1, run.goal)) * 100)}%"></s><b>${run.day + 1}日目</b>${done ? `目標突破！ +${(shop.score - run.goal).toLocaleString()}` : `<span>目標まで </span>あと${(run.goal - shop.score).toLocaleString()}円`}</div>`);
+      out.push(`<div class="goal ${done ? 'done' : ''}"><s style="width:${Math.min(100, (shop.score / Math.max(1, run.goal)) * 100)}%"></s><b>${run.day + 1}日目</b>${done ? `目標突破！ +${(shop.score - run.goal).toLocaleString()}` : `<span>目標まで&nbsp;</span>あと${(run.goal - shop.score).toLocaleString()}円`}</div>`);
       if (run.owned.length) {
         out.push(`<div class="seals">${run.owned.map((o) => {
           const hot = g.view.time - (run.fired[o.id as PolicyId] ?? -10) < 0.5;
@@ -219,7 +223,7 @@ export class Hud {
       put(this.chips, waiting.length ? `<span class="${worst < 0.3 ? 'red' : ''}">店で${waiting.length}人が待っている${worst < 0.3 ? '！' : ''}</span>` : '');
       return;
     }
-    if (shop.queue.length) chip(`外で${shop.queue.length}人待ち`, shop.queue.length > 1 ? 'red' : '');
+    if (shop.queue.length) chip(`外で${shop.queue.length}人待ち`, shop.queue.length > 1 ? 'wait red' : 'wait');
     if (g.tutorial) chip('れんしゅう中・時計は止まっています', 'gold');
     if (r.storageCap !== null) chip(`倉庫は${r.storageCap}個まで`);
     if (r.awayWaitRate > 0) chip('調達中もお客が待つ', 'red');

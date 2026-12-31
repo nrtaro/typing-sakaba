@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { DISHES, TRIPS } from '../src/core/shopConfig';
 import { inputMode } from '../src/mobile/inputMode';
+import { CandidateInput } from '../src/core/candidates';
+import { deerLabelX, packRow } from '../src/mobile/huntLabels';
 import { FlickMatcher, MOD, flickDir, strokesFor } from '../src/core/flick';
 
 const type = (m: FlickMatcher, keys: string) => [...keys].map((k) => m.input(k));
@@ -45,6 +47,49 @@ describe('かなの判定', () => {
     const m = new FlickMatcher('えーる');
     expect(type(m, 'あええ')).toEqual([false, true, false]);
     expect(m.kanaPos).toBe(1);
+  });
+});
+
+describe('打ち終えたあとと、1文字消す', () => {
+  const input = (loose: boolean, ...words: string[]) => new CandidateInput(() => words.map((w) => ({ id: w, kana: w, data: w })), (k) => new FlickMatcher(k, loose) as never);
+  const kinds = (i: CandidateInput<string>, keys: string) => [...keys].map((k) => { const r = i.key(k); return r.kind === 'miss' ? 'miss' : r.rest ? 'rest' : r.done.length ? 'done' : 'ok'; });
+  it('やさしい：どの言葉も、最後の濁点・小さい字まで正しく打ってまちがいにならない', () => {
+    for (const w of [...DISHES, ...TRIPS]) {
+      const r = kinds(input(true, w.kana), strokes(w.kana));
+      expect(r, w.kana).not.toContain('miss');
+      expect(r.filter((x) => x === 'done'), w.kana).toHaveLength(1);
+    }
+  });
+  it('省ける残りは、その言葉の直後だけ受け流す', () => {
+    expect(kinds(input(true, 'えび', 'いま'), `えひ${MOD}${MOD}`)).toEqual(['ok', 'done', 'rest', 'miss']);
+    expect(kinds(input(true, 'えび', 'いま'), `えひいま${MOD}`)).toEqual(['ok', 'done', 'ok', 'done', 'miss']);
+    // ふつう以上では、濁点まで打って完成なので、余りは出ない
+    expect(kinds(input(false, 'えび'), `えひ${MOD}${MOD}`)).toEqual(['ok', 'ok', 'done', 'miss']);
+  });
+  it('⌫は、濁点や小さい字を含めて、かな1文字を消す', () => {
+    const i = input(false, 'やきざかな');
+    kinds(i, `やきさ${MOD}`);
+    i.backspace();
+    expect(i.typed).toBe('やき');
+    i.backspace();
+    expect(i.typed).toBe('や');
+  });
+});
+
+describe('かりの札の並べ方', () => {
+  it('左右の順のまま、重ならず画面に収まる', () => {
+    const row = [{ x: 60, w: 50 }, { x: 80, w: 70 }, { x: 200, w: 60 }];
+    const xs = packRow(row, 3, 237);
+    xs.forEach((x, i) => {
+      expect(x).toBeGreaterThanOrEqual(3);
+      expect(x + row[i].w).toBeLessThanOrEqual(237);
+      if (i) expect(x).toBeGreaterThanOrEqual(xs[i - 1] + row[i - 1].w);
+    });
+  });
+  it('大物の札は、ふだんは左、左端では右に出て、間は急に飛ばない', () => {
+    expect(deerLabelX(200, 70, 48)).toBe(106);
+    expect(deerLabelX(60, 70, 48)).toBe(80);
+    for (let x = 220; x > 50; x--) expect(Math.abs(deerLabelX(x, 70, 48) - deerLabelX(x - 1, 70, 48))).toBeLessThan(4);
   });
 });
 

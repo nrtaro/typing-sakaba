@@ -61,7 +61,7 @@ try {
       const st = await p.js(`JSON.stringify({m:__game.mode,s:__game.runUI.screen,p:!!__game.runUI.pick,swap:!!__game.runUI.pick?.swap,c:!!__game.runUI.pick?.chosen,d:__game.runUI.run?.day??-1})`).then(JSON.parse);
       if (st.p) {
         if (st.c) { await sleep(300); continue; }
-        await sleep(500);
+        await sleep(900); // 開いてすぐは押せない（方針の誤タップを防ぐ）
         if (guard < 14 || st.swap) await snap(st.swap ? '入れ替え' : st.m === 'play' ? '営業中の方針' : '朝の方針');
         await p.js(`(()=>{const e=[...document.querySelectorAll('.policy')].find(b=>b.offsetParent&&!b.disabled);const r=e.getBoundingClientRect();window.__xy=[r.x+r.width/2,Math.max(60,r.y+20)]})()`);
         await p.tap(...await p.js('window.__xy')); await sleep(900); continue;
@@ -88,7 +88,7 @@ try {
       if (c) await p.kana(c); else if (await p.js('!__game.trip&&__game.playing')) await p.js(`(()=>{const s=__game.shop,b=s.seats.find(q=>q&&q.state==='wait'&&s.canMake(q.dish).length);const m={fish:'fishing',meat:'hunting',veg:'gathering',mush:'gathering',ale:'trading',spice:'trading'};__game.tapTrip(b?m[s.canMake(b.dish)[0]]:'fishing')})()`);
       await sleep(c ? 90 : 250);
     }
-    await p.press('はじめる').catch((e) => say(e.message.slice(0, 200))); await sleep(500); say('練習の後', await p.mode());
+    await sleep(700); await p.press('はじめる').catch((e) => say(e.message.slice(0, 200))); await sleep(500); say('練習の後', await p.mode());
   } else if (mode === 'fuku') {
     await p.press('ふくびき'); await sleep(400); await snap('前'); await p.press('ひく'); await sleep(900); await snap('回す'); await sleep(1100); await snap('玉'); await sleep(900); await snap('はじける'); await sleep(2500); await snap('景品');
     await p.press('こうかん'); await snap('交換'); await p.press('もどる').catch(() => {}); say(await p.js('JSON.stringify(__game.fukubiki?.last?.items)'));

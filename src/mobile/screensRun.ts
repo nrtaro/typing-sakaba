@@ -9,7 +9,7 @@ import {
 } from '../core/run';
 import { achievementItem } from '../core/collection';
 import { BOOK_TABS, RUN_KIND_NAME, helpLine, lossHint } from '../ui/runMode';
-import { esc, yen, type Sheet } from './dom';
+import { esc, mark, yen, type Sheet } from './dom';
 import type { MobileUI } from './ui';
 import { flickWords, tap } from './screens';
 import { plate } from './screensRecords';
@@ -29,11 +29,14 @@ function rewards(ids: string[]) {
   return ids.map((id) => {
     const a = RUN_ACHIEVEMENTS.find((x) => x.id === id);
     const it = achievementItem(id);
-    return a ? `<div class="unlock">🏅 実績「${esc(a.title)}」${it ? `<small>ごほうび：${RUN_KIND_NAME[it.kind].replace('打鍵音', '入力の音')}「${esc(it.name.replace(/（.*）/, ''))}」</small>` : ''}</div>` : '';
+    return a ? `<div class="unlock">${mark('medal')} 実績「${esc(a.title)}」${it ? `<small>ごほうび：${RUN_KIND_NAME[it.kind].replace('打鍵音', '入力の音')}「${esc(it.name.replace(/（.*）/, ''))}」</small>` : ''}</div>` : '';
   }).join('');
 }
 
 const names = (keys: string[], f: (k: string) => string | undefined) => keys.map((k) => `『${esc(f(k) ?? '')}』`).join(' ');
+
+/** 【方針を選べるまでの時間】営業の途中で開くので、打っていた指で決まらないように待つ（秒） */
+const PICK_HOLD = 0.6;
 
 /** 方針えらび（営業の途中では窓、開店前は1枚の画面） */
 export function buildRunPick(ui: MobileUI, target: Sheet) {
@@ -44,10 +47,10 @@ export function buildRunPick(ui: MobileUI, target: Sheet) {
   if (!p || !run) return;
   const shop = p.inPlay ? g.shop : null;
   const goal = g.view.run?.goal ?? 0;
-  target.show(`runpick${p.slot}`, [p.offers, p.rerolled, p.swap?.id, p.chosen?.offer.id, run.rerolls, run.owned], (u) => {
+  target.show(`runpick${p.slot}${p.swap ? 'swap' : ''}`, [p.offers, p.rerolled, p.swap?.id, p.chosen?.offer.id, run.rerolls, run.owned], (u) => {
     const items = r.menuItems();
     const head = p.swap ? `「${policyOf(p.swap.id).name}」を入れるために外す方針` : `${run.day + 1}日目・${SLOT[p.slot]}の方針`;
-    const lead = p.swap ? '外す方針を押す' : shop ? `いま ${yen(shop.score)}／目標 ${yen(goal)}・残り${Math.ceil(shop.timeLeft)}秒<br>営業は止まっています。ゆっくり選んで大丈夫`
+    const lead = p.swap ? '外す方針を押す' : shop ? `いま ${yen(shop.score)}／目標 ${yen(goal)}・残り${Math.ceil(shop.timeLeft)}秒<br>営業は止まっています`
       : p.slot === 0 && run.boost ? `${run.day === 0 && run.aid > 0 ? '常連の見舞い' : 'ごほうび'}：今朝の方針は、Lvが1つおまけ` : '1つ押して選ぶ。選ぶと、すぐ効き始める';
     const cards = p.swap ? run.owned.map((o, i) => {
       const pol = policyOf(o.id);
@@ -63,7 +66,7 @@ export function buildRunPick(ui: MobileUI, target: Sheet) {
     });
     const extra = p.swap ? u.btn('やめる', tap(g, () => { r.cancelSwap(); })) : p.chosen ? '' : run.rerolls > 0 ? u.btn(`引き直す<small>今日はあと${run.rerolls}回</small>`, () => items[items.length - 1].act()) : '<small class="note">今日の引き直しは使い切り</small>';
     return `<div class="${p.inPlay ? 'box wide' : 'full'}"><h2>${head}</h2><p class="lead">${lead}</p><div class="body cards">${cards.join('')}${build(run.owned)}</div><footer>${p.inPlay ? '' : u.btn('中断', tap(g, () => r.escape()))}${extra}</footer></div>`;
-  });
+  }, PICK_HOLD);
 }
 
 export function buildRun(ui: MobileUI) {

@@ -46,8 +46,6 @@ export class MobileGame extends Game {
     return this.mode === 'play' && !!this.session && !this.paused && this.countdown <= 0 && this.tutorial?.step !== 'done' && !this.runUI.pick;
   }
 
-  private failed = '';
-  /** 1コマの描画で失敗しても、次のコマから続ける（画面が止まって再読み込みしかなくなるのを防ぐ） */
   /** 開店したら、調達先の背景を1か所ずつ先に読む（遅い回線で、出発のたびに待たせない） */
   private warmed = false;
   private async warm() {
@@ -55,6 +53,8 @@ export class MobileGame extends Game {
     for (const id of ['fishing', 'hunting', 'gathering', 'trading'] as const) await this.art?.ensureTrip(id).catch(() => {});
   }
 
+  private failed = '';
+  /** 1コマの描画で失敗しても、次のコマから続ける（画面が止まって再読み込みしかなくなるのを防ぐ） */
   override frame(now: number) {
     if (!this.warmed && this.art && this.mode === 'play') void this.warm();
     try { super.frame(now); } catch (e) {
@@ -76,6 +76,9 @@ export class MobileGame extends Game {
     return this.mode === 'intro' || (this.mode === 'help' && this.helpPage === 0);
   }
 
+  /** 案内・試し打ちで、ちがうキーを押した時刻（次に押すキーを強く見せる） */
+  tryMissAt = -10;
+
   press(k: string) {
     this.sound.unlock();
     this.lastInput = this.t;
@@ -95,9 +98,10 @@ export class MobileGame extends Game {
     if (r.kind === 'miss') {
       this.sound.miss();
       this.ui?.miss();
-      if (this.intro) this.intro.missAt = this.t;
+      this.tryMissAt = this.t;
       return;
     }
+    this.tryMissAt = -10;
     this.sound.key(this.menu.typed.length || 1);
     if (r.done.length) { r.done[0].data.act(); this.menu.reset(); }
   }

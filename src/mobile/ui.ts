@@ -107,7 +107,8 @@ export class MobileUI {
     this.coach.hidden = true;
     buildScreen(this);
     const low = this.sheet.el.querySelector<HTMLElement>('.title .counter') ?? (view === 'try' ? g.pad.el : null);
-    (g.sc as PortraitScreen).setUnder(low && low.offsetHeight < innerHeight * 0.8 ? low.offsetHeight : 0); // 横向きでは札が右に並ぶので、店内は上げない
+    // 横向きでは札やキーが右に並ぶので、店内は上げない
+    (g.sc as PortraitScreen).setUnder(low && low.offsetWidth > innerWidth * 0.8 ? low.offsetHeight : 0);
   }
 
   /** れんしゅうの手順の札 */
@@ -140,13 +141,13 @@ export class MobileUI {
     if (g.paused || g.tutorial?.step === 'done') {
       const done = !g.paused;
       const items = g.menuItems();
-      const note = done ? '本番は3分間。調達に出ている間も時計は進むので、素材が尽きる前に取りに行くのがコツです。'
+      const note = done ? '本番は3分間。調達に出ている間も、店の時計はゆっくり進みます（最後までいて約10秒ぶん）。素材が尽きる前に取りに行くのがコツです。'
         : g.runUI.inRun ? `中断すると、${(g.runUI.run?.day ?? 0) + 1}日目は開店からやり直しになります。` : '';
       this.dialog.show(done ? 'done' : 'pause', [items.map((i) => i.text), done], (u) => `<div class="box"><h2>${done ? '練習はおしまい！' : '一時停止中'}</h2>${note ? `<p>${note}</p>` : ''}<div class="stack">${items.map((it, i) => u.btn(esc(MENU_NAME[it.kana] ?? it.text), () => {
         g.sound.select();
         const sure = !g.tutorial && SURE[it.kana];
         if (sure) this.ask(sure[0], sure[1], sure[2], it.act); else it.act();
-      }, { cls: i ? 'b' : 'b main' })).join('')}</div></div>`);
+      }, { cls: i ? 'b' : 'b main' })).join('')}</div></div>`, done ? 0.6 : 0); // 練習の最後の料理を打っていた指で決まらないように待つ
       return;
     }
     if (g.runUI.pick) { buildRunPick(this, this.dialog); return; }

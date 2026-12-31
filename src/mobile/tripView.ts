@@ -2,12 +2,12 @@
 // 背景・人の位置・打つ札だけを縦画面用にする。
 import type { Art } from '../ui/amber/art';
 import type { FlickMatcher } from '../core/flick';
-import { FISHING, FishingGame, GatheringGame, HuntingGame, TradingGame, type Minigame, type Prey } from '../core/minigames';
+import { FISHING, FishingGame, GatheringGame, HUNTING, HuntingGame, TradingGame, type Minigame, type Prey } from '../core/minigames';
 import { procurementReward, rewardKeys } from '../core/procurementRewards';
 import { TRIPS } from '../core/shopConfig';
 import type { Shop } from '../core/shop';
 import { AMBER, ICON_INDEX } from '../ui/amber/layout';
-import { spreadLabels } from '../ui/huntLayout';
+import { deerLabelX, packRow } from './huntLabels';
 import { MinigameView } from '../ui/minigameView';
 import { C, TRIP_COLOR, type Color } from '../ui/palette';
 import type { Screen } from '../ui/screen';
@@ -37,16 +37,32 @@ export class MobileMinigameView extends MinigameView {
   protected override lotAt = { x: CX, y: 150 };
 
   protected override preyPos(p: Pick<Prey, 'x' | 'lane'>) {
-    return { x: 50 + p.x * 190, y: 160 + p.lane * 112 };
+    // 3本の通り道の間を、札1枚＋小物1匹ぶん空ける（手前の札が、奥の獲物を隠さないように）
+    const band = p.lane < 0.25 ? 0 : p.lane < 0.7 ? 1 : 2;
+    const [lo, hi] = HUNTING.bands[band];
+    return { x: 50 + p.x * 190, y: 158 + band * 57 + (p.lane - (lo + hi) / 2) * 20 };
   }
 
   protected override anchor(game: Minigame<unknown>, ev: Parameters<MinigameView['anchor']>[1]) {
     const p = super.anchor(game, ev);
-    if (!(game instanceof GatheringGame)) return p;
-    // いちばん近い畑の、作物の少し上
-    const near = this.L.gathering.slots.reduce((a, b) => (Math.hypot(b.x - p.x, b.y - p.y) < Math.hypot(a.x - p.x, a.y - p.y) ? b : a));
-    return { x: near.x, y: near.y - 14 };
+    // さいしゅ：摘んだ畑の上
+    const slot = game instanceof GatheringGame ? this.L.gathering.slots[ev.x] : null;
+    return slot ? { x: slot.x, y: slot.y - 14 } : p;
   }
+
+  /** 同時に減った分は1つの数字にまとめる（「-1」が重なって、1つしか減っていないように見えるのを防ぐ） */
+  override handle(ev: Parameters<MinigameView['handle']>[0], game: Minigame<unknown>) {
+    super.handle(ev, game);
+    const [a, b] = this.pops.slice(-2);
+    const m = b && a.t === 0 && a.x === b.x && a.y === b.y ? /^-(\d+)( .+)$/.exec(a.text) : null;
+    if (!m || b.text !== `-1${m[2]}`) return;
+    a.text = `-${Number(m[1]) + 1}${m[2]}`;
+    this.pops.pop();
+  }
+
+  /** かりの札の、今の横の位置（獲物の中心からのずれ）。急に飛ばさず、なめらかに動かす */
+  private readonly shiftOf = new Map<string, number>();
+  private slideAt = 0;
 
   protected override crateAt(i: number) {
     return { x: 86 + (i % 5) * 16, y: 280 - Math.floor(i / 5) * 13 };
@@ -67,6 +83,9 @@ export class MobileMinigameView extends MinigameView {
     // 背景が届かなかったときは、地の色だけの場所で遊べるようにする
     const plain = !art.hasTrip(game.kind);
     const e = sc.ext;
+    // 釣った魚が、上の帯に隠れない高さで弧を描く
+    const room = 146 - (e.y0 + 24);
+    this.catchRise = { big: Math.max(10, room - 19), small: Math.max(16, room - 9) };
     sc.clearScreen();
     if (game instanceof GatheringGame) {
       const cell = GARDEN.cell(e.w);
@@ -91,20 +110,22 @@ export class MobileMinigameView extends MinigameView {
     else if (game instanceof GatheringGame) this.gatheringUi(sc, game);
     else if (game instanceof TradingGame) this.tradingUi(sc, game);
     this.topBar(sc, game);
-    // 取れた数：しいれは積んだ箱の上、さいしゅは畑のすぐ上に出し、打つ札と人の顔を隠さない
+    // 取れた数：しいれは積んだ箱の上、かりは上の帯のすぐ下、さいしゅは畑の上に出し、打つ札と人の顔を隠さない
     this.pops.forEach((p, i) => {
-      const at = game instanceof TradingGame ? { x: 118, y: 232 - (this.pops.length - 1 - i) * 16 } : { x: p.x, y: p.y - p.t * 18 };
+      const at = game instanceof TradingGame ? { x: 118, y: 232 - (this.pops.length - 1 - i) * 16 }
+        : game instanceof HuntingGame ? { x: 34 + i * 58, y: e.y0 + 24 } : { x: p.x, y: p.y - p.t * 18 };
       const w = sc.W(p.text, 12) + 8;
       const x = Math.max(e.x0 + w / 2 + 2, Math.min(e.x1 - w / 2 - 2, at.x));
       const a = Math.min(1, (1.2 - p.t) * 5);
       sc.panel(x - w / 2, at.y - 2, w, 16, 'rgba(26,14,9,0.82)', p.col, a);
       sc.TB(p.text, x, at.y, 12, p.col, 'center', C.ink, a);
     });
-    if (this.shout) {
+    // しいれの一言は、次の品物の札が出たら引っ込める
+    if (this.shout && !(game instanceof TradingGame && game.lot.outcome === 'open')) {
       const sh = this.shout;
       const pop = sh.big ? 1 + Math.max(0, sh.t - 1.2) * 2.5 : 1;
       const size = Math.min((sh.big ? 17 : 15) * pop, sc.fitSize(sh.text, 20, MW - 12));
-      const y = game instanceof FishingGame ? 180 : game instanceof TradingGame ? Math.max(e.y0 + 26, 122) + 72 : Math.max(e.y0 + 26, 112);
+      const y = game instanceof FishingGame ? 180 : game instanceof TradingGame ? Math.max(e.y0 + 44, 122) + 36 : e.y1 - size - 8;
       const a = Math.min(1, sh.t * 5);
       const w = sc.W(sh.text, size) + 12;
       sc.panel(CX - w / 2, y - 3, w, size + 6, 'rgba(26,14,9,0.85)', sh.col, a);
@@ -180,33 +201,62 @@ export class MobileMinigameView extends MinigameView {
     const e = sc.ext;
     const size = kanaSize(sc);
     const typing = game.input.typed.length > 0;
-    const preys = [...game.prey].sort((a, b) => (a.kind === 'deer' ? 0 : 1) - (b.kind === 'deer' ? 0 : 1) || a.x - b.x);
-    const plans = preys.map((p) => {
+    // 体の半分が見えてから札を出す（姿の見えない獲物の言葉が、ほかの獲物の上に出ないように）
+    const plans = game.prey.filter((p) => this.preyPos(p).x < e.x1 - 3).map((p) => {
       const pos = this.preyPos(p);
       const deer = p.kind === 'deer';
-      const lines = splitKana(p.word.kana, 7);
+      const lines = splitKana(p.word.kana, 8);
       const n = procurementReward('hunting', (deer ? p.rewardKeys ?? 0 : 0) + rewardKeys(p.word.kana), deer, game.difficulty.id);
       const head = deer ? (p.hp === 1 ? `大物 ×${n}` : `大物 あと${p.hp}発`) : `×${n}`;
       const w = Math.max(...lines.map((l) => sc.W(l, size) + 10), sc.W(head, 8) + 22, 44);
       const h = 14 + lines.length * (size + 1);
-      const tall = deer ? 48 : 24;
-      return { p, pos, deer, lines, head, w, h, tall, box: { x: Math.max(3, Math.min(MW - 3 - w, pos.x - w / 2)), y: Math.max(e.y0 + 23, pos.y - tall - h - 5), w, h } };
+      const tall = deer ? this.L.hunting.deer.h : this.L.hunting.rabbit.h;
+      // 大物は頭の横、小物は頭の上
+      const y = Math.max(e.y0 + 22, deer ? pos.y - tall + 6 : pos.y - tall - h - 4);
+      return { p, pos, deer, lines, head, w, h, tall, y, x: 0 };
     });
-    const boxes = spreadLabels(plans.map((x) => x.box), 3, MW - 3, e.y0 + 22);
-    plans.forEach(({ p, pos, deer, lines, head, w, h, tall }, i) => {
+    this.placeLabels(plans, e.x0 + 3, e.x1 - 3);
+    const lines: (() => void)[] = [];
+    for (const { p, pos, deer, lines: kana, head, w, h, tall, x, y } of plans) {
       const live = game.input.active.find((l) => l.target.id === p.id);
       const dim = typing && !live;
-      const b = boxes[i];
-      const ax = Math.max(b.x + 4, Math.min(b.x + w - 4, pos.x));
-      const ay = b.y + h;
-      const ty = pos.y - tall + 3;
-      for (let k = 0; k <= 8; k++) sc.PR(ax + ((pos.x - ax) * k) / 8 - 0.6, ay + ((ty - ay) * k) / 8 - 0.6, 1.2, 1.2, live ? C.gold : '#5a3a1c');
-      this.card(sc, b.x, b.y, w, h, deer ? '#c03a1a' : '#8a6232', !!live, dim ? '#d3c09a' : undefined);
-      this.art?.drawIcon(sc, 'icons-dishes', ICON_INDEX.meat, b.x + 3, b.y + 1.5, 10);
-      sc.T(head, b.x + 14, b.y + 2.6, 8, deer ? '#a8301a' : '#7a5230');
-      lines.forEach((l, k) => drawKana(sc, l, k ? lines[0].length : 0, live?.matcher as unknown as FlickMatcher | undefined, b.x + w / 2, b.y + 12.5 + k * (size + 1), size, { ink: dim ? '#6a5434' : undefined }));
-    });
-    if (!preys.length) this.hint(sc, '獲物が来るのを待とう…', e.y1 - 34);
+      this.card(sc, x, y, w, h, deer ? '#c03a1a' : '#8a6232', !!live, dim ? '#d3c09a' : undefined);
+      this.art?.drawIcon(sc, 'icons-dishes', ICON_INDEX.meat, x + 3, y + 1.5, 10);
+      sc.T(head, x + 14, y + 2.6, 8, deer ? '#a8301a' : '#7a5230');
+      kana.forEach((l, k) => drawKana(sc, l, k ? kana[0].length : 0, live?.matcher as unknown as FlickMatcher | undefined, x + w / 2, y + 12.5 + k * (size + 1), size, { ink: dim ? '#6a5434' : undefined }));
+      // 札と獲物をつなぐ線。どの札にも隠れないように、あとでまとめて描く
+      const right = x > pos.x;
+      const from = deer ? { x: right ? x : x + w, y: y + h / 2 } : { x: Math.max(x + 4, Math.min(x + w - 4, pos.x)), y: y + h };
+      const to = deer ? { x: pos.x + (right ? 10 : -14), y: pos.y - tall * 0.62 } : { x: pos.x, y: pos.y - tall + 4 };
+      if (deer && x < pos.x && x + w > pos.x) continue; // 札が体の前を横切っている間は、線がなくても分かる
+      lines.push(() => {
+        const n = Math.max(3, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 1.5));
+        for (let k = 0; k <= n; k++) sc.PR(from.x + ((to.x - from.x) * k) / n - 0.7, from.y + ((to.y - from.y) * k) / n - 0.7, 1.4, 1.4, live ? C.gold : '#5a3a1c');
+      });
+    }
+    for (const line of lines) line();
+    if (!game.prey.length && !this.shout) this.hint(sc, '獲物が来るのを待とう…', e.y1 - 34);
+  }
+
+  /** かりの札の横の位置。同じ通り道の札は、獲物と同じ左右の順に並べ、動きは少し遅れてついていく */
+  private placeLabels(plans: { p: Prey; pos: { x: number }; w: number; x: number }[], min: number, max: number) {
+    const dt = Math.max(0, Math.min(0.1, this.time - this.slideAt));
+    this.slideAt = this.time;
+    for (const band of new Set(plans.map((q) => q.p.band))) {
+      const row = plans.filter((q) => q.p.band === band).sort((a, b) => a.pos.x - b.pos.x);
+      // 中と手前の通り道では、左端のおやじに重ねない
+      const left = band === 0 ? min : Math.max(min, 48);
+      const xs = row[0].p.kind === 'deer' && row.length === 1 ? [deerLabelX(row[0].pos.x, row[0].w, left)]
+        : packRow(row.map((q) => ({ x: q.pos.x - q.w / 2, w: q.w })), left, max);
+      row.forEach((q, i) => {
+        const want = xs[i] - q.pos.x;
+        const now = this.shiftOf.get(q.p.id) ?? want;
+        const next = now + (want - now) * Math.min(1, dt * 14);
+        this.shiftOf.set(q.p.id, next);
+        q.x = Math.max(min, Math.min(max - q.w, q.pos.x + next));
+      });
+    }
+    for (const id of [...this.shiftOf.keys()]) if (!plans.some((q) => q.p.id === id)) this.shiftOf.delete(id);
   }
 
   private gatheringUi(sc: Screen, game: GatheringGame) {

@@ -7,15 +7,15 @@ import { PULL_PRICE } from '../core/collection';
 import type { DailyBoard, RankedScore } from '../core/ranking';
 import { titleOf } from '../ui/nameplate';
 import { VOLUME_NAMES } from '../ui/audio';
-import { ICON_INDEX } from '../ui/amber/layout';
+import { ICON_INDEX, dishIcon } from '../ui/amber/layout';
 import { SETTING_ROWS } from '../ui/screens/settings';
 import { RESULT_READY } from '../ui/screens/shared';
-import { finishIntro } from '../ui/screens/intro';
+import { finishIntro, introSteps } from '../ui/screens/intro';
 import { fukubikiUrl } from '../ui/screens/fukubiki';
-import { esc, yen } from './dom';
+import { condIcon, esc, mark, yen } from './dom';
 import { switchInput } from './inputMode';
 import { MENU_NAME, type MobileUI } from './ui';
-import { buildHelp, tryBox } from './screensHelp';
+import { buildHelp, tryBox, tryMissed } from './screensHelp';
 import { buildRecords } from './screensRecords';
 import { FUKU_ART, buildFukubiki } from './screensFukubiki';
 import { buildRun } from './screensRun';
@@ -52,25 +52,34 @@ function intro({ g, sheet, icons }: MobileUI) {
   const s = g.intro;
   if (!s) return;
   const say = [
-    ['いらっしゃいませ！', 'ここは、フリック入力で切り盛りする酒場です。画面の言葉を、下のキーではじいてください。まずはお返事を！'],
+    ['いらっしゃいませ！', 'ここは、フリック入力で切り盛りする酒場です。画面の言葉を、キーではじいてください。まずはお返事を！'],
     ['お客さんが来ました！', 'お客さんの上に、注文の札が出ます。読みを最後まではじくと、料理を出せます。'],
     ['その調子！', 'お店では、注文をさばきながら、足りない素材を家族に取りに行ってもらいます。'],
   ][s.step];
   const item = g.menuItems()[0];
   const word = ['はい', 'えーる', 'はじめる'][s.step];
-  sheet.show(`intro${s.step}`, [g.menu.typed, !!item, g.t - s.missAt < 0.3], (u) => `
+  const total = introSteps(s).length;
+  sheet.show(`intro${s.step}`, [g.menu.typed, !!item, tryMissed(g)], (u) => `
     <div class="intro">
-      ${u.btn('とばす ›', tap(g, () => finishIntro(g)), { cls: 'skip' })}
+      <div class="top"><span class="steps" aria-label="${total}段のうち${s.step + 1}段め">${Array.from({ length: total }, (_, i) => `<i class="${i <= s.step ? 'on' : ''}"></i>`).join('')}${s.step + 1}/${total}</span>${u.btn('とばす ›', tap(g, () => finishIntro(g)), { cls: 'skip' })}</div>
       <div class="talk">${icons.img('family-daughter', 0, 'who')}<div class="say"><b>${say[0]}</b><p>${say[1]}</p></div></div>
-      ${tryBox(g, item ? word : null, s.step === 1 ? '注文：エール' : '打ってみよう', '♪ そのとおり！')}
+      ${tryBox(g, item ? word : null, s.step === 1 ? '注文：エール' : '打ってみよう', s.step === 1 ? 'エールを出した！' : '♪ そのとおり！')}
+      ${s.step === 1 ? introGuest(g, icons, !item) : ''}
     </div>`);
+}
+
+/** 案内の2段目：注文の札の下に座っているお客。出すと食べて、お代を払う（PC版の案内と同じ客） */
+function introGuest(g: G, icons: MobileUI['icons'], eating: boolean) {
+  const states = g.art?.sheet('guests-seated').asset.animations?.[2]?.states;
+  if (!states) return '';
+  return `<div class="guest${eating ? ' eat' : ''}">${icons.img('guests-seated', states[eating ? 'eat' : 'smile'], 'sit')}${icons.img('props-actions', 8, 'table')}${eating ? `${icons.img('icons-dishes', dishIcon('ale'), 'dish')}<b>+80円<br>ごちそうさま！</b>` : ''}</div>`;
 }
 
 // ---------- タイトル ----------
 
 function boardTop(b: DailyBoard | null | undefined) {
   const t = b?.top[0];
-  return t ? `👑 ${esc(t.name)} ${yen(t.score)}` : b ? 'まだ1位がいません' : '';
+  return t ? `${mark('crown')} ${esc(t.name)} ${yen(t.score)}` : b ? 'まだ1位がいません' : '';
 }
 
 /** ふくびきの絵を先に読む（開いた直後に枠が空にならないように） */
@@ -154,7 +163,7 @@ export function condCard(c: Condition, d: DifficultyId, date: string) {
   const extra: string[] = [];
   if (c.id === 'luckyTrip') extra.push((rulesFor([c], d, date).luckyTrips ?? []).map((id, k) => `${PHASES[k].name} ${TRIPS.find((t) => t.id === id)!.text}`).join(' → '));
   if (c.id === 'banquet') for (const b of rulesFor([c], d, date).banquets) extra.push(`残り${day(DAY_LENGTH - b.at)}に「${DISHES.find((x) => x.id === b.dish)!.text}」`);
-  return `<div class="cond"><b>${esc(c.title(d))}</b><p>${c.lines(d).map((l) => esc(flickWords(l))).join('<br>')}</p>${extra.map((x) => `<em>${x}</em>`).join('')}</div>`;
+  return `<div class="cond">${condIcon(c.id)}<b>${esc(c.title(d))}</b><p>${c.lines(d).map((l) => esc(flickWords(l))).join('<br>')}</p>${extra.map((x) => `<em>${x}</em>`).join('')}</div>`;
 }
 
 /** PC版の文のうち、キーボードを前提にした言い方を直す */
@@ -213,8 +222,9 @@ function result({ g, sheet, icons }: MobileUI) {
   const s = g.submission;
   const boards = r.daily && g.boards?.date === r.daily.date && g.boards.state === 'ready' ? g.boards.value?.[r.difficultyId] : null;
   const old = r.daily ? g.store.loadDailyBest(r.daily.date, r.difficultyId) : g.store.loadBest(r.difficultyId);
-  // Cで3人以上怒らせたときは、やさしい営業への近道を出す（ほかの難易度へ下げるのを、負けと感じさせない言い方で）
-  const easier = !r.daily && r.difficultyId !== 'easy' && r.rank === 'C' && r.angry >= 3 && ready;
+  // Cなら1段やさしい営業へ、SS以上なら1段むずかしい営業への近道を出す（下げるのを、負けと感じさせない言い方で）
+  const tier = DIFFICULTIES.findIndex((x) => x.id === r.difficultyId);
+  const jump = r.daily || !ready ? null : r.rank === 'C' ? DIFFICULTIES[tier - 1] : r.rank.startsWith('SS') ? DIFFICULTIES[tier + 1] : null;
   const step = age > 2.6 ? 3 : age > 2 ? 2 : age > 1.65 ? 1 : 0;
   sheet.show('result', [r.finishedAt, step, s.state, s.message, s.receipt, items.map((i) => i.text), boards?.total], (u) => {
     const main = items[0];
@@ -226,15 +236,15 @@ function result({ g, sheet, icons }: MobileUI) {
       <h1>${r.daily ? `ひがわり営業 ${dateLabel(r.daily.date)}` : '本日の営業終了'}</h1>
       <div class="sum"><b id="count">0</b><small>円</small></div>
       <div class="stamp"><b>${r.rank}</b><span><small>${r.difficulty}</small>${esc(r.title)}<em>${up ? `${up.name}まで あと${yen(up.need)}` : 'いちばん上のランク！'}</em></span></div>
-      <p class="best ${r.best ? 'new' : ''}">${r.best ? (g.firstRecord ? `はじめての記録！${up ? `　つぎは${up.name}をめざそう` : ''}` : r.daily ? '今日のベスト更新！' : '自己ベスト更新！') : old && r.score < old.score ? `${r.daily ? '今日のベスト' : '自己ベスト'} ${yen(old.score)}まで あと${yen(old.score - r.score)}` : ''}</p>
+      <p class="best ${r.best ? 'new' : ''}">${r.best ? (g.firstRecord ? `<span>はじめての記録！</span>${up ? `<span>つぎは${up.name}をめざそう</span>` : ''}` : r.daily ? '今日のベスト更新！' : '自己ベスト更新！') : old && r.score < old.score ? `${r.daily ? '今日のベスト' : '自己ベスト'} ${yen(old.score)}まで あと${yen(old.score - r.score)}` : ''}</p>
       <div class="stats">${[[`${r.served}皿`, '出した料理'], [r.maxCombo, '最大コンボ'], [`${r.angry}人`, '怒って帰った'], [r.kps.toFixed(2), '入力/秒'], [`${(r.accuracy * 100).toFixed(1)}%`, '正確さ'], [`${r.trips}回`, '調達']].map(([v, l]) => `<div><b>${v}</b><small>${l}</small></div>`).join('')}</div>
-      ${first ? `<div class="unlock">🏅 実績が開いた！ 「${esc(first.title)}」${r.unlocked.length > 1 ? `ほか${r.unlocked.length - 1}件` : ''}<small>タイトルの「きろく」で会話が読めます</small></div>` : ''}
+      <div class="family">${icons.img('family-master', 0)}${icons.img('family-wife', 0)}${icons.img('family-daughter', 0)}</div>
+      ${first ? `<div class="unlock"><span>${mark('medal')} 実績が開いた！</span> <span>「${esc(first.title)}」</span>${r.unlocked.length > 1 ? `<span>ほか${r.unlocked.length - 1}件</span>` : ''}<small>タイトルの「きろく」で会話が読めます</small></div>` : ''}
       ${r.credited ? `<p class="note">貯金箱 +${yen(r.credited)}${r.canPull ? '' : short > 0 ? `（ふくびきまで あと${yen(short)}）` : ''}</p>` : ''}
       ${r.daily ? `<p class="send ${s.state}">${s.receipt ? `今日${s.receipt.rank}位 ／ ${s.receipt.total}人中` : s.state === 'sending' ? 'ランキングに送信中…' : s.state === 'error' ? `${esc(s.message)}（端末の記録は保存済み）` : 'この結果を今日のランキングに載せられます'}</p>${boards?.top.length ? `<ol class="rank">${rows(boards.top.slice(0, 5), boards.me)}</ol>` : ''}` : ''}
-      <div class="family">${icons.img('family-master', 0)}${icons.img('family-wife', 0)}${icons.img('family-daughter', 0)}</div>
     </div>
     <footer class="acts">${main ? u.btn(main.kana === 'のせる' ? `ランキングに${esc(main.text)}` : esc(MENU_NAME[main.kana] ?? main.text), tap(g, main.act), { cls: 'b main big' }) : u.btn('結果を見る', () => { if (g.t - g.resultAt > 0.5) g.resultAt = g.t - RESULT_READY; }, { cls: 'b' })}
-      ${easier ? u.btn('「やさしい」でゆっくり営業する', tap(g, () => g.start('easy')), { cls: 'b wide' }) : ''}
+      ${jump ? u.btn(r.rank === 'C' ? `「${jump.name}」でゆっくり営業する` : `つぎは「${jump.name}」に挑戦`, tap(g, () => g.start(jump.id)), { cls: 'b small wide' }) : ''}
       ${rest.length ? `<div class="grid${rest.length === 4 ? 2 : Math.min(3, rest.length)}">${rest.map((it) => u.btn(esc(MENU_NAME[it.kana] ?? it.text), tap(g, it.act))).join('')}</div>` : ''}</footer>`;
   });
   const c = document.getElementById('count');

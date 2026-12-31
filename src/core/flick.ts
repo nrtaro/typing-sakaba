@@ -84,6 +84,11 @@ export class FlickMatcher implements WordMatcher {
     return this.pos >= this.units.length || (this.loose && this.pos === this.units.length - 1 && this.sub > 0);
   }
 
+  /** やさしいで濁点などを省いて打ち終えたときの、残りの操作 */
+  get rest() {
+    return this.done ? this.strokes : '';
+  }
+
   private next(key: string): [number, number] | null {
     if (this.done) return null;
     const step = (pos: number, sub: number): [number, number] | null => {

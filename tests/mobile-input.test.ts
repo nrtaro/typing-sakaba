@@ -7,6 +7,7 @@ import { NORMAL_RULES } from '../src/core/daily';
 import { parseRecord, PlaySession } from '../src/core/session';
 import { SaveStore } from '../src/core/save';
 import { DIFFICULTIES, difficultyOf, nextRank, rankFor } from '../src/core/shopConfig';
+import { Sheet } from '../src/mobile/dom';
 import { Keypad } from '../src/mobile/keypad';
 import { flickLink, inputMode } from '../src/mobile/inputMode';
 import { flickPlay, PLAYERS } from './flickBot';
@@ -67,6 +68,27 @@ describe('フリックキー', () => {
     expect([...pad.el.querySelectorAll<HTMLElement>('.hint')].map((e) => [e.dataset.key, e.dataset.dir])).toEqual([['あ', '3']]);
     pad.guide(null);
     expect(pad.el.querySelectorAll('.hint')).toHaveLength(0);
+  });
+});
+
+describe('営業の途中で開く窓', () => {
+  it('開いてすぐは押せず、待ってから触れ始めた指だけを受け付ける', () => {
+    let now = 1000;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+    const sheet = new Sheet('sheet', () => {});
+    const run = vi.fn();
+    sheet.show('pick', 1, (u) => u.btn('方針', run), 0.6);
+    const b = sheet.el.querySelector('button')!;
+    const tap = (from: number, to: number, detail = 1) => {
+      now = from; b.dispatchEvent(ev('pointerdown', 1, 0, 0));
+      now = to; b.dispatchEvent(new MouseEvent('click', { bubbles: true, detail }));
+    };
+    tap(1100, 1150);
+    tap(1500, 1700); // 開いてすぐ触れて、待ってから離した指
+    expect(run).toHaveBeenCalledTimes(0);
+    tap(1700, 1750);
+    expect(run).toHaveBeenCalledTimes(1);
+    clock.mockRestore();
   });
 });
 

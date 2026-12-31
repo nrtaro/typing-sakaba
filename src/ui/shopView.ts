@@ -2,7 +2,7 @@ import { paceState } from '../core/pace';
 import { comboFx } from './comboFx';
 
 /** 紙吹雪と最大コンボの色（順に巡らせる） */
-const CONFETTI = ['#ffd25c', '#ff7fb0', '#7fc8ff', '#7ff0d8', '#e07cff', '#fff7ea', '#ffa35c'];
+export const CONFETTI = ['#ffd25c', '#ff7fb0', '#7fc8ff', '#7ff0d8', '#e07cff', '#fff7ea', '#ffa35c'];
 import { C, TRIP_COLOR, type Color } from './palette';
 import { Screen, LW } from './screen';
 import { FAM, guestSprite, ICON, PORTRAIT, WALKERS } from './sprites';

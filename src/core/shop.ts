@@ -358,6 +358,7 @@ export class Shop {
       this.events.push({ type: 'key', ok: false, count: 0 });
       return;
     }
+    if (r.rest) return;
     this.stats.correctKeys++;
     this.events.push({ type: 'key', ok: true, count: r.count });
     if (r.done.length) {

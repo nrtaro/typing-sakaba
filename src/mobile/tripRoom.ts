@@ -24,19 +24,42 @@ function garden(art: Art, width: number) {
   c.width = Math.ceil(width * k);
   c.height = Math.round(310 * k);
   const g = c.getContext('2d')!;
-  const put = (sx: number, sy: number, sw: number, sh: number, x: number, y: number, w = sw, h = sh) => g.drawImage(img, sx * k, sy * k, sw * k, sh * k, x * k, y * k, w * k + 1, h * k + 1);
-  // 奥のガラスと棚
-  const sx = Math.max(0, Math.min(480 - width, 268 - width / 2));
-  put(sx, 0, width, 116, 0, 0);
-  // 手前の土：畑の下の土を、上下に折り返しながら並べる（段の境目の明るさがそろい、継ぎ目が見えない）
-  const soil = { x: 146, y: 227, w: 290, h: 13 };
-  for (let y = 119, i = 0; y < 310; y += soil.h, i++) {
-    g.save();
-    g.translate(0, (i % 2 ? y + soil.h : y) * k);
-    g.scale(1, i % 2 ? -1 : 1);
-    for (let x = -((i >> 1) * 83 % soil.w); x < width; x += soil.w) put(soil.x, soil.y, soil.w, soil.h, x, 0);
-    g.restore();
+  // 手前の土：畑の間と下の土を、上下のふちをぼかしながら少しずつ重ねる（継ぎ目と、同じ模様の並びを目立たせない）
+  const strips = [{ x: 150, y: 226.5, w: 290, h: 9.5 }, { x: 152, y: 165.5, w: 280, h: 9.5 }];
+  const blur = (sw: number, sh: number, draw: (tg: CanvasRenderingContext2D) => void, top: number, bottom: number) => {
+    const t = document.createElement('canvas');
+    t.width = Math.ceil(sw * k);
+    t.height = Math.ceil(sh * k);
+    const tg = t.getContext('2d')!;
+    draw(tg);
+    tg.globalCompositeOperation = 'destination-in';
+    const f = tg.createLinearGradient(0, 0, 0, t.height);
+    f.addColorStop(0, top ? 'transparent' : '#000');
+    if (top) f.addColorStop(top / sh, '#000');
+    f.addColorStop(1 - bottom / sh, '#000');
+    f.addColorStop(1, 'transparent');
+    tg.fillStyle = f;
+    tg.fillRect(0, 0, t.width, t.height);
+    return t;
+  };
+  const soils = strips.map((q) => blur(q.w, q.h, (tg) => tg.drawImage(img, q.x * k, q.y * k, q.w * k, q.h * k, 0, 0, q.w * k, q.h * k), 3, 3));
+  g.fillStyle = '#6a3a1c';
+  g.fillRect(0, 110 * k, c.width, c.height);
+  for (let y = 108, i = 0; y < 310; y += 5, i++) {
+    const q = strips[i % 2];
+    // 横の始まりは段ごとに散らす。1段おきに左右を裏返す
+    const from = -((i * 127) % q.w);
+    for (let x = from; x < width; x += q.w - 4) {
+      g.save();
+      g.translate((x + (i % 4 > 1 ? q.w : 0)) * k, y * k);
+      g.scale(i % 4 > 1 ? -1 : 1, 1);
+      g.drawImage(soils[i % 2], 0, 0);
+      g.restore();
+    }
   }
+  // 奥のガラスと棚と、その足元の土。下のふちをぼかして、手前の土につなぐ
+  const sx = Math.max(0, Math.min(480 - width, 268 - width / 2));
+  g.drawImage(blur(width, 121, (tg) => tg.drawImage(img, sx * k, 0, width * k, 121 * k, 0, 0, width * k, 121 * k), 0, 7), 0, 0);
   // 畑：6つを、元の絵から1つずつ写す。まわりの土は、ふちをぼかしてなじませる
   const cell = GARDEN.cell(width);
   const beds = [[[152, 122, 90], [251, 122, 90], [350, 122, 90]], [[142, 176, 94], [249, 176, 94], [358, 176, 96]]];
