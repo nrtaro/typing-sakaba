@@ -48,7 +48,7 @@ try {
     await p.press('はじめる'); await p.press('ひがわり'); await p.press('ふつう'); await sleep(500); await snap('お題'); await p.press('はじめる'); await sleep(300); await snap('次');
     if (await p.mode() === 'prep') { await p.press('＋').catch(() => {}); await snap('仕込み'); await p.press('開店する'); }
     await opened(); say('早送り', await fast(3, 'false', 900), await p.js('__game.result?.trips??"未了"'), await p.js('JSON.stringify([__game.mode,__game.paused,__game.shop?.timeLeft,__game.nextKey?.(),__game.trip?.phase])')); await sleep(3300); await snap('結果'); say('売上', await p.js('__game.result.score'), 'お題', await p.js('__game.result.daily.date'));
-    await p.press('ランキングに'); await sleep(600); await snap('名前');
+    await p.until('[...document.querySelectorAll(".mb button")].some((b)=>b.textContent.includes("ランキングに"))', 15000); await p.press('ランキングに'); await sleep(600); await snap('名前');
     await p.js(`(()=>{const f=document.querySelector('[role=dialog] form');f.querySelector('input').value='通し試験';f.requestSubmit()})()`);
     await p.until('["sent","done","success","error"].includes(__game.submission.state)||!!__game.submission.receipt', 9000).catch(() => {}); await sleep(600); await snap('送信後');
     say('送信', await p.js('JSON.stringify(__game.submission)'));
