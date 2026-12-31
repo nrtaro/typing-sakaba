@@ -210,9 +210,10 @@ function daily({ g, sheet }: MobileUI) {
   sheet.show('daily', [p.date, d.id, best?.score, board?.state, board?.value?.total], (u) => u.page(`${dateLabel(p.date)}のお題`, tap(g, items[items.length - 1].act), `
     <p class="lead">ひがわり営業・${d.name}</p>
     ${p.conds.map((c) => condCard(c, d.id, p.date)).join('')}
+    <p class="note today">今日のランク　${rankLine(dailyRanks(d, p.conds), 'B A S')}</p>
     <div class="panel"><b>今日のランキング${board?.value?.total ? `・${board.value.total}人` : ''}</b>
     ${board?.state === 'ready' && board.value?.top.length ? `<ol class="rank">${rows(board.value.top.slice(0, 5), board.value.me)}</ol>` : `<p>${board?.state === 'error' ? '今はランキングにつながりません。営業は遊べます' : board?.state === 'ready' ? 'まだ記録がありません' : '読み込み中…'}</p>`}</div>
-    <p class="note">今日のランク　${rankLine(dailyRanks(d, p.conds), 'B A S')}</p>${best ? `
+    ${best ? `
     <p class="note">今日のベスト　${yen(best.score)}</p>` : ''}`,
   u.btn('はじめる', tap(g, items[0].act), { cls: 'b main big' })));
 }

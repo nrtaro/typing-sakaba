@@ -897,9 +897,11 @@ export class Shop {
     }
     // 手すきで呼ぶ：待っている注文が1つもなく（打つものがない）、列も空で、空席があるときだけ、次の客を早く呼ぶ
     const empty = this.rules.callIn && !this.queue.length ? this.seats.filter((g) => !g).length : 0;
+    // 駆け込み（スマホ版）：閉店の前だけ、打つものがあっても客を次々に入れる。怒る前に閉店するので、遅い人の減点は増えない
+    const rush = this.rules.callIn && this.timeLeft <= (this.difficulty.rushSecs ?? 0);
     const calling = empty > 0 && !this.seats.some((g) => g?.state === 'wait');
     const callMult = (empty >= 2 ? CALLIN_EVERY_MULT_MANY : CALLIN_EVERY_MULT) * (this.phaseIndex === 0 ? this.difficulty.morningCallMult ?? 1 : 1);
-    this.spawnTimer -= calling ? dt / callMult : dt;
+    this.spawnTimer -= Math.max(calling ? dt / callMult : dt, rush ? dt / (this.difficulty.rushEvery ?? 1) : 0);
     if (this.spawnTimer <= 0) {
       this.spawnTimer = PHASES[ph].every * this.difficulty.everyMult * (this.build?.everyMult ?? 1) * this.rng.range(0.75, 1.25);
       if (this.queue.length < SHOP.queueMax) this.queue.push(this.makeGuest());

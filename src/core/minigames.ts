@@ -267,7 +267,7 @@ export class FishingGame extends Minigame<null> {
       this.word = this.reelWord(this.word ?? undefined);
       return;
     }
-    this.add('fish', procurementReward('fishing', this.catchKeys, this.big, this.difficulty.id), 0, 0);
+    this.add('fish', fishCount(this.catchKeys, this.big, this.difficulty), 0, 0);
     if (this.big) this.feats.bigFish++;
     this.fishIndex++;
     // 次の合図は直ちに入力可能。水しぶきの演出と入力受付を分離する。
@@ -350,6 +350,8 @@ export interface Prey {
 }
 
 /** 狩りで取れる肉の数（札に書く数と、実際に取れる数を同じ計算にする） */
+/** 釣れる魚の数（スマホ版のむずかしいだけ、ほかの調達とそろえるため減らす） */
+export const fishCount = (keys: number, big: boolean, d: Difficulty) => Math.max(1, Math.round(procurementReward('fishing', keys, big, d.id) * (d.fishMult ?? 1)));
 export const huntMeat = (keys: number, deer: boolean, d: Difficulty) => Math.max(1, Math.round(procurementReward('hunting', keys, deer, d.id) * (d.meatMult ?? 1)));
 
 export class HuntingGame extends Minigame<Prey> {

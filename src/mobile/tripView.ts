@@ -2,7 +2,7 @@
 // 背景・人の位置・打つ札だけを縦画面用にする。
 import type { Art } from '../ui/amber/art';
 import type { FlickMatcher } from '../core/flick';
-import { FISHING, FishingGame, GatheringGame, HUNTING, HuntingGame, TradingGame, huntMeat, type Minigame, type Prey } from '../core/minigames';
+import { FISHING, FishingGame, GatheringGame, HUNTING, HuntingGame, TradingGame, fishCount, huntMeat, type Minigame, type Prey } from '../core/minigames';
 import { procurementReward, rewardKeys } from '../core/procurementRewards';
 import { TRIPS } from '../core/shopConfig';
 import type { Shop } from '../core/shop';
@@ -222,7 +222,7 @@ export class MobileMinigameView extends MinigameView {
     this.tag(sc, reel ? '巻き上げ' : 'あわせ', x + 4, y - 11, reel ? '#2f6fb0' : C.gold, reel ? C.w : C.ink);
     let tx = x + w - 4;
     if (reel && game.wordsLeft === 1) {
-      const text = `魚×${procurementReward('fishing', game.catchKeys + rewardKeys(game.word.kana), game.big, game.difficulty.id)}`;
+      const text = `魚×${fishCount(game.catchKeys + rewardKeys(game.word.kana), game.big, game.difficulty)}`;
       tx -= sc.W(text, 8) + 8;
       this.tag(sc, text, tx, y - 11, C.gold3, C.ink);
       tx -= 3;

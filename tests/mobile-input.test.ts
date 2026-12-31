@@ -213,7 +213,7 @@ describe('ランクの基準', () => {
     withFlick(() => {
       expect(rankFor(13499, difficultyOf('normal')).name).toBe('S');
       expect(rankFor(13500, difficultyOf('normal')).name).toBe('SS');
-      expect(nextRank(13500, difficultyOf('normal'))).toEqual({ name: 'SSS', need: 4000 });
+      expect(nextRank(13500, difficultyOf('normal'))).toEqual({ name: 'SSS', need: 4500 });
       expect(rankFor(12499, difficultyOf('easy')).name).toBe('SS');
       for (const d of DIFFICULTIES) {
         const at = ['B', 'A', 'S', 'SS', 'SSS'].map((n) => { let s = 0; while (rankFor(s, d).name !== n) s += 10; return s; });

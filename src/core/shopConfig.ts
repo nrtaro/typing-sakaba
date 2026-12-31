@@ -252,6 +252,12 @@ export interface Difficulty {
   morningCallMult?: number;
   /** 狩りで取れる肉の数の倍率（スマホ版で使う。無ければ 1） */
   meatMult?: number;
+  /** 【駆け込みの始まり】閉店まで何秒になったら客を次々に入れるか（スマホ版で使う。無ければ 0＝なし） */
+  rushSecs?: number;
+  /** 【駆け込みの客の間隔の倍率】 */
+  rushEvery?: number;
+  /** 【釣りの魚の数の倍率】（スマホ版で使う。無ければ 1） */
+  fishMult?: number;
 }
 
 export const DIFFICULTIES: Difficulty[] = [

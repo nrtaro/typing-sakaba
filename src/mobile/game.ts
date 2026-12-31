@@ -159,6 +159,17 @@ export class MobileGame extends Game {
     return this.ranksOf.diff;
   }
 
+  /** コンボの倍率がその営業ではじめて上がった時に、得を言葉で伝える */
+  private multSeen: { key: unknown; at: number } = { key: null, at: 1 };
+  private cheerCombo() {
+    if (!this.playing || this.runUI.inRun) return;
+    const m = this.shop!.multiplier;
+    if (this.multSeen.key !== this.session) this.multSeen = { key: this.session, at: 1 };
+    if (m <= this.multSeen.at) return;
+    this.multSeen.at = m;
+    this.view.say({ text: `コンボ${this.shop!.combo}！ 売上${m}倍`, t: 1.6, col: C.gold3 });
+  }
+
   private rankSeen: { key: unknown; at: number } = { key: null, at: 0 };
   /** ランクの基準を越えた瞬間を祝う */
   private cheerRank() {
@@ -201,6 +212,7 @@ export class MobileGame extends Game {
     }
     if (this.mode === 'play' && this.shop) {
       this.cheerRank();
+      this.cheerCombo();
       if (this.trip?.phase === 'game' || this.trip?.phase === 'outro') {
         this.tripView.draw(sc, this.trip.game, this.shop, this.t, this.trip.phase === 'game');
       } else this.view.draw(sc, this.shop, this.t, false);

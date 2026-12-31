@@ -42,9 +42,9 @@ export const FLICK_CREW_HOME = { wife: { x: 160, y: 137 }, daughter: { x: 180, y
  * やさしいは、遅い人がA中心、普通の人がSSに届く所に、Sの基準も合わせる
  */
 export const FLICK_DIFFICULTY: Record<DifficultyId, Partial<Difficulty>> = {
-  easy: { everyMult: 2.1, waitMult: 1.5, morningCallMult: 0.6, preyMult: 0.4, rivalMult: 0.3, rankMult: 0.42, rankMins: { S: 5800, SS: 8500, SSS: 12500 } },
-  normal: { everyMult: 1.5, waitMult: 1.05, preyMult: 0.9, meatMult: 0.85, rivalMult: 0.6, hookMult: 2, sproutLifeMult: 1.75, rankMult: 0.85, rankMins: { B: 4500, A: 7100, SS: 13500, SSS: 17500 } },
-  hard: { everyMult: 1.05, waitMult: 0.78, nightWaitMult: 0.73, preyMult: 0.8, rivalMult: 0.65, hookMult: 1.5, sproutLifeMult: 1.8, rankMult: 1, rankMins: { SSS: 20000 } },
+  easy: { everyMult: 2.1, waitMult: 1.8, morningCallMult: 0.6, preyMult: 0.4, meatMult: 0.9, rushSecs: 25, rushEvery: 0.4, rivalMult: 0.3, rankMult: 0.42, rankMins: { S: 5800, SS: 8500, SSS: 12500 } },
+  normal: { rushSecs: 25, rushEvery: 0.4, everyMult: 1.5, waitMult: 1.05, preyMult: 0.9, meatMult: 0.85, rivalMult: 0.6, hookMult: 2, sproutLifeMult: 1.75, rankMult: 0.85, rankMins: { B: 4500, A: 7100, SS: 13500, SSS: 18000 } },
+  hard: { rushSecs: 25, rushEvery: 0.4, fishMult: 0.88, everyMult: 1.05, waitMult: 0.78, nightWaitMult: 0.73, preyMult: 0.8, rivalMult: 0.65, hookMult: 1.5, sproutLifeMult: 1.8, rankMult: 1, rankMins: { SSS: 20000 } },
 };
 
 /**
@@ -64,7 +64,7 @@ export function dailyRanks(d: Difficulty, conds: readonly { id: string }[]): Dif
 }
 
 /** 【繁盛記の倍率】お客の間隔・待ち時間・目標額（日ごと）。PC版が 1。遅い人が1日目で終わらないよう、はじめの2日を軽くする */
-export const FLICK_RUN = { every: 1.25, wait: 1.1, goal: [0.55, 0.7, 0.8, 0.8], consolation: 1500 };
+export const FLICK_RUN = { every: 1.25, wait: 1.1, goal: [0.55, 0.7, 0.8, 0.8], dayCoins: 5000, consolation: 2500 };
 
 /** フリック版の設定に切り替える。戻す関数を返す（サーバーでの検証とテストで使う） */
 export function useFlick(): () => void {
@@ -86,7 +86,7 @@ export function useFlick(): () => void {
     Object.assign(CREW_HOME.daughter, home.daughter);
     SHOP.seats = seats;
     Object.assign(RUN_TUNE, run);
-    DIFFICULTIES.forEach((d, i) => { for (const k of ['rankMins', 'nightWaitMult', 'morningCallMult', 'meatMult'] as const) delete d[k]; Object.assign(d, diffs[i]); });
+    DIFFICULTIES.forEach((d, i) => { for (const k of ['rankMins', 'nightWaitMult', 'morningCallMult', 'meatMult', 'rushSecs', 'rushEvery', 'fishMult'] as const) delete d[k]; Object.assign(d, diffs[i]); });
   };
 }
 
