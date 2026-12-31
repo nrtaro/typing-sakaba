@@ -15,7 +15,7 @@ await run('g.view.exits.length&&g.view.pops.length===0&&g.shop.stats.angry>0', 9
 await run('g.shop.queue.length>=2', 60); await shot('queue');
 for (const [id, cond] of [['fishing', 'g.trip.game.word'], ['hunting', 'g.trip.game.prey.length>=2&&g.trip.game.prey.every(q=>q.x<.95)'], ['gathering', 'g.trip.game.sprouts.length>=4'], ['trading', 'g.trip.game.lot.rival>.2']]) {
   await run('!g.trip&&!g.shop.away', 30);
-  await p.js(`(()=>{__game.shop.clock=Math.min(__game.shop.clock,100);__game.tapTrip('${id}')})()`);
+  await p.js(`(()=>{__game.shop.clock=Math.min(__game.shop.clock,100);__game.press(' ');for(const c of '${{ fishing: 'つり', hunting: 'かり', gathering: 'さいしゆ゛', trading: 'しいれ' }[id]}')__game.press(c)})()`);
   await p.until('__game.trip?.phase==="game"', 8000).catch(() => {});
   if (id === 'fishing') { await run('g.trip.game.phase==="wait"', 3); await shot('fishing-wait'); }
   await run(cond, 12); await p.js('(()=>{const k=__game.nextKey();if(k)__game.press(k)})()'); await shot(id);

@@ -52,8 +52,8 @@ export function buildRunPick(ui: MobileUI, target: Sheet) {
   target.show(`runpick${p.slot}${p.swap ? 'swap' : ''}`, [p.offers, p.rerolled, p.swap?.id, p.chosen?.offer.id, run.rerolls, run.owned], (u) => {
     const items = r.menuItems();
     const head = p.swap ? `「${policyOf(p.swap.id).name}」を入れるために外す方針` : `${run.day + 1}日目・${SLOT[p.slot]}の方針`;
-    const lead = p.swap ? '外す方針を押す' : shop ? `いま ${yen(shop.score)}／目標 ${yen(goal)}・残り${Math.ceil(shop.timeLeft)}秒<br> 営業は止まっています`
-      : p.slot === 0 && run.boost ? `${run.day === 0 && run.aid > 0 ? '常連の見舞い' : 'ごほうび'}：今朝の方針は、Lvが1つおまけ` : '1つ押して選ぶ。選ぶと、すぐ効き始める';
+    const lead = p.swap ? '外す方針を押す' : shop ? `いま ${yen(shop.score)}／目標 ${yen(goal)}`
+      : p.slot === 0 && run.boost ? `${run.day === 0 && run.aid > 0 ? '常連の見舞い' : 'ごほうび'}：今朝の方針は、Lvが1つおまけ` : '1つ選ぶ';
     const cards = p.swap ? run.owned.map((o, i) => {
       const pol = policyOf(o.id);
       return u.btn(`<i class="hanko" style="--c:${FAMILY_COLOR[pol.family]}">${POLICY_SEAL[o.id]}</i><b style="color:${FAMILY_COLOR[pol.family]}">${pol.name} <small>Lv${o.lv}</small></b><p>${T(descOf(o.id, o.lv))}</p><em class="bad">これを外す</em>`, tap(g, items[i].act), { cls: 'policy' });
@@ -104,7 +104,7 @@ export function buildRun(ui: MobileUI) {
       ${run ? `<div class="panel hot"><b>挑戦の途中：のれん${run.loop}枚目・${run.day + 1}日目</b><p>ここまでの売上 ${yen(runTotal(run))}${run.aid > 0 ? '・常連の見舞いつき' : ''}</p>${build(run.owned)}</div>`
         : `<div class="panel"><b>つぎの挑戦</b><div class="turnpage">${u.btn('‹', () => r.pickKey('ArrowLeft'), { cls: 'step', off: m.pick <= 1, label: '下ののれん' })}<b>のれん${m.pick}枚目<small>${m.pick === m.loop ? `初クリアのご祝儀 +${yen(firstClearGift(m.pick))}` : 'ご祝儀なし'}</small></b>${u.btn('›', () => r.pickKey('ArrowRight'), { cls: 'step', off: m.pick >= m.loop, label: '上ののれん' })}</div>
           <div class="goals">${Array.from({ length: RUN_DAYS }, (_, d) => `<span><small>${d + 1}日目</small>${goalFor(d, m.pick, 'joren').toLocaleString()}</span>`).join('')}</div>${aid ? `<p class="ok">常連の見舞い：${AIDS.slice(0, aid).map((a) => esc(a.text)).join('／')}</p>` : ''}</div>`}
-      <div class="panel"><b>遊び方</b><ul><li>毎日の売上目標に届かないと、そこで店じまい</li><li>朝・昼・夜に「方針」を1つずつ選ぶ</li><li>同じ皿に効く方針は、倍率が掛け算で重なる（全部込みで×${MULT_CAP}まで）</li></ul></div>
+      ${m.runs ? '' : `<div class="panel"><b>遊び方</b><ul><li>毎日の売上目標に届かないと、そこで店じまい</li><li>朝・昼・夜に「方針」を1つずつ選ぶ</li><li>同じ皿に効く方針は、倍率が掛け算（×${MULT_CAP}まで）</li></ul></div>`}
       ${run ? u.btn('この挑戦をやめて、さいしょから', tap(g, () => ui.ask('さいしょから始める？', `のれん${run.loop}枚目・${run.day + 1}日目までの挑戦と、集めた方針が消えます。元には戻せません。`, 'さいしょから', act('さいしょから'))), { cls: 'b small wide' }) : ''}
       ${trials.length ? `<div class="panel"><b class="bad">のれん${loop}枚目の試練</b>${trials.map((t) => `<p><b>${t.name}</b>　${T(t.text(loop))}</p>`).join('')}</div>` : ''}
       <div class="panel"><b>これまでの記録</b><dl>${[
@@ -151,18 +151,18 @@ export function buildRun(ui: MobileUI) {
     const hint = runHint(false, run.owned, r.cause, m);
     sheet.show('lost', [run.day, ready], (u) => `<div class="body result s2"><h1>${run.day + 1}日目　目標に届かなかった…</h1><div class="sum"><b>${Math.floor(l.facts.sales).toLocaleString()}</b><small>円</small></div>
       <div class="meter"><i style="width:${Math.min(100, (l.facts.sales / Math.max(1, l.goal)) * 100)}%"></i><span>目標 ${yen(l.goal)}</span><span>あと${yen(l.goal - Math.floor(l.facts.sales))}</span></div>
-      <div class="panel"><b>この日をやり直す</b><p>朝に選んだ方針はそのままで、${run.day + 1}日目の開店からもう一度（この挑戦で あと${run.retry}回）。昼・夜の方針と今日の売上は消えます</p></div>
-      <div class="panel"><b>店じまい</b><p>ここで挑戦を終えて、最終結果へ。越えた日の分と、今日の進み具合に応じたごほうびが貯金箱に入ります</p></div>${hint ? `<p class="ok">${T(hint)}</p>` : ''}</div>
+      <div class="panel"><b>この日をやり直す</b><p>開店からもう一度（あと${run.retry}回）。昼・夜の方針と売上は消えます</p></div>
+      <div class="panel"><b>店じまい</b><p>挑戦を終えて、ごほうびを受け取ります</p></div>${hint ? `<p class="ok">${T(hint)}</p>` : ''}</div>
       <footer class="acts">${ready ? `<div class="grid2">${u.btn('店じまい', tap(g, () => ui.ask('店じまいにする？', `この挑戦を終えます。やり直しは あと${run.retry}回 残っています。`, '店じまい', act('みせじまい'))))}${u.btn('この日をやり直す', tap(g, act('やりなおす')), { cls: 'b main' })}</div>` : ''}</footer>`);
     return;
   }
 
   if (r.screen === 'road' && run) {
-    sheet.show('road', [run.id, run.day], (u) => u.page(`${run.day + 2}日目の営業をえらぶ`, tap(g, () => r.escape()), `<p class="lead">きつい日ほど、目標もごほうびも大きい</p>
+    sheet.show('road', [run.id, run.day], (u) => u.page(`${run.day + 2}日目の営業をえらぶ`, tap(g, () => r.escape()), `
       ${roadOffers(run.seed, run.day).map((o, i) => {
         const good = o.good.filter((p) => run.owned.some((q) => q.id === p));
         return u.btn(`<span><b>${o.name}</b><small>${o.lines.map(T).join('<br>')}</small><em>目標 ${yen(goalFor(run.day + 1, run.loop, o.id))}${good.length ? `　相性◎ ${good.map((p) => policyOf(p).name).join('・')}` : ''}</em></span>`, tap(g, items[i].act), { cls: `card${o.goalMult > 1.12 ? ' hard' : o.goalMult < 1 ? ' easy' : ''}` });
-      }).join('')}${build(run.owned)}<p class="note">ここまでの売上 ${yen(runTotal(run))}。もどると、ここまでを残して中断します</p>`));
+      }).join('')}${build(run.owned)}<p class="note">ここまでの売上 ${yen(runTotal(run))}</p>`));
     return;
   }
 

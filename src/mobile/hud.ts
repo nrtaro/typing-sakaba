@@ -2,7 +2,7 @@
 import { FAMILY_COLOR, POLICY_SEAL, policyOf, type PolicyId } from '../core/build';
 import { DAY_LENGTH, DISHES, INGREDIENT_NAME, INGREDIENT_ORDER, PHASES, TRIPS, type IngredientId } from '../core/shopConfig';
 import type { FlickMatcher } from '../core/flick';
-import { MOD, strokesFor } from '../core/flick';
+import { MOD } from '../core/flick';
 import { SKILL_KANA } from '../core/shop';
 import { ICON_INDEX } from '../ui/amber/layout';
 import { paceState } from '../core/pace';
@@ -22,9 +22,10 @@ function put(e: HTMLElement, html: string) {
 function cls(e: HTMLElement, name: string, on: boolean) {
   if (e.classList.contains(name) !== on) e.classList.toggle(name, on);
 }
-/** 【次のランクを見せ始める残り時間】自己ベストとの差から切り替える（秒） */
-const RANK_GOAL_LEFT = 60;
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+/** 打ち進んだ量（かなの数＋打ちかけの操作。続けて押している途中は、まだ数えない） */
+const score = (m: FlickMatcher) => m.kanaPos + (m.needsMod ? 1 : 0);
 
 interface Named { text: string; kana: string }
 
@@ -39,7 +40,7 @@ export class Hud {
   private readonly combo = div('combo');
   private readonly phases = div('phases');
   private readonly mark = div('mark');
-  private readonly cards = new Map<string, HTMLButtonElement>();
+  private readonly cards = new Map<string, HTMLElement>();
   private readonly home = document.createElement('button');
   private missAt = -10;
   private markAt = '';
@@ -61,9 +62,8 @@ export class Hud {
     this.phases.append(this.mark);
     this.bar.append(this.time, this.yen, this.combo, pause, this.phases);
     for (const t of TRIPS) {
-      const b = document.createElement('button');
-      b.className = `trip ${t.id}`;
-      b.addEventListener('click', () => g.tapTrip(t.id));
+      // 押すボタンではなく、読みを打って出発する札
+      const b = div(`trip ${t.id}`);
       this.cards.set(t.id, b);
       this.trips.append(b);
     }
@@ -88,10 +88,7 @@ export class Hud {
     cls(this.time, 'beat', left <= 10 && left > 0);
     const pace = g.view.run ? null : g.view.pace;
     const st = pace === null ? 'even' : paceState(pace, g.view.paceBest);
-    // ベストとの差がない日と、残り60秒からは、次のランクまでの金額を出す
-    const goal = g.rankGoal;
-    const showGoal = !!goal && (pace === null || !g.view.paceBest || left <= RANK_GOAL_LEFT);
-    put(this.yen, `${shop.score.toLocaleString()}<small>円</small>${showGoal ? `<em class="goal-rank">${goal.name}まで${goal.need.toLocaleString()}円</em>` : pace !== null && st !== 'even' ? `<em class="${st}">ベスト${st === 'ahead' ? '+' : '−'}${Math.round(Math.abs(pace)).toLocaleString()}</em>` : ''}`);
+    put(this.yen, `${shop.score.toLocaleString()}<small>円</small>${pace !== null && st !== 'even' ? `<em class="${st}">ベスト${st === 'ahead' ? '+' : '−'}${Math.round(Math.abs(pace)).toLocaleString()}</em>` : ''}`);
     const allow = shop.comboMissAllowance;
     put(this.combo, shop.combo > 1
       ? `<b>${shop.combo}</b>コンボ${shop.multiplier > 1 ? `<em>×${shop.multiplier.toFixed(1)}</em>` : ''}<span class="life" aria-label="ミス猶予あと${shop.comboMissesLeft}回">${allow <= 6 ? Array.from({ length: allow }, (_, i) => `<i class="${i < shop.comboMissesLeft ? 'on' : ''}"></i>`).join('') : ''}</span>`
@@ -117,10 +114,11 @@ export class Hud {
       const typing = !!shop.input.typed;
       for (const t of TRIPS) {
         const b = this.cards.get(t.id)!;
-        const live = shop.input.active.some((l) => l.target.id === `trip:${t.id}`);
+        const at = shop.input.active.find((l) => l.target.id === `trip:${t.id}`)?.matcher as unknown as FlickMatcher | undefined;
+        const live = !!at;
         const lucky = shop.luckyTrip() === t.id;
         const note = this.stockNote(t.gives);
-        put(b, `${this.icons.img(`family-${t.who}`, 0, 'face', 0.42)}<b><s>${t.kana}</s>${t.act}</b><span>${t.gives.map((id) => {
+        put(b, `<b><s>${at ? this.word(t.kana, at) : t.kana}</s>${t.act}</b><span>${t.gives.map((id) => {
           const n = shop.stock[id];
           return `<i class="${need.has(id) ? 'need' : n <= 2 ? 'low' : ''}">${this.icons.img('icons-dishes', ICON_INDEX[id], '', 1, INGREDIENT_NAME[id])}${n}</i>`;
         }).join('')}</span>${note ? `<u class="${note[1]}">${note[0]}</u>` : ''}${lucky ? `<em>当たり×${shop.rules.luckyMult}</em>` : ''}`);
@@ -177,30 +175,33 @@ export class Hud {
       // 出せる注文が1つもないときは、打つことではなく調達を案内する
       const canServe = s.seats.some((x) => x?.state === 'wait' && !s.canMake(x.dish).length);
       const first = !inTrip && g.view.guide === 'order' && canServe;
-      const idle = t?.step === 'lack' ? '「つり」の札を押すか、「つり」とはじく'
-        : !waiting ? 'お客さんを待っています…'
-          : canServe ? '注文の読みをはじくと、料理が出る'
-            : s.noTrips ? '素材が足りない。出せる注文を待とう' : '素材が足りない。光っている札で調達へ';
+      // 手が止まる場面だけ、することを短く出す
+      const idle = t?.step === 'lack' ? '「つり」と打つ' : !waiting || canServe || s.noTrips ? '' : '素材が足りない。調達へ！';
+      g.pad.mark(null);
       cls(this.typed, 'first', first);
-      put(this.typed, `<small>${inTrip ? '出てきた言葉をはじこう' : first ? '札の読みを、キーではじいて料理を出そう！' : s.away ? '' : idle}</small>`);
+      put(this.typed, `<small>${inTrip || s.away ? '' : first ? '札の読みを打って、料理を出そう！' : idle}</small>`);
       return;
     }
-    const m = act[0].matcher as FlickMatcher;
-    const one = act.length === 1;
-    const kana = act[0].target.kana;
-    const pos = m.kanaPos;
-    const next = kana[pos] ?? '';
-    const base = strokesFor(next)?.[0] ?? next;
+    // 同じキーから始まる言葉が並ぶときは、いちばん進んだものだけを見せる
+    const far = Math.max(...act.map((x) => score(x.matcher as FlickMatcher)));
+    const shown = act.filter((x) => score(x.matcher as FlickMatcher) === far);
+    const top = shown[0];
+    const m = top.matcher as FlickMatcher;
+    const one = shown.length === 1;
+    g.pad.mark(shown.map((x) => (x.matcher as FlickMatcher).mod).find((x) => x) ?? null);
+    const kana = top.target.kana;
     put(this.typed, one
-      ? `${this.nameOf(act[0].target.id, inTrip) ? `<em>${esc(this.nameOf(act[0].target.id, inTrip))}</em>` : ''}<span class="${kana.length > 9 ? 'long' : ''}"><i>${kana.slice(0, pos)}</i><u${m.needsMod ? ' class="mod"' : ''}>${next}</u>${kana.slice(pos + 1)}</span>${m.needsMod ? `<small class="how">${base}→${next}</small>` : ''}`
-      : `<span class="multi">${act.slice(0, 3).map((x) => {
-        const n = (x.matcher as FlickMatcher).kanaPos;
-        const k = x.target.kana;
-        return `<b><i>${k.slice(0, n)}</i><u>${k[n] ?? ''}</u>${k.slice(n + 1)}</b>`;
-      }).join('')}</span>${act.length > 3 ? `<small>ほか${act.length - 3}</small>` : ''}`);
+      ? `${this.nameOf(top.target.id, inTrip) ? `<em>${esc(this.nameOf(top.target.id, inTrip))}</em>` : ''}<span class="${kana.length > 9 ? 'long' : ''}">${this.word(kana, m)}</span>`
+      : `<span class="multi">${shown.slice(0, 3).map((x) => `<b>${this.word(x.target.kana, x.matcher as FlickMatcher)}</b>`).join('')}</span>`);
     // 候補が分かれている間は、次のキーが同じときだけ光らせる（片方だけを光らせると、もう片方を打つ人を迷わせる）
     const same = act.every((x) => (x.matcher as FlickMatcher).strokes[0] === m.strokes[0]);
     g.pad.guide(same ? m.strokes[0] : null, g.tutorial !== null || g.shop!.difficulty.id === 'easy' || m.strokes[0] === MOD);
+  }
+
+  /** 打ち終えた字・次の字・残りの字。濁点などを待つ字は、金色に光らせる */
+  private word(kana: string, m: FlickMatcher) {
+    const n = m.kanaPos;
+    return `<i>${kana.slice(0, n)}</i><u${m.mod ? ` class="mod"` : ''}>${kana[n] ?? ''}</u>${kana.slice(n + 1)}`;
   }
 
   /** 打っている言葉の漢字の名前（読みと同じなら出さない） */
@@ -246,14 +247,11 @@ export class Hud {
       put(this.chips, waiting.length ? `<span class="${worst < 0.3 ? 'red' : ''}">店で${waiting.length}人が待っている${worst < 0.3 ? '！' : ''}</span>` : '');
       return;
     }
-    if (shop.queue.length) chip(`外で${shop.queue.length}人待ち`, shop.queue.length > 1 ? 'wait red' : 'wait');
-    if (g.tutorial) chip('練習中・時計は止まっています', 'gold');
+    if (shop.queue.length) chip(`待ち ${shop.queue.length}人`, shop.queue.length > 1 ? 'wait red' : 'wait');
+    if (g.tutorial) chip('練習中', 'gold');
     if (r.storageCap !== null) chip(`倉庫は${r.storageCap}個まで`);
     if (r.awayWaitRate > 0) chip('調達中もお客が待つ', 'red');
-    const lucky = shop.luckyTrip();
-    if (lucky) chip(`当たり：${TRIPS.find((t) => t.id === lucky)!.text} ×${r.luckyMult}`, 'gold');
     if (r.spillEvery !== null) chip(`こぼすまで あと${r.spillEvery - shop.missSinceSpill}ミス`);
-    if (r.refillChance > 0) chip('おかわり注文あり');
     if (r.deliveryDelay > 0) chip(`素材が届くまで${r.deliveryDelay}秒`);
     if (r.spoilAfter !== null) chip(`素材は${r.spoilAfter}秒で傷む`);
     if (r.banquets.length) {

@@ -1,10 +1,10 @@
 // スマホ版の進行。営業・調達・記録・モードの規則は PC版の Game をそのまま使い、
 // 画面と操作（フリックキー・タップ）だけを差し替える。
-import type { Difficulty, TripId } from '../core/shopConfig';
-import { FAMILY_NAME, INGREDIENT_NAME, RANKS, nextRank, rankFor } from '../core/shopConfig';
+import type { Difficulty } from '../core/shopConfig';
+import { FAMILY_NAME, INGREDIENT_NAME, RANKS, TRIPS, rankFor } from '../core/shopConfig';
 import { dailyRanks } from '../core/flickStyle';
 import { SaveStore } from '../core/save';
-import { MOD, firstStroke } from '../core/flick';
+import { MOD, firstStroke, type FlickMatcher } from '../core/flick';
 import { GatheringGame } from '../core/minigames';
 import { Game, localStore } from '../ui/game';
 import { C } from '../ui/palette';
@@ -16,16 +16,18 @@ import { MobileShopView } from './shopView';
 import { MobileMinigameView } from './tripView';
 import { MobileRankingClient } from './rankingClient';
 import { Keypad } from './keypad';
+import { MobileSound } from './sound';
 import type { MobileUI } from './ui';
 
 /** 保存の名前に付ける印。PC版の ?slot= では使えない文字（~）を入れ、どの枠とも重ならないようにする */
 export const MOBILE_APP = '~mobile';
 
 export class MobileGame extends Game {
-  readonly pad = new Keypad({ onKey: (k) => this.press(k), onBack: () => this.press('Backspace'), onClear: () => this.press(' '), onTouch: () => { if (this.playing || this.trying) this.sound.tick(); } });
+  readonly pad = new Keypad({ onKey: (k) => { this.press(k); return this.tapped; }, onBack: () => { this.press('Backspace'); }, onClear: () => { this.press(' '); }, onTouch: () => { if (this.playing || this.trying) this.sound.tick(); } });
   ui: MobileUI | null = null;
 
   protected override makeStore(slot: string) { return new SaveStore(localStore(), slot, MOBILE_APP); }
+  protected override makeSound() { return new MobileSound(this.settings); }
   protected override makeScreen(canvas: HTMLCanvasElement) { return new PortraitScreen(canvas); }
   protected override makeRanking() { return new MobileRankingClient(); }
   override makeView(): ShopView { return new MobileShopView(); }
@@ -80,6 +82,15 @@ export class MobileGame extends Game {
 
   /** 案内・試し打ちで、ちがうキーを押した時刻（次に押すキーを強く見せる） */
   tryMissAt = -10;
+
+  /** 同じキーを続けて押している途中の、いま出ているかな */
+  private get tapped(): string {
+    const input = this.playing ? (this.trip ? this.trip.game.input : this.shop!.input) : this.trying ? this.menu : null;
+    const list = (input?.active ?? []).map((l) => l.matcher as unknown as FlickMatcher);
+    // 1回目は、中央のかなで先へ進む言葉があれば、それを打っているとみなす
+    const on = list.filter((m) => m.tapped && !m.needsMod);
+    return on.find((m) => m.taps > 1)?.tapped ?? (on.length === list.length ? on[0]?.tapped ?? '' : '');
+  }
 
   press(k: string) {
     this.sound.unlock();
@@ -136,12 +147,6 @@ export class MobileGame extends Game {
     return this.ranksOf.diff;
   }
 
-  /** 営業中に見せる、次のランクまでの金額 */
-  get rankGoal() {
-    const d = this.rankDiff;
-    return d ? nextRank(this.shop!.score, d) : null;
-  }
-
   private rankSeen: { key: unknown; at: number } = { key: null, at: 0 };
   /** ランクの基準を越えた瞬間を祝う */
   private cheerRank() {
@@ -161,12 +166,6 @@ export class MobileGame extends Game {
     this.leavePlay();
     this.pickMode('normal');
     this.start('easy');
-  }
-
-  /** 調達の札を押して出発する */
-  tapTrip(id: TripId) {
-    if (!this.playing || this.trip) return;
-    if (this.session!.input(`trip:${id}`)) this.drainEvents();
   }
 
   /** 調達から早めに戻る */
@@ -202,6 +201,7 @@ export class MobileGame extends Game {
       drawCheers(this);
       sc.cover('#170e0a', this.mode === 'title' ? 0.12 : 0.55);
     } else sc.clearScreen();
+    this.pad.aid = !!this.settings.keyAid;
     this.ui?.update();
   }
 
@@ -257,18 +257,21 @@ export class MobileGame extends Game {
     }
   }
 
-  /** 自動の通しプレイ用：今の場面で次に押すキー（毒と、素材の足りない注文は選ばない） */
+  /** 自動の通しプレイ用：今の場面で次に押すキー（毒と、素材の足りない注文は選ばない。出せる注文がなければ、足りない素材の調達へ） */
   nextKey(): string | null {
     const target = this.trip?.phase === 'game' ? this.trip.game : this.trip ? null : this.shop;
     if (!target) return null;
-    const live = target.input.active[0];
-    if (live) return (live.matcher as unknown as { strokes: string }).strokes[0] ?? MOD;
+    const seats = this.shop!.seats.filter((s) => s?.state === 'wait');
+    const lack = seats.every((s) => this.shop!.canMake(s!.dish).length) ? seats[0] && this.shop!.canMake(seats[0].dish)[0] : undefined;
     const ok = (t: { id: string }) => {
       if (target instanceof GatheringGame) return !!target.sprouts.find((s) => s.id === t.id)?.ing;
       if (target !== this.shop) return true;
+      if (lack && t.id.startsWith('trip:')) return TRIPS.some((x) => t.id === `trip:${x.id}` && x.gives.includes(lack));
       const g = t.id.startsWith('seat:') ? target.seats[Number(t.id.slice(5))] : null;
       return !!g && !target.canMake(g.dish).length;
     };
+    const live = target.input.active.find((l) => ok(l.target)) ?? target.input.active[0];
+    if (live) return (live.matcher as unknown as { strokes: string }).strokes[0] ?? MOD;
     const next = (target.targets() as { id: string; kana: string }[]).find(ok);
     return next ? firstStroke(next.kana) : null;
   }

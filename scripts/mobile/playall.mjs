@@ -22,7 +22,7 @@ const snap = async (name) => {
 /** 営業を早送りする（1秒に sps 回打つ）。閉店・方針えらび・条件が成り立ったところで止まる */
 let failed = 0;
 const fast = (sps, stop = 'false', seconds = 400) => p.js(`await (async()=>{const g=__game;let a=0;for(let i=0;i<${seconds}*60;i++){if(g.mode!=='play'||g.runUI.pick||(${stop}))return i;
-  g.step(1/60);a+=${sps}/60;if(a>=1){a-=1;const k=g.nextKey();if(k)g.press(k);else if(g.playing&&!g.trip){const s=g.shop,b=s.seats.find(q=>q&&q.state==='wait'&&s.canMake(q.dish).length);if(b){const id={fish:'fishing',meat:'hunting',veg:'gathering',mush:'gathering',ale:'trading',spice:'trading'}[s.canMake(b.dish)[0]];g.tapTrip(id)}}}
+  g.step(1/60);a+=${sps}/60;if(a>=1){a-=1;const k=g.nextKey();if(k)g.press(k)}
   if(i%1200===0||(g.trip?.phase==='intro'&&g.trip.t<=1/60&&g.tripView.art&&!g.tripView.art.hasTrip(g.trip.game.kind)&&(--i,1)))await new Promise(r=>setTimeout(r))}return -1})()`);
 /** 本物のフリックで打つ */
 const real = async (ms) => { const t = Date.now(); while (Date.now() - t < ms) { const c = await p.js('__game.nextKey()'); if (c) await p.kana(c); await sleep(90); } };
@@ -85,7 +85,7 @@ try {
       if (step !== last) { last = step; await snap('手順-' + step); say('手順', step); }
       if (step === 'done' || step === 'なし') break;
       const c = await p.js(`(()=>{const g=__game;const e=document.querySelector('.trips button.hot, .trips button.guide, .trips .on');return g.nextKey()||''})()`);
-      if (c) await p.kana(c); else if (await p.js('!__game.trip&&__game.playing')) await p.js(`(()=>{const s=__game.shop,b=s.seats.find(q=>q&&q.state==='wait'&&s.canMake(q.dish).length);const m={fish:'fishing',meat:'hunting',veg:'gathering',mush:'gathering',ale:'trading',spice:'trading'};__game.tapTrip(b?m[s.canMake(b.dish)[0]]:'fishing')})()`);
+      if (c) await p.kana(c);
       await sleep(c ? 90 : 250);
     }
     await sleep(700); await p.press('「やさしい」で開店する').catch((e) => say(e.message.slice(0, 200))); await sleep(500); await snap('練習の後'); say('練習の後', await p.mode(), await p.js('__game.shop?.difficulty.id'));

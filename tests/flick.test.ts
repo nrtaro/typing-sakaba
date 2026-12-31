@@ -46,7 +46,8 @@ describe('かなの判定', () => {
   });
   it('まちがえても進まない', () => {
     const m = new FlickMatcher('えーる');
-    expect(type(m, 'あええ')).toEqual([false, true, false]);
+    // 「あ」は、続けて押して「え」を出す途中（あ→い→う→え）なので、まちがいに数えない。ほかの向きと、ほかのキーはまちがい
+    expect(type(m, 'いかええ')).toEqual([false, false, true, false]);
     expect(m.kanaPos).toBe(1);
   });
 });

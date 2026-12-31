@@ -117,7 +117,7 @@ export class Game {
   readonly sc: Screen;
   readonly store = this.makeStore(new URLSearchParams(location.search).get('slot') ?? '');
   settings = this.store.loadSettings();
-  readonly sound = new Sound(this.settings);
+  readonly sound = this.makeSound();
   mode: Mode = 'title';
   /** はじめて開いた人への案内（タイトルの前）。出していないときは null */
   intro: IntroState | null = null;
@@ -250,6 +250,7 @@ export class Game {
 
   // ---------- 作り方の差し込み口（スマホ版の MobileGame が差し替える） ----------
 
+  protected makeSound() { return new Sound(this.settings); }
   protected makeStore(slot: string) { return new SaveStore(localStore(), slot); }
   protected makeRanking() { return new RankingClient(); }
   protected makeScreen(canvas: HTMLCanvasElement) { return new Screen(canvas); }

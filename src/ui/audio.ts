@@ -74,20 +74,20 @@ const TRACKS: Record<Track, { url: string; start: number; end: number; offsetSec
 export interface KeyVoice { wave: OscillatorType; base: number; decay: number; partial?: number; noise?: number }
 
 export class Sound {
-  private ac: AudioContext | null = null;
-  private sfx: GainNode | null = null;
+  protected ac: AudioContext | null = null;
+  protected sfx: GainNode | null = null;
   /** 打鍵音だけの出口（設定で効果音とは別に音量を変える） */
-  private keyBus: GainNode | null = null;
+  protected keyBus: GainNode | null = null;
   /** 効果音ごとの出口（大きさをそろえる係数 FX_GAIN をかける） */
   private fxBus = new Map<string, GainNode>();
-  private music: GainNode | null = null;
-  private playing: AudioBufferSourceNode | null = null;
-  private pending: AbortController | null = null;
+  protected music: GainNode | null = null;
+  protected playing: AudioBufferSourceNode | null = null;
+  protected pending: AbortController | null = null;
   /** 読み込んだ曲のデータ（場面を行き来するたびに読み直さない。展開前のデータなので小さい） */
   private encoded = new Map<Track, ArrayBuffer>();
   private rate = 1;
   /** 全体の音量と、音割れを防ぐリミッター */
-  private master: GainNode | null = null;
+  protected master: GainNode | null = null;
   /** ノイズ用の音（1秒分を一度だけ作り、毎回切り出して使う） */
   private noiseBuf: AudioBuffer | null = null;
   private wanted: Track | null = null;

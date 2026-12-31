@@ -27,7 +27,6 @@
 .hud .yen:has(em) { transform: translateY(-5px); }
 .hud .yen .ahead { color: #9be8a4; }
 .hud .yen .behind { color: #ffb0a0; }
-.hud .yen .goal-rank { color: #ffe9c0; }
 .hud .combo { min-width: 72px; text-align: right; font-size: 11px; line-height: 1.1; }
 .hud .combo b { font-size: 19px; font-weight: normal; margin-right: 2px; }
 .hud .combo em { color: #ffb84a; font-size: 13px; margin-left: 3px; }
@@ -79,8 +78,7 @@
 .hunting { --c: #c07a4a; }
 .gathering { --c: #6aa85a; }
 .trading { --c: #b98ad0; }
-.trip .face { position: absolute; left: 1px; top: 1px; height: 20px; }
-.trip b { display: block; white-space: nowrap; font-weight: normal; font-size: 14px; padding-left: 20px; }
+.trip b { display: block; white-space: nowrap; font-weight: normal; font-size: 14px; }
 .trip > span { display: flex; justify-content: center; gap: 5px; font-size: 15px; }
 .trip > span i { position: relative; white-space: nowrap; }
 .trip .low { color: #ffb84a; }
@@ -116,7 +114,6 @@
 .typed small { font-size: 12px; color: #cbb58c; }
 .typed.first { background: #5c3a14; }
 .typed.first small { font-size: 14px; color: #ffe27a; }
-.typed .how { color: #ffe27a; font-size: 14px; }
 .typed.miss { background: #7a2418; animation: shake .25s; }
   @keyframes shake { 25% { transform: translateX(-5px); }
   75% { transform: translateX(5px); }
@@ -500,8 +497,7 @@ dd { margin: 0; text-align: right; }
   .title .big { min-height: 48px; }
 }
 @media (max-width: 360px), (orientation: landscape) and (max-width: 900px) {
-  .trip b { font-size: clamp(11px, 16cqi, 13px); padding-left: 17px; }
-  .trip .face { height: 17px; }
+  .trip b { font-size: clamp(11px, 16cqi, 13px); }
   .trip > span { font-size: 13px; gap: 3px; }
   .goal > span { display: none; }
 }
@@ -632,9 +628,8 @@ html, body { overscroll-behavior: none; }
   .prize { font-size: 21px; }
   .prize i, .prize small, .prize em { font-size: 16px; }
   .trip, .trips.out .home { height: 66px; }
-  .trip b { font-size: clamp(11px, 16cqi, 18px); padding-left: 26px; }
+  .trip b { font-size: clamp(11px, 16cqi, 18px); }
   .trip > span { font-size: 19px; }
-  .trip .face { height: 26px; }
   .trip > u, .trip em { font-size: 13px; }
   .trips.out .home { font-size: 18px; }
   .home .go { font-size: 17px; }

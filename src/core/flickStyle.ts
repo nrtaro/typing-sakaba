@@ -1,5 +1,5 @@
 // スマホ版（縦画面・フリック入力）の入力方式と調整値。useFlick() を呼ぶまでは何も変えない。
-import { FlickMatcher, firstStroke, MOD, strokesFor } from './flick';
+import { FlickMatcher, firstKey, MOD, strokesFor } from './flick';
 // 注意：ここから run.ts や build.ts を読み込まない（席の数を入れた説明文が、切り替え前の8席で作られてしまう）
 import { RUN_TUNE, setInputStyle, type InputStyle } from './inputStyle';
 import { DIFFICULTIES, RANKS, SHOP, rankMin, type Difficulty, type DifficultyId } from './shopConfig';
@@ -18,8 +18,8 @@ export const KEYS_PER_FLICK = 1.5;
 export const FLICK_STYLE: InputStyle = {
   matcher: (kana, loose) => new FlickMatcher(kana, loose),
   keys: (kana) => [...kana].map((c) => strokesFor(c) ?? c).join(''),
-  firstKeys: (kana) => new Set([firstStroke(kana)]),
-  firstSound: firstStroke,
+  firstKeys: (kana) => new Set([firstKey(kana)]),
+  firstSound: firstKey,
   length: (kana) => Math.round(flickCount(kana) * KEYS_PER_FLICK),
   typable: new RegExp(`^[ぁ-んー${MOD}]$`),
   recordChar: `[ぁ-んー${MOD}BSEFHGM]`,

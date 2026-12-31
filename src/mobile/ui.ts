@@ -149,8 +149,8 @@ export class MobileUI {
       const items = g.menuItems();
       // はじめての人は、選ぶ画面をはさまず、そのまま「やさしい」の営業へ進める
       if (done && !DIFFICULTIES.some((d) => g.store.loadBest(d.id))) items.splice(0, 1, { text: '「やさしい」で開店する', kana: '', act: () => g.startFirst() }, { ...items[0], text: '営業をえらぶ', kana: '' });
-      const note = done ? '本番は3分間。調達に出ている間も、店の時計はゆっくり進みます（最後までいて約10秒ぶん）。手が空いたら、少ない素材を先に取りに行くのがコツです。'
-        : g.runUI.inRun ? `中断すると、${(g.runUI.run?.day ?? 0) + 1}日目は開店からやり直しになります。` : '';
+      const note = done ? '本番は3分間。手が空いたら、少ない素材を取りに行こう。'
+        : g.runUI.inRun ? `中断すると、${(g.runUI.run?.day ?? 0) + 1}日目は開店からやり直しです。` : '';
       const run = (it: (typeof items)[number]) => () => {
         g.sound.select();
         const sure = !g.tutorial && SURE[it.kana];
@@ -163,7 +163,7 @@ export class MobileUI {
         const isSet = (i: (typeof items)[number]) => /[：:]/.test(i.text);
         const tile = (i: (typeof items)[number]) => {
           const [name, now] = i.text.split(/[：:]/);
-          return u.btn(`${pixel(isSet(i) ? (/おと|音/.test(name) ? 'sound' : 'spark') : pic[i.kana] ?? 'lamp')}<span>${isSet(i) ? `${name === 'おと' ? '音' : esc(name)}<strong>${esc(now)}</strong>` : esc(TILE_NAME[i.kana] ?? MENU_NAME[i.kana] ?? i.text)}</span>`, run(i), { cls: `tile${isSet(i) ? ' set-tile' : ''}` });
+          return u.btn(`${pixel(isSet(i) ? (/おと|音/.test(name) ? soundPic(g.volume) : fxPic(g.settings.fxLevel)) : pic[i.kana] ?? 'lamp')}<span>${isSet(i) ? `${name === 'おと' ? '音' : esc(name)}<strong>${esc(now)}</strong>` : esc(TILE_NAME[i.kana] ?? MENU_NAME[i.kana] ?? i.text)}</span>`, run(i), { cls: `tile${isSet(i) ? ` set-tile${/なし|ひかえめ/.test(now) ? ' off' : ''}` : ''}` });
         };
         const sets = rest.filter(isSet);
         const outs = rest.filter((i) => !isSet(i));
@@ -184,6 +184,10 @@ const SURE: Record<string, [string, string, string] | undefined> = {
   やりなおす: ['はじめからやりなおす？', 'いまの営業の売上は残りません。', 'やりなおす'],
   やめる: ['営業をやめる？', 'いまの営業の売上は残りません。', 'やめてタイトルへ'],
 };
+
+/** いまの音量・演出の強さが、絵だけで分かるようにする */
+export const soundPic = (level: number) => `sound${Math.max(0, Math.min(3, level))}` as PixelName;
+export const fxPic = (level: number): PixelName => (level === 0 ? 'calm' : 'spark');
 
 /** 一時停止の札に収まる短い言い方 */
 const TILE_NAME: Record<string, string> = { やりなおす: 'やりなおす', やめる: 'タイトルへ' };

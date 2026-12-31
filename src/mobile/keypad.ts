@@ -4,8 +4,15 @@ import { KEYS, MOD, flickDir, type Dir } from '../core/flick';
 /** 【はじいたとみなす距離】px（仮の値。実機で決める） */
 export const FLICK_PX = 18;
 
+/** 【長押しとみなす時間】ms。4方向のかなを、キーのまわりに出す */
+export const HOLD_MS = 500;
+
+/** 【続けて押したかなを見せておく時間】ms */
+const TAP_SHOW_MS = 900;
+
 export interface KeypadHandlers {
-  onKey(key: string): void;
+  /** 同じキーを続けて押している途中なら、いま出ているかなを返す（あ→い→う） */
+  onKey(key: string): unknown;
   onBack(): void;
   onClear(): void;
   /** 指が触れた瞬間（音で受け付けを知らせる） */
@@ -20,23 +27,24 @@ export class Keypad {
   private readonly pop = document.createElement('div');
   private readonly keys: { el: HTMLElement; chars: string[] }[] = [];
   private guided = '';
+  private hold = 0;
+  private fade = 0;
+  private marked = '';
+  private readonly modKey: HTMLElement;
 
   constructor(private readonly on: KeypadHandlers) {
     this.el.className = 'pad';
     this.pop.className = 'pop';
     this.pop.hidden = true;
     const kana = (i: number) => this.button(KEYS[i], KEYS[i][0] === MOD ? '小゛゜' : KEYS[i][0]);
-    const back = this.command('⌫', '1文字消す', () => on.onBack());
-    const clear = this.command('全消し', '打ちかけを全部消す', () => on.onClear());
-    const mod = kana(9);
+    // どちらの手でも届くように、「1文字消す」と「全消し」は左右の両方に置く
+    const back = (side: string) => this.command('⌫', '1文字消す', `del ${side}`, () => on.onBack());
+    const clear = (side: string) => this.command('全消し', '打ちかけを全部消す', `clear ${side}`, () => on.onClear());
+    const mod = this.modKey = kana(9);
     mod.classList.add('mod');
-    back.classList.add('tall');
-    clear.classList.add('tall');
     // 「ー」は料理名によく出るので、1回押すだけのキーも置く（わ行の右はじきでも打てる）
     // かなの3列を画面の中央に置き、両わきに同じ幅の列を付ける（スマホの標準のかなキーと同じ並び）
-    const crest = (side: string) => { const e = document.createElement('i'); e.className = `crest ${side}`; return e; };
-    clear.classList.add('left');
-    this.el.append(crest('left'), kana(0), kana(1), kana(2), back, kana(3), kana(4), kana(5), clear, kana(6), kana(7), kana(8), crest('right'), mod, kana(10), this.button(['ー'], 'ー'), this.pop);
+    this.el.append(back('left'), clear('left'), kana(0), kana(1), kana(2), kana(3), kana(4), kana(5), kana(6), kana(7), kana(8), mod, kana(10), this.button(['ー'], 'ー'), back('right'), clear('right'), this.pop);
     this.el.addEventListener('pointermove', (e) => this.move(e));
     this.el.addEventListener('pointerup', (e) => { this.move(e); this.commit(e.pointerId); });
     this.el.addEventListener('pointercancel', (e) => this.drop(e.pointerId));
@@ -61,6 +69,20 @@ export class Keypad {
     }
   }
 
+  /** 4方向のかなを、いつもキーに書いておく（設定で選べる） */
+  set aid(on: boolean) {
+    if (this.el.classList.contains('aid') !== on) this.el.classList.toggle('aid', on);
+  }
+
+  /** 「小゛゜」が要る間、キーの字をその印に変えて光らせる（mark が null なら元に戻す） */
+  mark(m: { mark: string; left: number } | null) {
+    const want = m ? m.mark + m.left : '';
+    if (want === this.marked) return;
+    this.marked = want;
+    this.modKey.classList.toggle('call', !!m);
+    this.modKey.querySelector('b')!.innerHTML = m ? `${m.mark}${m.left > 1 ? `<i>×${m.left}</i>` : ''}` : '小゛゜';
+  }
+
   private button(chars: string[], label: string) {
     const b = document.createElement('div');
     b.className = 'key';
@@ -77,13 +99,22 @@ export class Keypad {
       b.classList.add('on');
       this.on.onTouch?.();
       this.show(b, chars[0] === MOD ? '' : chars[0]);
+      if (chars.length > 1) this.hold = window.setTimeout(() => this.spread(e.pointerId), HOLD_MS);
     });
     return b;
   }
 
-  private command(label: string, name: string, run: () => void) {
+  /** 長押し：4方向のかなをまわりに開く。そのままはじけば、その字になる */
+  private spread(id: number) {
+    const t = this.touches.get(id);
+    if (!t) return;
+    t.btn.classList.add('held');
+    this.show(t.btn, t.chars[t.dir]);
+  }
+
+  private command(label: string, name: string, cls: string, run: () => void) {
     const b = document.createElement('div');
-    b.className = 'key cmd';
+    b.className = `key cmd ${cls}`;
     b.setAttribute('role', 'button');
     b.setAttribute('aria-label', name);
     b.innerHTML = `<b>${label}</b>`;
@@ -109,11 +140,21 @@ export class Keypad {
     if (!t) return;
     this.drop(id);
     const key = t.chars[t.dir];
-    if (key) this.on.onKey(key);
+    if (!key) return;
+    const now = this.on.onKey(key);
+    // 同じキーを続けて押している途中：いま出ているかなを、しばらく見せる
+    if (!now || typeof now !== 'string') return;
+    this.show(t.btn, now);
+    this.pop.classList.add('tap');
+    window.clearTimeout(this.fade);
+    this.fade = window.setTimeout(() => { if (!this.touches.size) this.pop.hidden = true; }, TAP_SHOW_MS);
   }
 
   private drop(id: number) {
-    this.touches.get(id)?.btn.classList.remove('on');
+    window.clearTimeout(this.hold);
+    const b = this.touches.get(id)?.btn;
+    b?.classList.remove('on', 'held');
+    if (b) delete b.dataset.at;
     this.touches.delete(id);
     if (!this.touches.size) this.pop.hidden = true;
   }
@@ -121,11 +162,19 @@ export class Keypad {
   /** 押しかけの指をすべて忘れる（一時停止・画面の切り替え） */
   release() {
     for (const id of [...this.touches.keys()]) this.drop(id);
+    this.pop.hidden = true;
+  }
+
+  private dirOf(b: HTMLElement) {
+    return [...this.touches.values()].find((t) => t.btn === b)?.dir ?? 0;
   }
 
   /** 指で隠れないよう、キーの上（上の段は横）に今の文字を大きく出す */
   private show(b: HTMLElement, ch: string) {
-    this.pop.hidden = !ch;
+    this.pop.classList.remove('tap');
+    const held = b.classList.contains('held');
+    if (held) b.dataset.at = String(this.dirOf(b));
+    this.pop.hidden = !ch || held;
     this.pop.textContent = ch;
     // いちばん上の段だけは横に出す（上に出すと、打ちかけの言葉と調達の札を隠す）
     const upper = b.offsetTop < 20;

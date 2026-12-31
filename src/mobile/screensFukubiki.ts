@@ -44,8 +44,7 @@ export function buildFukubiki({ g, sheet }: MobileUI) {
         ${step === 'burst' || (step === 'cards' && run) ? `<i class="flash${g.settings.fxLevel === 0 ? ' calm' : ''}" style="--star:${STAR_COLOR[star]}"></i>` : ''}
         ${step === 'cards' ? `<div class="prizes">${prizes}</div>` : ''}
       </div>
-      ${f.message ? `<p class="lead warn">${esc(f.message)}</p>` : ''}
-      <p class="note">${last ? '' : '売上を貯めて、ガラガラを回そう。'}かぶった飾りは「おまけ札」になり、好きな飾りと交換できます。遊んで貯めたお金だけで引けます</p>`,
+      ${f.message ? `<p class="lead warn">${esc(f.message)}</p>` : ''}`,
     run ? u.btn('とばす', () => { f.anim = FUKUBIKI_ANIM; }) : `${u.btn('おまけ札で交換', tap(g, () => { f.exchange = { sel: 0 }; f.message = ''; }))}${u.btn(c.freeUsed ? `ひく<small>${PULL_PRICE.toLocaleString()}円</small>` : 'ひく<small>最初の1回は無料！</small>', () => g.pullOnce(), { cls: 'b main big' })}`);
   });
   const img = sheet.el.querySelector<HTMLImageElement>('.drum');

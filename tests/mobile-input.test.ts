@@ -63,6 +63,41 @@ describe('フリックキー', () => {
     expect(typed).toEqual(['さ', 'BACK', 'CLEAR']);
   });
 
+  it('左右どちらにも、上に1文字消す・下に全消しがある', () => {
+    const names = (side: string) => [...pad.el.querySelectorAll(`.cmd.${side}`)].map((b) => b.getAttribute('aria-label'));
+    expect(names('left')).toEqual(['1文字消す', '打ちかけを全部消す']);
+    expect(names('right')).toEqual(names('left'));
+  });
+
+  it('長押しで4方向の字が開き、そのままはじける。短く押したときは開かない', () => {
+    vi.useFakeTimers();
+    down('か');
+    vi.advanceTimersByTime(300);
+    expect(key('か').classList.contains('held')).toBe(false);
+    send('pointerup', 1, 100, 100);
+    vi.advanceTimersByTime(500);
+    expect(pad.el.querySelector('.held')).toBeNull();
+    down('か');
+    vi.advanceTimersByTime(500);
+    expect(key('か').classList.contains('held')).toBe(true);
+    send('pointermove', 1, 100, 70);
+    expect(key('か').dataset.at).toBe('2');
+    send('pointerup', 1, 100, 70);
+    expect(pad.el.querySelector('.held')).toBeNull();
+    expect(typed).toEqual(['か', 'く']);
+    vi.useRealTimers();
+  });
+
+  it('濁点待ちの間は、キーの字が足りない印に変わる', () => {
+    const m = new FlickMatcher('ぱ');
+    m.input('は');
+    pad.mark(m.mod);
+    expect(pad.el.querySelector('.mod.call')?.textContent).toContain('゜×2');
+    pad.mark(null);
+    expect(pad.el.querySelector('.call')).toBeNull();
+    expect(pad.el.querySelector('.mod b')?.textContent).toBe('小゛゜');
+  });
+
   it('案内：次の字のキーと向きだけが光る', () => {
     pad.guide('え', true);
     expect([...pad.el.querySelectorAll<HTMLElement>('.hint')].map((e) => [e.dataset.key, e.dataset.dir])).toEqual([['あ', '3']]);

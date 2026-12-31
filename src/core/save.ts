@@ -36,6 +36,8 @@ export interface Settings {
   rankingName: string;
   /** 演出の強さ（0=ひかえめ、1=ふつう）。光・揺れ・紙吹雪の量を変える */
   fxLevel: number;
+  /** スマホ版：キーに4方向のかなをいつも書いておくか（書かないときは長押しで出る） */
+  keyAid?: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = { muted: false, bgmVolume: 0.5, seVolume: 0.7, difficulty: 'normal', guided: false, volume: 3, playMode: 'normal', rankingName: '', tutorialDone: false, introDone: false, bgmLevel: 8, seLevel: 8, keyLevel: 8, fxLevel: 1 };

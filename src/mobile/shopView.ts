@@ -5,7 +5,6 @@ import type { FlickMatcher } from '../core/flick';
 import type { IngredientId } from '../core/shopConfig';
 import { TAVERN_SEATS, TAVERN_DOOR } from '../core/tavernNavigation';
 import type { Art } from '../ui/amber/art';
-import { AMBER } from '../ui/amber/layout';
 import { comboFx } from '../ui/comboFx';
 import { C } from '../ui/palette';
 import type { Screen } from '../ui/screen';
@@ -37,7 +36,7 @@ export class MobileShopView extends ShopView {
     super.pop(slot, slot === 'combo' ? { ...p, y: p.y - 25 } : p);
   }
 
-  /** 怒って帰る客。ふだんは手前に描き、気持ちの吹き出しを付ける */
+  /** 怒って帰る客 */
   private readonly mad = new WeakSet<object>();
   private madSeats: number[] = [];
 
@@ -100,33 +99,17 @@ export class MobileShopView extends ShopView {
   }
 
   protected override drawOrders(sc: Screen, shop: Shop) {
-    super.drawOrders(sc, shop);
-    if (!this.art) return;
     // 席を立ったばかりの客のうち、怒った席から出た客に印を付ける
     for (const e of this.exits) {
       const at = this.madSeats.findIndex((i) => Math.abs(TAVERN_SEATS[i].x - e.x) < 5 && Math.abs(TAVERN_SEATS[i].ty - e.y) < 6);
       if (at >= 0) { this.mad.add(e); this.madSeats.splice(at, 1); }
       if (!this.mad.has(e)) continue;
-      // ほかの客の注文札の前では、札の後ろを通す（読みを隠さない）
-      const behind = shop.seats.some((s, i) => s?.state === 'wait' && Math.abs(TAVERN_SEATS[i].x - e.x) < CARD_W / 2 + 12 && e.y > TAVERN_SEATS[i].ty - 80 && e.y - 45 < TAVERN_SEATS[i].ty - 30);
-      if (!behind) this.drawWalker(sc, this.art, e.look, e.x, e.y, e.distance, true);
-      // 札の後ろに隠れている間は、吹き出しの中に顔を出す（だれが怒って帰ったか分かるように）
-      const face = behind ? 17 : 0;
-      const hh = behind ? 18 : 13;
-      const w = sc.W('プンプン！', 9) + 8 + face;
-      const x = Math.max(sc.ext.x0 + 2, Math.min(sc.ext.x1 - w - 2, e.x - w / 2));
-      let y = e.y - 56 - (hh - 13);
-      // ほかの注文札に重なるときは、その札の上へ逃がす
-      for (let i = shop.seats.length - 1; i >= 0; i--) {
-        const c = shop.seats[i]?.state === 'wait' ? this.cardBox(sc, shop, i) : null;
-        if (c && x < c.x + c.w && x + w > c.x && y < c.y + c.h && y + hh > c.y) y = c.y - hh - 1;
-      }
-      y = Math.max(sc.ext.y0 + 2, y) + Math.sin(this.time * 18) * 0.8;
-      sc.panel(x, y, w, hh, '#fff7ea', '#c5301c');
-      const { art } = this;
-      if (behind) sc.clip(x + 1, y + 1, face, hh - 2, () => super.drawWalker(sc, art, e.look, x + 1 + face / 2, y + 2 + AMBER.tavern.walker.h, 0, true, true));
-      sc.T('プンプン！', x + face + (w - face) / 2, y + (hh - 9) / 2, 9, '#b0200e', 'center');
+      // 歩く客の横に、枠なしで添える。注文札が上に重なってもよい（注文を読めることを優先する）
+      const w = sc.W('プンプン', 9);
+      const left = e.x - 14 - w > sc.ext.x0 + 2;
+      sc.TB('プンプン', left ? e.x - 14 : e.x + 14, e.y - 36 + Math.sin(this.time * 18) * 0.8, 9, '#ff8a78', left ? 'right' : 'left', '#4a0c08');
     }
+    super.drawOrders(sc, shop);
   }
 
   /** 注文札の置き場所と、中の字の大きさ */
