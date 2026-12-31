@@ -59,7 +59,7 @@ export function buildRecords({ g, sheet, icons }: MobileUI) {
     sheet.show('records', ['stickers', v.series, items.filter(own).length], (u) => u.page('記録', close, `${tabs(u)}
       <div class="turnpage">${u.btn('‹', turn(-1), { cls: 'step', label: '前のシリーズ' })}<b>${s.name}<small>${items.filter(own).length} / 9${done ? '　完成！' : ''}</small></b>${u.btn('›', turn(1), { cls: 'step', label: '次のシリーズ' })}</div>
       <div class="stickers" style="background-image:url(${sheetUrl(s.id, done)})">${items.map((i) => `<div class="${own(i) ? '' : 'none'}"><img src="${stickerUrl(i.id)}" alt="${own(i) ? esc(i.name) : 'まだ持っていないシール'}" loading="lazy"></div>`).join('')}</div>
-      <ol class="names">${items.map((i) => `<li><span>${own(i) ? esc(i.name) : '？？？'}</span><small>${typeof i.source === 'object' ? `実績：${esc(ACHIEVEMENTS.find((a) => typeof i.source === 'object' && a.id === i.source.achievement)?.title ?? '繁盛記')}` : `ふくびき ☆${i.star}`}</small></li>`).join('')}</ol>`));
+      <ol class="names">${items.map((i) => `<li><span>${own(i) ? esc(i.name) : '？？？'}</span><small>${typeof i.source === 'object' ? `実績：${esc(ACHIEVEMENTS.find((a) => typeof i.source === 'object' && a.id === i.source.achievement)?.title ?? '繁盛記')}` : `福引 ☆${i.star}`}</small></li>`).join('')}</ol>`));
     return;
   }
   if (v.tab === 'decor' && c) {
@@ -79,7 +79,8 @@ export function buildRecords({ g, sheet, icons }: MobileUI) {
       <div class="panel center"><small>ランキングでの見え方</small>${plate(e.plate, name || '店主', titleOf(g.currentDecoration()))}${(e.front && !e.back) || (!e.front && e.back) ? '<p class="note">前と後ろの言葉がそろうと二つ名になります</p>' : ''}</div>
       ${DECOR_KEYS.map((key, row) => {
         const { text, col } = label(row, e[key]);
-        return u.btn(`<span>${LABEL[row]}</span><b style="color:${col}">${esc(text)}</b><i>›</i>`, tap(g, () => { v.picker = { row, sel: 0 }; }), { cls: 'line-btn' });
+        const n = g.decorOptions(row).filter(Boolean).length;
+        return u.btn(`<span>${LABEL[row]}<small>${n}個</small></span><b style="color:${col}">${esc(text)}</b><i>›</i>`, tap(g, () => { v.picker = { row, sel: 0 }; }), { cls: 'line-btn' });
       }).join('')}
       ${u.btn(`<span>名前</span><b>${esc(name || 'まだ決めていません')}</b><i>›</i>`, tap(g, () => g.openProfileName()), { cls: 'line-btn' })}
       ${g.decorMessage ? `<p class="lead ok">${esc(g.decorMessage)}</p>` : ''}`, u.btn('今日のランキングに反映', () => { void g.applyDecorationToRanking(); }, { cls: 'b main' })));

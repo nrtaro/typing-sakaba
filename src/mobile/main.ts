@@ -2,6 +2,7 @@
 import './style.css';
 import './skin.css';
 import './play.css';
+import './festive.css';
 import { FONT_TEXT } from '../ui/fontText';
 import { MobileGame } from './game';
 import { MobileUI } from './ui';

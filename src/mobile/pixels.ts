@@ -1,4 +1,6 @@
 // 周辺画面のアイコン。16×16 の升目に1点ずつ置いたドット絵（酒場の道具の色に合わせる）。
+import { craftUrl, isCraft } from './craft';
+
 const INK: Record<string, string> = {
   k: '#2a160a', w: '#fff6d8', p: '#f1dcae', P: '#c9a56a', y: '#ffd25c', Y: '#fff0a8', o: '#c98a16', r: '#c8402c', R: '#7f2018',
   n: '#8a5a2c', N: '#5a3518', s: '#d5dbe0', S: '#8792a0', b: '#4f93cc', B: '#28557f', g: '#6fb45c', G: '#356b38', f: '#ff9a3c',
@@ -30,6 +32,9 @@ export type PixelName = keyof typeof ART;
 
 /** 横に続く同じ色は1本にまとめて、軽い SVG にする */
 export function pixel(name: PixelName, cls = '') {
+  // 大きく見せる道具は、細かく描いた絵を使う
+  const fine = isCraft(name) ? craftUrl(name) : '';
+  if (fine) return `<img class="px ${cls}" src="${fine}" alt="" draggable="false">`;
   const bits = ART[name].flatMap((row, y) => {
     const out: string[] = [];
     for (let x = 0; x < row.length;) {

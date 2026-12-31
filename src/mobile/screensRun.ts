@@ -15,6 +15,7 @@ import { esc, mark, yen, type Sheet } from './dom';
 import type { MobileUI } from './ui';
 import { flickWords, tap } from './screens';
 import { plate } from './screensRecords';
+import { FAMILY_CLOTH, crew, noren, road, seal } from './festive';
 
 const SLOT = ['朝', '昼', '夜'];
 const rich = (segs: { t: string; hot: boolean }[]) => segs.map((s) => (s.hot ? `<mark>${esc(flickWords(s.t))}</mark>` : esc(flickWords(s.t)))).join('');
@@ -23,7 +24,7 @@ const T = (s: string) => esc(flickWords(s));
 /** 方針の判子の並び。押すと効果が開く */
 function build(owned: Owned[], open = false) {
   if (!owned.length) return '<p class="note">いまの方針：まだなし</p>';
-  const seals = owned.map((o) => `<i style="--c:${FAMILY_COLOR[policyOf(o.id).family]}">${POLICY_SEAL[o.id]}<sub>${o.lv}</sub></i>`).join('');
+  const seals = owned.map((o) => `<i style="--c:${FAMILY_CLOTH[policyOf(o.id).family]}">${POLICY_SEAL[o.id]}<sub>${o.lv}</sub></i>`).join('');
   return `<details class="build"${open ? ' open' : ''}><summary>方針 ${owned.length}/${MAX_SLOTS}<span class="seals">${seals}</span><em>効果を見る</em></summary>${owned.map((o) => `<p><b style="color:${FAMILY_COLOR[policyOf(o.id).family]}">${policyOf(o.id).name} Lv${o.lv}</b>　${T(descOf(o.id, o.lv))}</p>`).join('')}</details>`;
 }
 
@@ -34,6 +35,8 @@ function rewards(ids: string[]) {
     return a ? `<div class="unlock">${mark('medal')} 実績「${esc(a.title)}」${it ? `<small>ごほうび：${RUN_KIND_NAME[it.kind].replace('打鍵音', '入力の音')}「${esc(it.name.replace(/（.*）/, ''))}」</small>` : ''}</div>` : '';
   }).join('');
 }
+
+const confetti = () => `<div class="confetti">${Array.from({ length: 32 }, (_, i) => `<i style="left:${(i * 37) % 100}%;animation-delay:${1 + (i % 9) * 0.17}s;background:${['#ffd25c', '#d9553a', '#7fb0a8', '#f3dcb0', '#fff7ea'][i % 5]}"></i>`).join('')}</div>`;
 
 const names = (keys: string[], f: (k: string) => string | undefined) => keys.map((k) => `『${esc(f(k) ?? '')}』`).join(' ');
 
@@ -56,14 +59,14 @@ export function buildRunPick(ui: MobileUI, target: Sheet) {
       : p.slot === 0 && run.boost ? `${run.day === 0 && run.aid > 0 ? '常連の見舞い' : 'ごほうび'}：今朝の方針は、Lvが1つおまけ` : '1つ選ぶ';
     const cards = p.swap ? run.owned.map((o, i) => {
       const pol = policyOf(o.id);
-      return u.btn(`<i class="hanko" style="--c:${FAMILY_COLOR[pol.family]}">${POLICY_SEAL[o.id]}</i><b style="color:${FAMILY_COLOR[pol.family]}">${pol.name} <small>Lv${o.lv}</small></b><p>${T(descOf(o.id, o.lv))}</p><em class="bad">これを外す</em>`, tap(g, items[i].act), { cls: 'policy' });
+      return u.btn(`<i class="hanko" style="--c:${FAMILY_CLOTH[pol.family]}">${POLICY_SEAL[o.id]}</i><b style="color:${FAMILY_COLOR[pol.family]}">${pol.name} <small>Lv${o.lv}</small></b><p>${T(descOf(o.id, o.lv))}</p><em class="bad">これを外す</em>`, tap(g, items[i].act), { cls: 'policy' });
     }) : p.offers.map((o, i) => {
       const pol = policyOf(o.id);
       const from = p.before[o.id] ?? 0;
       const est = o.kind === 'up' ? null : estimateFor(o.id, o.lv, run.lastSeen);
       const chosen = p.chosen?.offer === o;
-      return u.btn(`<span class="tagline" style="background:${FAMILY_COLOR[pol.family]}"><i>${FAMILY_NAME[pol.family]}</i><i>${o.kind === 'up' ? `強化 Lv${from}→${o.lv}` : o.kind === 'swap' ? `入れ替え Lv${o.lv}` : `新しく Lv${o.lv}`}</i></span>
-        <i class="hanko" style="--c:${FAMILY_COLOR[pol.family]}">${POLICY_SEAL[o.id]}</i><b>${pol.name}<s>${'◆'.repeat(o.lv)}${'◇'.repeat(MAX_LEVEL - o.lv)}</s></b><p>${o.kind === 'up' ? rich(descDiff(o.id, from, o.lv)) : T(descOf(o.id, o.lv))}</p>${est ? `<p class="est">${T(est)}</p>` : ''}${o.link ? `<em class="${o.glow ? 'glow' : ''}">${o.glow ? '★' : ''}${T(o.link)}</em>` : ''}${chosen ? `<strong>${o.kind === 'up' ? '強化！' : 'いただき！'}</strong>` : ''}`,
+      return u.btn(`<span class="tagline" style="background:${FAMILY_CLOTH[pol.family]}"><i>${FAMILY_NAME[pol.family]}</i><i>${o.kind === 'up' ? `強化 Lv${from}→${o.lv}` : o.kind === 'swap' ? `入れ替え Lv${o.lv}` : `新しく Lv${o.lv}`}</i></span>
+        <i class="hanko" style="--c:${FAMILY_CLOTH[pol.family]}">${POLICY_SEAL[o.id]}</i><b>${pol.name}<s>${'◆'.repeat(o.lv)}${'◇'.repeat(MAX_LEVEL - o.lv)}</s></b><p>${o.kind === 'up' ? rich(descDiff(o.id, from, o.lv)) : T(descOf(o.id, o.lv))}</p>${est ? `<p class="est">${T(est)}</p>` : ''}${o.link ? `<em class="${o.glow ? 'glow' : ''}">${o.glow ? '★' : ''}${T(o.link)}</em>` : ''}${chosen ? `<strong>${o.kind === 'up' ? '強化！' : 'いただき！'}</strong>` : ''}`,
       () => { items[i]?.act(); }, { cls: `policy${chosen ? ' chosen' : p.chosen ? ' gone' : ''}`, off: !!p.chosen });
     });
     const extra = p.swap ? u.btn('やめる', tap(g, () => { r.cancelSwap(); })) : p.chosen ? '' : run.rerolls > 0 ? u.btn(`引き直す<small>今日はあと${run.rerolls}回</small>`, () => items[items.length - 1].act()) : '<small class="note">今日の引き直しは使い切り</small>';
@@ -98,8 +101,8 @@ export function buildRun(ui: MobileUI) {
     const perk = PERKS.find((p) => m.daysCleared < p.at);
     const notice = r.notice?.ids ?? [];
     sheet.show('hub', [run?.id, run?.stage, run?.day, m.pick, m.loop, m.runs, m.daysCleared, r.saveNote, notice], (u) => u.page(RUN_NAME, tap(g, act('もどる')), `
-      <div class="noren" style="--cloth:${rank.cloth};--dark:${rank.dark};--mark:${rank.mark}"><i>繁</i><i>盛</i><i>記</i></div>
-      <p class="lead">方針を選んで店を育てる四日間</p>
+      ${noren(rank)}
+      <p class="lead">方針を選んで店を育てる4日間</p>
       ${r.saveNote ? `<p class="lead warn">${esc(r.saveNote)}</p>` : ''}${rewards(notice)}
       ${run ? `<div class="panel hot"><b>挑戦の途中：のれん${run.loop}枚目・${run.day + 1}日目</b><p>ここまでの売上 ${yen(runTotal(run))}${run.aid > 0 ? '・常連の見舞いつき' : ''}</p>${build(run.owned)}</div>`
         : `<div class="panel"><b>つぎの挑戦</b><div class="turnpage">${u.btn('‹', () => r.pickKey('ArrowLeft'), { cls: 'step', off: m.pick <= 1, label: '下ののれん' })}<b>のれん${m.pick}枚目<small>${m.pick === m.loop ? `初クリアのご祝儀 +${yen(firstClearGift(m.pick))}` : 'ご祝儀なし'}</small></b>${u.btn('›', () => r.pickKey('ArrowRight'), { cls: 'step', off: m.pick >= m.loop, label: '上ののれん' })}</div>
@@ -111,7 +114,7 @@ export function buildRun(ui: MobileUI) {
         ['届いたのれん', `${m.loop}枚目`], ['クリア', `${m.clears}回`], ['挑戦', `${m.runs}回`],
         ['のれんの格', `${rank.name}${next ? `（あと${next.at - bestCleared(m)}枚で${next.name}）` : ''}`],
         ['常連のおまけ', `${PERKS.filter((p) => m.daysCleared >= p.at).length}/${PERKS.length}${perk ? `（あと${perk.at - m.daysCleared}日）` : ''}`],
-        ['四日間の最高', m.best.total ? yen(m.best.total) : '―'], ['1日の最高', m.best.day ? yen(m.best.day) : '―'],
+        ['4日間の最高', m.best.total ? yen(m.best.total) : '―'], ['1日の最高', m.best.day ? yen(m.best.day) : '―'],
         ['一皿の最高', m.best.serve ? yen(m.best.serve) : '―'], ['最大コンボ', m.best.combo || '―'],
         ['同時の皿', m.best.chain > 1 ? `${m.best.chain}皿` : '―'], ['かけ合わせ・型', `${m.discovered.length}/${PAIRS.length}・${m.sets.length}/${SETS.length}`],
       ].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></div>`,
@@ -131,10 +134,10 @@ export function buildRun(ui: MobileUI) {
     const step = t > 1.7 ? 2 : t > 1.5 ? 1 : 0;
     const top = (Object.entries(o.yen) as [PolicyId, number][]).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, 3);
     const help = helpLine(o.help);
-    sheet.show('day', [run.day, step, ready], (u) => `<div class="body result s${step}"><h1>のれん${run.loop}枚目　${run.day + 1}日目の閉店</h1>
+    sheet.show('day', [run.day, step, ready], (u) => `<div class="body result s${step}">${step ? '<i class="rays"></i>' : ''}<h1><small>のれん${run.loop}枚目</small>${run.day + 1}日目の閉店</h1>
       <div class="sum"><b id="count">0</b><small>円</small></div>
       <div class="meter"><i style="width:${Math.min(100, (d.sales / Math.max(1, d.goal)) * 100)}%"></i><span>目標 ${yen(d.goal)}</span><span>${Math.round((d.sales / Math.max(1, d.goal)) * 100)}%</span></div>
-      <p class="best new">目標突破！</p>
+      ${crew(ui.icons, step >= 1, step ? seal('目標<br>突破') : '')}
       <div class="stats four">${[[`${d.served}皿`, '出した皿'], [d.maxCombo, '最大コンボ'], [d.maxChain > 1 ? `${d.maxChain}皿` : '―', '同時の皿'], [d.bestServe.toLocaleString(), '一皿の最高']].map(([v, l]) => `<div><b>${v}</b><small>${l}</small></div>`).join('')}</div>
       ${o.newSets.length ? `<p class="found">型を見つけた！ ${names(o.newSets, (x) => setOf(x)?.name)}</p>` : ''}${o.newPairs.length ? `<p class="found">かけ合わせを見つけた！ ${names(o.newPairs, (x) => pairOf(x)?.name)}</p>` : ''}
       ${o.newPolicies.length ? `<p class="found">新しい方針が選べるように ${o.newPolicies.map((p) => `「${policyOf(p).name}」`).join('')}</p>` : ''}${rewards(o.achievements)}
@@ -149,7 +152,7 @@ export function buildRun(ui: MobileUI) {
   if (r.screen === 'lost' && r.lost && run) {
     const l = r.lost;
     const hint = runHint(false, run.owned, r.cause, m);
-    sheet.show('lost', [run.day, ready], (u) => `<div class="body result s2"><h1>${run.day + 1}日目　目標に届かなかった…</h1><div class="sum"><b>${Math.floor(l.facts.sales).toLocaleString()}</b><small>円</small></div>
+    sheet.show('lost', [run.day, ready], (u) => `<div class="body result s2"><h1><small>のれん${run.loop}枚目・${run.day + 1}日目</small>目標に届かなかった</h1><div class="sum"><b>${Math.floor(l.facts.sales).toLocaleString()}</b><small>円</small></div>
       <div class="meter"><i style="width:${Math.min(100, (l.facts.sales / Math.max(1, l.goal)) * 100)}%"></i><span>目標 ${yen(l.goal)}</span><span>あと${yen(l.goal - Math.floor(l.facts.sales))}</span></div>
       <div class="panel"><b>この日をやり直す</b><p>開店からもう一度（あと${run.retry}回）。昼・夜の方針と売上は消えます</p></div>
       <div class="panel"><b>店じまい</b><p>挑戦を終えて、ごほうびを受け取ります</p></div>${hint ? `<p class="ok">${T(hint)}</p>` : ''}</div>
@@ -158,10 +161,10 @@ export function buildRun(ui: MobileUI) {
   }
 
   if (r.screen === 'road' && run) {
-    sheet.show('road', [run.id, run.day], (u) => u.page(`${run.day + 2}日目の営業をえらぶ`, tap(g, () => r.escape()), `
+    sheet.show('road', [run.id, run.day], (u) => u.page(`${run.day + 2}日目の営業をえらぶ`, tap(g, () => r.escape()), `${road(ui.icons, run.day + 1, RUN_DAYS, Array.from({ length: RUN_DAYS }, (_, d) => (d <= run.day ? '突破' : `${goalFor(d, run.loop, 'joren').toLocaleString()}円`)))}
       ${roadOffers(run.seed, run.day).map((o, i) => {
         const good = o.good.filter((p) => run.owned.some((q) => q.id === p));
-        return u.btn(`<span><b>${o.name}</b><small>${o.lines.map(T).join('<br>')}</small><em>目標 ${yen(goalFor(run.day + 1, run.loop, o.id))}${good.length ? `　相性◎ ${good.map((p) => policyOf(p).name).join('・')}` : ''}</em></span>`, tap(g, items[i].act), { cls: `card${o.goalMult > 1.12 ? ' hard' : o.goalMult < 1 ? ' easy' : ''}` });
+        return u.btn(`<span><b>${o.name}</b><small>${o.lines.map(T).join('<br>')}</small><em>目標 ${yen(goalFor(run.day + 1, run.loop, o.id))}${good.length ? `　相性◎ ${good.map((p) => policyOf(p).name).join('・')}` : ''}</em></span>`, tap(g, items[i].act), { cls: `card sign${o.goalMult > 1.12 ? ' hard' : o.goalMult < 1 ? ' easy' : ''}` });
       }).join('')}${build(run.owned)}<p class="note">ここまでの売上 ${yen(runTotal(run))}</p>`));
     return;
   }
@@ -180,11 +183,12 @@ export function buildRun(ui: MobileUI) {
     const fresh = TRIALS.filter((t) => t.from === s.loop + 1).map((t) => t.name);
     const aided = s.loop === m.loop && aidFor(m.losses) > 0;
     const hint = runHint(s.cleared, s.owned, r.cause, m) ?? r.hint(s.cleared, s.owned, s.pairs);
-    sheet.show('end', [s.at, ready], (u) => `<div class="body result s2">
-      ${s.cleared ? `<div class="noren drop" style="--cloth:${rank.cloth};--dark:${rank.dark};--mark:${rank.mark}"><i>繁</i><i>盛</i><i>記</i></div>` : ''}
-      <h1>${s.cleared ? `のれん${s.loop}枚目　${s.first ? '初めて' : '四日間を'}走りきった！` : `${s.day + 1}日目で店じまい…`}</h1>
-      <p class="lead ok">${s.cleared ? `${up ? `店ののれんが「${rank.name}」になった！ ` : ''}つぎは のれん${s.loop + 1}枚目（目標${loopGoalMult(s.loop + 1).toFixed(2)}倍${fresh.length ? `・新しい試練「${fresh.join('」「')}」` : ''}）` : `目標まで あと${yen(last.goal - last.sales)}。${aided ? '心配した常連が、次の挑戦に差し入れてくれる' : '方針を変えて、もういちど'}`}</p>
+    sheet.show('end', [s.at, ready], (u) => `<div class="body result s2${s.cleared ? ' seq' : ''}">
+      ${s.cleared ? `<i class="rays"></i>${confetti()}${noren(rank, 'big drop')}` : ''}
+      <h1><small>のれん${s.loop}枚目${s.cleared && s.first ? '・初めて' : ''}</small>${s.cleared ? '4日間の営業、完走' : `${s.day + 1}日目で店じまい`}</h1>${s.cleared ? '<b class="hail">走りきった！</b>' : ''}
       <div class="sum small"><small>合計</small><b>${s.total.toLocaleString()}</b><small>円</small></div>
+      ${crew(ui.icons, s.cleared)}
+      <p class="lead ok">${s.cleared ? `${up ? `店ののれんが「${rank.name}」になった！ ` : ''}つぎは のれん${s.loop + 1}枚目（目標${loopGoalMult(s.loop + 1).toFixed(2)}倍${fresh.length ? `・新しい試練「${fresh.join('」「')}」` : ''}）` : `目標まで あと${yen(last.goal - last.sales)}。${aided ? '心配した常連が、次の挑戦に差し入れてくれる' : '方針を変えて、もういちど'}`}</p>
       <div class="days">${s.days.map((d, i) => `<div class="${d.sales >= d.goal ? 'ok' : 'bad'}"><span>${i + 1}日目<small>${roadOf(d.road).name}</small></span><div class="meter"><i style="width:${Math.min(100, (d.sales / Math.max(1, d.goal)) * 100)}%"></i></div><b>${yen(d.sales)}</b></div>`).join('')}</div>
       ${s.first ? `<p class="found">ご祝儀 +${yen(firstClearGift(s.loop))}</p>` : ''}${o.coins > 0 ? `<p class="note">ごほうび：貯金箱に +${yen(o.coins)}</p>` : ''}${rewards(o.achievements)}
       ${s.sig ? `<p>主力：<b style="color:${FAMILY_COLOR[policyOf(s.sig).family]}">${policyOf(s.sig).name}</b></p>` : ''}${build(s.owned)}${s.pairs.length ? `<p class="found">${names(s.pairs, (x) => pairOf(x)?.name)}</p>` : ''}

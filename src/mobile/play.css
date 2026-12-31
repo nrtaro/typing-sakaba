@@ -182,6 +182,7 @@
 /* 声の知らせ：客と待ち時間の棒に重ねず、棚の前に出す */
 .mb .voice, .mb:not([data-step]) .voice { top: 5px; bottom: auto; }
 .mb:has(.chips > *) .voice { top: 26px; }
+@media (max-height: 620px) and (orientation: portrait) { .mb:not([data-step], :has(.trips.out)) .voice { top: 4px; } }
 /* 一時停止：押せる範囲を、見た目より広げる */
 .hud .pause::before { content: ''; position: absolute; inset: -6px -4px; }
 /* とても低い縦画面（ブラウザーの帯が出たとき）：飾りから先に削って、注文札の高さを残す */
@@ -196,3 +197,19 @@
   .mb .typed em + span { line-height: 28px; }
   .mb .pad { gap: 4px; padding-block: 4px 4px; }
 }
+
+/* コンボが始まるまで：火の消えたちょうちん */
+.mb .hud .combo[data-lit='0'] { background: var(--off) 50% 50% / 100% 100% no-repeat; box-shadow: none; image-rendering: pixelated; }
+.hud .combo[data-lit='0'] small { font-size: 11px; color: #d9b8a4; text-shadow: 0 1px 0 #2a140a, 0 0 3px #2a140a; }
+@media (min-width: 600px) and (min-height: 600px) { .hud .combo[data-lit='0'] small { font-size: 14px; } }
+/* 打つ所の地：カウンターと同じ濃い木目 */
+.pad { background: repeating-linear-gradient(#0000 0 28px, #1c1009 28px 30px, #38230f55 30px 31px), linear-gradient(#2e1c11, #22140b); box-shadow: inset 0 3px 0 #1a0e08; }
+.mb .typed { background: linear-gradient(#0006 0 4px, #0000 4px), #1c110b; }
+.mb .typed.first { background: linear-gradient(#0006 0 4px, #0000 4px), #2e1c10; }
+.mb .typed.lack { background: linear-gradient(#0006 0 4px, #0000 4px), #3a1c10; }
+.mb .typed.miss { background: #7a2418; }
+/* 「小゛゜」：濁点の字は枠の左上に寄るので、見た目の中央へ戻す */
+.pad .key.mod b { padding-left: .5em; }
+/* 練習のつり：釣れるまでは「店に戻る」を押させない */
+[data-step=trip] .home:disabled { filter: saturate(.5) brightness(.8); }
+@media (orientation: portrait) { [data-step=trip] .coach { left: 38%; } }

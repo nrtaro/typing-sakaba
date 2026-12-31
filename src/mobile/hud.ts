@@ -4,6 +4,7 @@ import { DAY_LENGTH, DISHES, INGREDIENT_NAME, INGREDIENT_ORDER, PHASES, TRIPS, t
 import type { FlickMatcher } from '../core/flick';
 import { MOD } from '../core/flick';
 import { SKILL_KANA } from '../core/shop';
+import { darkLanternUrl } from './craft';
 import { pixel, type PixelName } from './pixels';
 import { ICON_INDEX } from '../ui/amber/layout';
 import { paceState } from '../core/pace';
@@ -113,7 +114,8 @@ export class Hud {
     const allow = shop.comboMissAllowance;
     put(this.combo, shop.combo > 1
       ? `<b>${shop.combo}</b><em>${shop.multiplier > 1 ? `×${shop.multiplier.toFixed(1)}` : 'コンボ'}</em><span class="life" aria-label="ミス猶予あと${shop.comboMissesLeft}回">${allow <= 6 ? Array.from({ length: allow }, (_, i) => `<i class="${i < shop.comboMissesLeft ? 'on' : ''}"></i>`).join('') : ''}</span>`
-      : '');
+      : '<small>コンボ</small>');
+    if (!this.combo.style.getPropertyValue('--off')) this.combo.style.setProperty('--off', `url(${darkLanternUrl()})`);
     // コンボが続くほど、ちょうちんが明るくなる（消えている → 灯る → 明るい → まぶしい）
     const lit = String(shop.combo > 1 ? 1 + LANTERN.filter((n) => shop.combo >= n).length : 0);
     if (this.combo.dataset.lit !== lit) this.combo.dataset.lit = lit;
@@ -131,9 +133,11 @@ export class Hud {
     if (inTrip && trip) {
       const gains = trip.game.result().gains;
       const got = TRIPS.find((t) => t.id === trip.game.kind)!.gives.map((id) => `${this.icons.img('icons-dishes', ICON_INDEX[id], '', 1, INGREDIENT_NAME[id])}<b>+${gains[id] ?? 0}</b>`).join('');
-      put(this.home, `<span class="got">${got}</span><span class="go">店に戻る</span>`);
+      // 練習では、1匹釣れるまで戻らせない（戻ると、釣り方を知らないまま先へ進んでしまう）
+      const first = !!g.tutorial && !g.tutorial.gained && trip.phase === 'game';
+      put(this.home, `<span class="got">${got}</span><span class="go">${first ? 'まず1匹釣ろう' : '店に戻る'}</span>`);
       cls(this.home, 'hot', !!g.tutorial?.gained);
-      this.home.disabled = trip.phase !== 'game';
+      this.home.disabled = trip.phase !== 'game' || first;
     } else {
       const need = new Set<IngredientId>();
       for (const s of shop.seats) if (s?.state === 'wait') for (const id of shop.canMake(s.dish)) need.add(id);

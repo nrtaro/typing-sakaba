@@ -4,6 +4,7 @@ import { tutorialText } from './tutorial';
 import { doorProgress, openDoor } from './door';
 import { Hud } from './hud';
 import { Icons, Sheet, esc } from './dom';
+import { wrapPhrases } from './phrases';
 import { pixel, type PixelName } from './pixels';
 import type { PortraitScreen } from './screen';
 import type { MobileGame } from './game';
@@ -98,6 +99,7 @@ export class MobileUI {
       return;
     }
     openDoor();
+    this.warnArt();
     if (play) {
       (g.sc as PortraitScreen).setUnder(0);
       this.sheet.hide();
@@ -118,6 +120,17 @@ export class MobileUI {
     else sc.setUnder(low && low.offsetWidth > innerWidth * 0.8 ? low.offsetHeight : 0);
   }
 
+  /** 店の絵を読めなかったとき：遊べるが見た目が欠けるので、読み直すボタンを出す */
+  private warnArt() {
+    if (this.g.artState !== 'failed' || this.root.querySelector('.art-warn')) return;
+    const bar = document.createElement('div');
+    bar.className = 'art-warn';
+    bar.setAttribute('role', 'alert');
+    bar.innerHTML = '<span>絵を読み込めませんでした</span><button type="button">もう一度</button>';
+    bar.querySelector('button')!.addEventListener('click', () => location.reload());
+    this.root.append(bar);
+  }
+
   /** れんしゅうの手順の札 */
   private updateCoach() {
     const g = this.g;
@@ -130,6 +143,7 @@ export class MobileUI {
     if (this.coach.dataset.h !== title + text) {
       this.coach.dataset.h = title + text;
       this.coach.innerHTML = html;
+      wrapPhrases(this.coach);
     }
     this.root.dataset.step = t.step;
   }

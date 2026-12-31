@@ -200,7 +200,9 @@ export class MobileGame extends Game {
       this.cheers = this.cheers.filter((c, i, all) => !all.slice(0, i).some((o) => Math.abs(o.x - c.x) < 46 && Math.abs(o.y - o.t * 14 - (c.y - c.t * 14)) < 13));
       // 声の字は、店が見えているタイトルだけに出す（ほかの画面の文に透けて混ざらないように）
       if (this.mode === 'title') drawCheers(this);
-      sc.cover('#170e0a', this.mode === 'title' ? 0.12 : 0.55);
+      // 祝う場面では、店の灯りを落としすぎない
+      const glad = this.mode === 'result' || (this.mode === 'run' && ['day', 'end'].includes(this.runUI.screen));
+      sc.cover('#170e0a', this.mode === 'title' ? 0.12 : glad ? 0.22 : 0.55);
     } else sc.clearScreen();
     this.pad.aid = !!this.settings.keyAid;
     this.ui?.update();

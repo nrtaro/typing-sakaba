@@ -2,9 +2,8 @@
 import type { Art } from '../ui/amber/art';
 import { sourceRect } from '../ui/amber/manifest';
 import type { ConditionId } from '../core/daily';
-import type { Screen } from '../ui/screen';
-import { RISE } from './screen';
-import { drawCondIcon } from '../ui/screens/conditions';
+import { condUrl } from './craft';
+import { wrapPhrases } from './phrases';
 
 export const esc = (s: unknown) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 export const yen = (n: number) => `${Math.round(n).toLocaleString()}円`;
@@ -21,22 +20,10 @@ export function mark(name: keyof typeof MARK) {
   return `<svg class="mark-ic" viewBox="0 0 ${rows[0].length} ${rows.length}" shape-rendering="crispEdges" role="img" aria-label="${label}">${dots}</svg>`;
 }
 
-const condMade = new Map<string, string>();
-/** ひがわりのお題の絵（PC版と同じ絵を、そのまま描く） */
+/** ひがわりのお題の絵 */
 export function condIcon(id: ConditionId) {
-  let url = condMade.get(id);
-  if (url === undefined) {
-    const c = document.createElement('canvas');
-    c.width = c.height = 96;
-    const g = c.getContext('2d');
-    if (!g) return '';
-    const PR = (x: number, y: number, w: number, h: number, col: string, a = 1) => { g.globalAlpha = a; g.fillStyle = col; g.fillRect(x, y, w, h); };
-    const panel = (x: number, y: number, w: number, h: number, fill: string, edge: string) => { PR(x, y, w, h, edge); PR(x + 4, y + 4, w - 8, h - 8, fill); };
-    const T = (t: string, x: number, y: number, size: number, col: string, align: CanvasTextAlign = 'left') => { g.globalAlpha = 1; g.fillStyle = col; g.font = `${size}px 'DotGothic16', monospace`; g.textAlign = align; g.textBaseline = 'alphabetic'; g.fillText(t, x, y + size * RISE); };
-    drawCondIcon({ PR, panel, T, TB: T } as unknown as Screen, null, id, 0, 0, 96);
-    condMade.set(id, url = c.toDataURL());
-  }
-  return `<img class="cond-ic" src="${url}" alt="" draggable="false">`;
+  const url = condUrl(id);
+  return url ? `<img class="cond-ic" src="${url}" alt="" draggable="false">` : '';
 }
 
 /** 素材の絵の1コマを、DOM に置ける画像にする（1度作ったら使い回す） */
@@ -128,6 +115,7 @@ export class Sheet {
     this.id = id;
     this.el.dataset.id = id;
     this.el.innerHTML = html;
+    wrapPhrases(this.el);
     this.el.classList.toggle('enter', !same);
     if (!same) {
       this.openAt = hold ? performance.now() + hold * 1000 : 0;
@@ -141,6 +129,6 @@ export class Sheet {
 
   /** 見出しと戻るボタンのある画面の形 */
   page(title: string, back: (() => void) | null, body: string, foot = '') {
-    return `<header>${back ? this.btn('<i>◀</i>もどる', back, { cls: 'back' }) : '<i></i>'}<h1><span>${esc(title)}</span></h1><i></i></header><div class="body">${body}</div>${foot ? `<footer>${foot}</footer>` : ''}`;
+    return `<header>${back ? this.btn('<i>◀</i>もどる', back, { cls: 'back' }) : '<i></i>'}<h1 style="--n:${title.replace(/[ -~]/g, '').length + title.replace(/[^ -~]/g, '').length / 2}"><span>${esc(title)}</span></h1><i></i></header><div class="body">${body}</div>${foot ? `<footer>${foot}</footer>` : ''}`;
   }
 }

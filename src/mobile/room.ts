@@ -47,7 +47,17 @@ export function buildRoom(art: Art, id: string, width: number): HTMLCanvasElemen
   // 左側：厨房とカウンター。棚の柱は、足元の瓶の台まで切り出す
   put(0, WALL_TOP, KITCHEN_W, 118 - WALL_TOP, 0, WALL_TOP);
   put(142, 82, 15, 42, 142, 82);
-  put(0, 118, 142, 35, 0, 118);
+  // カウンターの足元：元の絵の床まで四角く写さず、台の形だけを写して、床へ影を落とす
+  const shade = (x: number, y: number, w: number, h: number, dx: number, dy: number) => {
+    const f = g.createLinearGradient(r(x), r(y - WALL_TOP), r(x + dx), r(y + dy - WALL_TOP));
+    f.addColorStop(0, 'rgba(24, 10, 6, 0.62)');
+    f.addColorStop(1, 'rgba(24, 10, 6, 0)');
+    g.fillStyle = f;
+    g.fillRect(r(x), r(y - WALL_TOP), r(w), r(h));
+  };
+  shade(0, 150.8, 141, 7, 0, 7);
+  shade(141, 124, 6, 26.8, 6, 0);
+  put(0, 118, 141.4, 32.9, 0, 118);
   // じゅうたん：左半分を切り出し、右半分は鏡写しにする（明るさの違いによる筋と、横の植木の切れ端が出ない）
   const x0 = 8, y0 = DOOR.top + DOOR.h, y1 = 288;
   const half = width / 2 - x0;

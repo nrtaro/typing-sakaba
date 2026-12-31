@@ -37,6 +37,10 @@ button.wood:active { transform: translateY(3px); filter: brightness(1.18); }
 /* 見出し：上からつった看板と、木札の「もどる」 */
 .sheet > header { grid-template-columns: 84px 1fr 84px; min-height: 60px; padding: 0 0 8px; background: none; border: 0; z-index: 1; }
 .sheet h1 { font-size: 20px; }
+/* 見出しは必ず1行。長いときは字を縮める（--n は字数） */
+.sheet > header h1 span { display: block; white-space: nowrap; font-size: clamp(14px, calc((100vw - 210px) / var(--n, 8)), 20px); }
+.result > h1 { white-space: nowrap; }
+.result > h1 small { display: block; font-size: 13px; line-height: 1.3; color: #f3dcb0; }
 .sheet > header h1 { position: relative; justify-self: center; min-width: min(100%, 170px); padding: 9px 16px 10px; background: repeating-linear-gradient(transparent 0 12px, var(--w3) 12px 14px), var(--w2); border: 2px solid var(--w0); box-shadow: inset 0 0 0 3px var(--w1), inset 0 0 0 5px var(--brass), 0 4px 0 #0c060499; }
 .back { justify-self: start; align-self: center; height: 44px; margin-left: 8px; padding: 0 10px 1px 8px; font-size: 14px; border: 2px solid var(--w0); border-radius: 3px; background: var(--w2); box-shadow: inset 0 2px 0 var(--lit), inset 0 0 0 2px var(--w1), 0 3px 0 #0c0604; }
 .mb .back { margin-left: 8px; }
@@ -89,14 +93,14 @@ button.wood:active { transform: translateY(3px); filter: brightness(1.18); }
   @keyframes sway { 50% { transform: skewX(1.6deg) scaleY(.965); }
 }
 /* 道具の棚 */
-.shelf { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; padding: 0 2px; background: linear-gradient(#a8743f 0 2px, #6b4422 2px 8px, #2e1a0c 8px 10px) 0 calc(100% - 20px) / 100% 10px no-repeat; }
+.shelf { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; padding: 0 2px; background: linear-gradient(#a8743f 0 2px, #6b4422 2px 8px, #2e1a0c 8px 10px) 0 calc(100% - 20px) / 100% 10px no-repeat; }
 .item { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 13px; min-width: 0; min-height: 74px; padding: 4px 0 0; border: 0; background: none; font-size: 13px; line-height: 17px; white-space: nowrap; }
 .item .px { width: 40px; height: 40px; object-fit: contain; object-position: bottom; filter: drop-shadow(0 2px 0 #0008); }
 .item:active .px { transform: translateY(-5px) scale(1.1); }
 .item sup { right: 0; top: -4px; white-space: nowrap; }
 .links { display: flex; justify-content: center; flex-wrap: wrap; gap: 0 6px; margin-top: -4px; }
 .legal { gap: 6px; padding: 0 10px; border: 0; background: none; text-decoration: underline; text-underline-offset: 3px; }
-.mb .legal { font-size: 12px; }
+.mb .legal { min-height: 44px; font-size: 12px; }
 .legal .px { width: 20px; height: 20px; }
 
 /* 営業えらび */
@@ -207,7 +211,8 @@ button.wood:active { transform: translateY(3px); filter: brightness(1.18); }
 }
 @media (max-width: 340px) {
   .sheet > header { grid-template-columns: 76px 1fr 12px; }
-  .sheet > header h1 { font-size: 16px; min-width: 0; padding-inline: 12px; }
+  .sheet > header h1 { min-width: 0; padding-inline: 12px; }
+  .sheet > header h1 span { font-size: clamp(14px, calc((100vw - 122px) / var(--n, 8)), 18px); }
   .back { font-size: 13px; padding-inline: 6px 8px; }
   .item { font-size: 11px; letter-spacing: -.5px; }
   .shelf { grid-template-columns: 1fr 1.3fr 1fr 1fr 1fr; }
@@ -270,8 +275,17 @@ button.wood:active { transform: translateY(3px); filter: brightness(1.18); }
   .typed em { font-size: 12px; line-height: 14px; }
   .typed em + span { font-size: 20px; line-height: 24px; }
   /* 看板は横に並べ、送らずに見くらべられるようにする */
-  [data-id=difficulty] > .body { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-  .body > .level { max-width: none; align-self: start; }
+  [data-id=difficulty] > .body { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-content: start; }
+  .body > .level { display: flex; flex-direction: column; max-width: none; padding-inline: 12px; }
+  .level .crowd { display: none; }
+  .level .slate { margin-top: auto; }
+  [data-id=modeSelect] > .body { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; align-content: start; }
+  [data-id=modeSelect] .pair { display: contents; }
+  [data-id=modeSelect] .wood.wood { display: flex; flex-direction: column; align-items: center; width: auto; max-width: none; margin: 20px 0 0; padding: 12px 10px; text-align: center; }
+  [data-id=modeSelect] .mode b { font-size: 19px; white-space: nowrap; }
+  [data-id=modeSelect] .slate { width: 100%; margin-top: auto; }
+  [data-id=modeSelect] .scene-pic { height: 46px; }
+  [data-id=modeSelect] .s-normal .ic { height: 40px; }
   .rest-pic { display: none; }
   .rest { max-width: 520px; }
   .tiles { margin-top: 8px; }
@@ -363,3 +377,8 @@ u.mod { position: relative; background: #ffcf3a !important; color: #5a1408 !impo
 .pad:not(.aid) .key.hint:not(.held, .cmd, .mod)[data-dir='4'] b { font-size: 20px; margin-top: -20px; }
 .pad:not(.aid) .key.hint:not(.held) s { line-height: 18px; padding-block: 0; }
 .pad:not(.aid) .key.hint:not(.held)[data-dir="4"] .d4 { bottom: 5px; }
+
+/* 札の字は1行に収める */
+.tab { white-space: nowrap; font-size: clamp(11px, 3.4vw, 14px); }
+.row .b { white-space: nowrap; }
+@media (max-width: 380px) { .head-row { gap: 4px; } .crowd { min-width: 0; } .crowd .ic { height: 44px; margin-left: -12px; } .row .b { padding-inline: 6px; font-size: 14px; } }

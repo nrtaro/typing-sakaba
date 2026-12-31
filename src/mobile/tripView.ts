@@ -36,11 +36,13 @@ export class MobileMinigameView extends MinigameView {
   protected override L = LAYOUT;
   protected override lotAt = { x: CX, y: 150 };
 
-  protected override preyPos(p: Pick<Prey, 'x' | 'lane'>) {
+  protected override preyPos(p: Pick<Prey, 'x' | 'lane'> & Partial<Pick<Prey, 'kind'>>) {
     // 3本の通り道の間を、札1枚＋小物1匹ぶん空ける（手前の札が、奥の獲物を隠さないように）
     const band = p.lane < 0.25 ? 0 : p.lane < 0.7 ? 1 : 2;
     const [lo, hi] = HUNTING.bands[band];
-    return { x: 50 + p.x * 190, y: 158 + band * 57 + (p.lane - (lo + hi) / 2) * 20 };
+    // 体の大きいシカは、左で構えるおやじに重ならない所までにする（柵を越える時間は変わらない）
+    const [from, span] = p.kind === 'deer' ? [82, 158] : [50, 190];
+    return { x: from + p.x * span, y: 158 + band * 57 + (p.lane - (lo + hi) / 2) * 20 };
   }
 
   protected override anchor(game: Minigame<unknown>, ev: Parameters<MinigameView['anchor']>[1]) {

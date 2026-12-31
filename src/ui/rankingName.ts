@@ -74,6 +74,15 @@ export function openRankingName(options: NameOptions, doc: Document = document) 
     for (const button of [submit, cancel]) button.style.cssText += ';flex:1;min-height:52px;font-size:17px';
     cancel.style.background = '#4a2f1c';
     cancel.style.color = '#f3dcb0';
+    submit.style.cssText += ';white-space:nowrap;border-color:#4a2a10;border-radius:3px;background:linear-gradient(#ffe7b0 0 2px,#0000 2px calc(100% - 4px),#c98f3c calc(100% - 4px)),#f3c878;box-shadow:0 4px 0 #0c0604';
+    cancel.style.cssText += ';white-space:nowrap;border-color:#2e1a0c;border-radius:3px;box-shadow:inset 0 2px 0 #a8743f,0 4px 0 #0c0604';
+    // 鎖でつった木の看板に、名前を書く紙を貼った形
+    form.className = 'name-sign';
+    form.style.cssText = 'position:relative;box-sizing:border-box;width:340px;max-width:100%;padding:24px 22px 22px;border:2px solid #2e1a0c;border-radius:3px;background:repeating-linear-gradient(#0000 0 26px,#4f3117 26px 28px),#5e3b1d;color:#f8ead0;box-shadow:inset 0 2px 0 #a8743f,inset 0 0 0 5px #6b4422,inset 0 0 0 7px #c79a52,0 5px 0 #0c0604;word-break:keep-all;overflow-wrap:anywhere';
+    note.firstChild!.nodeValue = note.firstChild!.nodeValue!.replace(/〜/g, '\u2060〜\u2060');
+    label.style.textAlign = 'center';
+    label.style.whiteSpace = 'nowrap';
+    policy.style.cssText += ';display:inline-block;padding:8px 0;margin-left:0';
   }
   actions.append(submit, cancel);
   // Turnstile：人が送っていることを確かめる欄（多くの場合は自動で済む）

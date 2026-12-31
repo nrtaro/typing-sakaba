@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { doorProgress, litCount, openDoor, showDoor } from '../src/mobile/door';
+import { doorFailed, doorProgress, litCount, openDoor, showDoor } from '../src/mobile/door';
 
 afterEach(() => { vi.useRealTimers(); document.body.innerHTML = ''; });
 
@@ -29,5 +29,27 @@ describe('最初のロード画面', () => {
     showDoor();
     expect(document.querySelector('.door')!.innerHTML).not.toContain('undefined');
     openDoor();
+  });
+  it('15秒進まないと、時間がかかっていると知らせ、進めば消す', () => {
+    vi.useFakeTimers();
+    showDoor();
+    const door = document.querySelector('.door')!;
+    doorProgress(0.3);
+    vi.advanceTimersByTime(14900);
+    expect(door.classList.contains('slow')).toBe(false);
+    vi.advanceTimersByTime(200);
+    expect(door.classList.contains('slow')).toBe(true);
+    doorProgress(0.5);
+    expect(door.classList.contains('slow')).toBe(false);
+    openDoor();
+    vi.runAllTimers();
+  });
+  it('本体を読めなかったら、止まったままにせず「もう一度」を出す', () => {
+    const reload = vi.fn();
+    doorFailed(reload);
+    const door = document.querySelector('.door')!;
+    expect(door.textContent).toContain('読み込めませんでした');
+    door.querySelector('button')!.click();
+    expect(reload).toHaveBeenCalledOnce();
   });
 });

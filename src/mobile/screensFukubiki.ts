@@ -42,6 +42,7 @@ export function buildFukubiki({ g, sheet }: MobileUI) {
         <img class="girl" src="${fukubikiUrl('girl-0')}" alt=""><img class="drum" src="${fukubikiUrl('drum-0')}" alt="">
         ${last && ['roll', 'rise', 'burst'].includes(step) ? `<img class="ball" src="${fukubikiUrl(`ball-${star}`)}" alt="">` : ''}
         ${step === 'burst' || (step === 'cards' && run) ? `<i class="flash${g.settings.fxLevel === 0 ? ' calm' : ''}" style="--star:${STAR_COLOR[star]}"></i>` : ''}
+        ${step === 'idle' && !f.message ? '<p class="tell">営業の売上が、貯金箱にたまるよ。<br>かぶった飾りは、おまけ札になって交換できるよ</p>' : ''}
         ${step === 'cards' ? `<div class="prizes">${prizes}</div>` : ''}
       </div>
       ${f.message ? `<p class="lead warn">${esc(f.message)}</p>` : ''}`,
