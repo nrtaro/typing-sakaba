@@ -2,6 +2,7 @@
 import type { Art } from '../ui/amber/art';
 import type { Screen } from '../ui/screen';
 import type { TripId } from '../core/shopConfig';
+import { FLOOR_BOTTOM, MW } from './screen';
 
 /** 縦画面の x=0 に合わせる、元の絵の左端と、縦のずらし */
 export const TRIP_CROP: Record<Exclude<TripId, 'gathering'>, { x: number; y: number }> = {
@@ -9,6 +10,30 @@ export const TRIP_CROP: Record<Exclude<TripId, 'gathering'>, { x: number; y: num
   hunting: { x: 14, y: 20 },
   trading: { x: 74, y: 20 },
 };
+/** 見える範囲（左右の端と下端）に合わせた、絵のずらし。人を絵の中の物に立たせるときも、これを使う */
+export function tripCrop(kind: Exclude<TripId, 'gathering'>, x0: number, x1: number, y1: number) {
+  const at = TRIP_CROP[kind];
+  return {
+    // 枠が広いときも、絵の外（黒い帯）が見えない所まで寄せる
+    x: Math.max(-x0, Math.min(480 - x1, at.x)),
+    // 絵の下端が見える高さなら、絵ごと下げる（端を引き伸ばすと縦じまになる）。上は空なので、伸ばしても目立たない
+    y: Math.max(at.y, y1 - 270),
+  };
+}
+/** 【女将の立ち位置】釣りの背景の絵の中の、足元の座標。桟橋の板の上で、手前の杭の頭に靴がかからない所 */
+export const PIER = { x: 81, y: 143 };
+/** 釣りの場面の縮め方と、女将の立ち位置・背の高さ。y0・w・y1 は、縮める前に見える上端・幅・下端 */
+export function fishingFit(y0: number, w: number, y1: number) {
+  const y = PIER.y + tripCrop('fishing', 0, MW, y1).y;
+  // 【女将の頭の上に残す空】は、上の帯（24）の下に36
+  const want = FLOOR_BOTTOM - (y0 + 24 + 36);
+  // 背景の絵の幅（480）より外は見せない
+  const k = Math.min(1, Math.max(0.66, w / 478, want / (FLOOR_BOTTOM - (y - 60))));
+  // 縮めると背景は横にも寄るので、女将も桟橋の同じ板の上へ動かす
+  const x = PIER.x - tripCrop('fishing', (MW - w / k) / 2, (MW + w / k) / 2, y1).x;
+  // 縮めきれない横に広い画面では、女将だけを少し小さくする
+  return { k, x, y, h: Math.max(44, Math.min(60, want / k - (FLOOR_BOTTOM - y))) };
+}
 /** 採取：畑の列の幅と、芽の高さ */
 export const GARDEN = { rows: [196, 272], cell: (w: number) => Math.min(98, w / 3) };
 
@@ -97,11 +122,7 @@ export function drawTripRoom(sc: Screen, art: Art, kind: TripId) {
   }
   const { img } = art.sheet(`bg-${kind}`);
   const k = img.naturalWidth / 480;
-  // 枠が広いときも、絵の外（黒い帯）が見えない所まで寄せる
-  const at = { ...TRIP_CROP[kind] };
-  at.x = Math.max(-e.x0, Math.min(480 - e.x1, at.x));
-  // 絵の下端が見える高さなら、絵ごと下げる（端を引き伸ばすと縦じまになる）。上は空なので、伸ばしても目立たない
-  at.y = Math.max(at.y, e.y1 - 270);
+  const at = tripCrop(kind, e.x0, e.x1, e.y1);
   const sy = Math.max(0, e.y0 - at.y);
   const h = Math.min(270, e.y1 - at.y) - sy;
   sc.blit(img, (e.x0 + at.x) * k, sy * k, e.w * k, h * k, e.x0, at.y + sy, e.w, h);

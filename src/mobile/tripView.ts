@@ -14,7 +14,7 @@ import type { Screen } from '../ui/screen';
 import { drawCard, drawSeal, drawTail } from './card';
 import { WORD, drawWord, minSize, wordBox } from './kana';
 import { FLOOR_BOTTOM, MW, type PortraitScreen } from './screen';
-import { GARDEN, drawTripRoom } from './tripRoom';
+import { GARDEN, drawTripRoom, fishingFit } from './tripRoom';
 
 const CX = MW / 2;
 const LAYOUT: typeof AMBER = {
@@ -77,17 +77,13 @@ export class MobileMinigameView extends MinigameView {
   /** つり：低い画面では場面ごと縮めて、女将の頭の上に空を残す（1 なら縮めない） */
   private fishZoom = 1;
 
-  /** 【女将の頭の上に残す空】上の帯の下端からの高さ */
-  private fitFishing(y0: number, w: number) {
+  private fitFishing(y0: number, w: number, y1: number) {
     const f = this.L.fishing;
-    const want = FLOOR_BOTTOM - (y0 + 24 + 36);
-    // 背景の絵の幅（480）より外は見せない
-    const k = this.fishZoom = Math.min(1, Math.max(0.66, w / 478, want / (FLOOR_BOTTOM - (f.wife.y - 60))));
-    // 縮めきれない横に広い画面では、女将だけを少し小さくする
-    f.wife.h = Math.max(44, Math.min(60, want / k - (FLOOR_BOTTOM - f.wife.y)));
+    const { k, ...wife } = fishingFit(y0, w, y1);
+    f.wife = wife;
     // 浮きは、打つ札の上に見える高さに置く
     f.bobber.y = Math.min(200, FLOOR_BOTTOM - 86 / k);
-    return k;
+    return this.fishZoom = k;
   }
 
   /** 店の絵（調達先の背景が届かないと art は空になるので、人物と素材の絵はこちらで描く） */
@@ -106,7 +102,7 @@ export class MobileMinigameView extends MinigameView {
     const plain = !art.hasTrip(game.kind);
     const e = sc.ext;
     // 釣った魚が、上の帯に隠れない高さで弧を描く
-    const zoom = game instanceof FishingGame ? this.fitFishing(e.y0, e.w) : 1;
+    const zoom = game instanceof FishingGame ? this.fitFishing(e.y0, e.w, e.y1) : 1;
     const room = 146 - (FLOOR_BOTTOM - (FLOOR_BOTTOM - e.y0 - 24) / zoom);
     this.catchRise = { big: Math.max(10, room - 19), small: Math.max(16, room - 9) };
     sc.clearScreen();
