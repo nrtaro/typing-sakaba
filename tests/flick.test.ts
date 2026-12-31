@@ -88,10 +88,11 @@ describe('かりの札の並べ方', () => {
       if (i) expect(x).toBeGreaterThanOrEqual(xs[i - 1] + row[i - 1].w);
     });
   });
-  it('大物の札は、ふだんは左、左端では右に出て、間は急に飛ばない', () => {
+  it('大物の札は、ふだんは左、左端では右に出て、体の上には置かない', () => {
     expect(deerLabelX(200, 70, 48)).toBe(106);
     expect(deerLabelX(60, 70, 48)).toBe(80);
-    for (let x = 220; x > 50; x--) expect(Math.abs(deerLabelX(x, 70, 48) - deerLabelX(x - 1, 70, 48))).toBeLessThan(4);
+    // 以前は40かけて体の前を横切らせていて、その間、線が札の字に重なり、体も隠れていた
+    for (let x = 220; x > 50; x--) { const at = deerLabelX(x, 70, 48); expect(at + 70 <= x - 18 || at >= x + 14).toBe(true); }
   });
 });
 

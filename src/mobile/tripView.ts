@@ -7,11 +7,11 @@ import { procurementReward, rewardKeys } from '../core/procurementRewards';
 import { TRIPS } from '../core/shopConfig';
 import type { Shop } from '../core/shop';
 import { AMBER, ICON_INDEX } from '../ui/amber/layout';
-import { deerLabelX, packRow } from './huntLabels';
+import { huntLanes, placeRow, TAIL } from './huntLabels';
 import { MinigameView } from '../ui/minigameView';
 import { C, TRIP_COLOR, type Color } from '../ui/palette';
 import type { Screen } from '../ui/screen';
-import { drawWord, wordBox } from './kana';
+import { drawWord, minSize, wordBox } from './kana';
 import { MW } from './screen';
 import { GARDEN, drawTripRoom } from './tripRoom';
 
@@ -37,13 +37,16 @@ export class MobileMinigameView extends MinigameView {
   protected override lotAt = { x: CX, y: 150 };
 
   protected override preyPos(p: Pick<Prey, 'x' | 'lane'> & Partial<Pick<Prey, 'kind'>>) {
-    // 3本の通り道の間を、札1枚＋小物1匹ぶん空ける（手前の札が、奥の獲物を隠さないように）
     const band = p.lane < 0.25 ? 0 : p.lane < 0.7 ? 1 : 2;
     const [lo, hi] = HUNTING.bands[band];
     // 体の大きいシカは、左で構えるおやじに重ならない所までにする（柵を越える時間は変わらない）
-    const [from, span] = p.kind === 'deer' ? [82, 158] : [50, 190];
-    return { x: from + p.x * span, y: 158 + band * 57 + (p.lane - (lo + hi) / 2) * 20 };
+    const from = p.kind === 'deer' ? 82 : 50;
+    return { x: from + p.x * (this.huntRight - from), y: this.lanes.y[band] + (p.lane - (lo + hi) / 2) * 20 };
   }
+
+  /** かりの通り道の高さと札の形、右端（画面の大きさで決まる） */
+  private lanes = huntLanes(73, 284, 8.6);
+  private huntRight = 240;
 
   protected override anchor(game: Minigame<unknown>, ev: Parameters<MinigameView['anchor']>[1]) {
     const p = super.anchor(game, ev);
@@ -89,6 +92,10 @@ export class MobileMinigameView extends MinigameView {
     const room = 146 - (e.y0 + 24);
     this.catchRise = { big: Math.max(10, room - 19), small: Math.max(16, room - 9) };
     sc.clearScreen();
+    if (game instanceof HuntingGame) {
+      this.lanes = huntLanes(e.y0 + 24, 284, Math.max(8.6, minSize(sc, 7)));
+      this.huntRight = e.x1;
+    }
     if (game instanceof GatheringGame) {
       const cell = GARDEN.cell(e.w);
       // 低い画面では、看板娘の頭が上の帯に隠れないように少し下げる
@@ -215,43 +222,47 @@ export class MobileMinigameView extends MinigameView {
   private huntingUi(sc: Screen, game: HuntingGame) {
     const e = sc.ext;
     const typing = game.input.typed.length > 0;
+    const { mode, font } = this.lanes;
     // 体の半分が見えてから札を出す（姿の見えない獲物の言葉が、ほかの獲物の上に出ないように）
     const plans = game.prey.filter((p) => this.preyPos(p).x < e.x1 - 3).map((p) => {
       const pos = this.preyPos(p);
       const deer = p.kind === 'deer';
-      const word = wordBox(sc, p.word.text, p.word.kana, 92, 13);
+      const word = wordBox(sc, mode === 'kana' ? p.word.kana : p.word.text, p.word.kana, 92, font);
       const n = huntMeat((deer ? p.rewardKeys ?? 0 : 0) + rewardKeys(p.word.kana), deer, game.difficulty);
       const head = deer ? (p.hp === 1 ? `大物 ×${n}` : `大物 あと${p.hp}発`) : `×${n}`;
-      const w = Math.max(...word.lines.map((l) => sc.W(l, word.k) + 10), sc.W(word.text, word.t) + 10, sc.W(head, 8) + 20, 44);
+      // 取れる数は、ふだんは札の左肩。低い画面の小物は、上の段の獲物にかからないように札の右に付ける
+      const side = !deer && mode !== 'tall';
+      const hw = sc.W(head, 8) + 16;
+      const card = Math.max(...word.lines.map((l) => sc.W(l, word.k) + 10), sc.W(word.text, word.t) + 10, side ? 34 : Math.max(44, hw + 4));
       const h = 5.5 + word.h;
       const tall = deer ? this.L.hunting.deer.h : this.L.hunting.rabbit.h;
       // 大物は頭の横、小物は頭の上
-      const y = Math.max(e.y0 + 32, deer ? pos.y - tall + 6 : pos.y - tall - h - 4);
-      return { p, pos, deer, word, head, w, h, tall, y, x: 0 };
+      const y = deer ? Math.max(e.y0 + 34, pos.y - tall + 6) : pos.y - tall - TAIL - h;
+      return { p, pos, deer, word, head, hw, side, card, w: card + (side ? hw - 1 : 0), h, tall, y, x: 0 };
     });
     this.placeLabels(plans, e.x0 + 3, e.x1 - 3);
-    const lines: (() => void)[] = [];
-    for (const { p, pos, deer, word, head, w, h, tall, x, y } of plans) {
+    for (const { p, pos, deer, word, head, hw, side, card, h, tall, x, y } of plans) {
       const live = game.input.active.find((l) => l.target.id === p.id);
       const dim = typing && !live;
-      this.card(sc, x, y, w, h, deer ? '#c03a1a' : '#8a6232', !!live, dim ? '#d3c09a' : undefined);
-      drawWord(sc, word, live?.matcher as unknown as FlickMatcher | undefined, x + w / 2, y + 3, { ink: dim ? '#6a5434' : undefined });
-      // 取れる数は、札の左肩に付ける
-      const hw = sc.W(head, 8) + 16;
-      sc.panel(x + 2, y - 10, hw, 12, deer ? '#7a1f14' : '#3a2414', deer ? '#ffb070' : '#c79a52');
-      this.art?.drawIcon(sc, 'icons-dishes', ICON_INDEX.meat, x + 3.5, y - 8.7, 9.5);
-      sc.T(head, x + 13.5, y - 8, 8, '#fff0d8');
-      // 札と獲物をつなぐ線。どの札にも隠れないように、あとでまとめて描く
-      const right = x > pos.x;
-      const from = deer ? { x: right ? x : x + w, y: y + h / 2 } : { x: Math.max(x + 4, Math.min(x + w - 4, pos.x)), y: y + h };
-      const to = deer ? { x: pos.x + (right ? 10 : -14), y: pos.y - tall * 0.62 } : { x: pos.x, y: pos.y - tall + 4 };
-      if (deer && x < pos.x && x + w > pos.x) continue; // 札が体の前を横切っている間は、線がなくても分かる
-      lines.push(() => {
-        const n = Math.max(3, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 1.5));
-        for (let k = 0; k <= n; k++) sc.PR(from.x + ((to.x - from.x) * k) / n - 0.7, from.y + ((to.y - from.y) * k) / n - 0.7, 1.4, 1.4, live ? C.gold : '#5a3a1c');
-      });
+      const edge = live ? C.gold : deer ? '#c03a1a' : '#8a6232';
+      this.card(sc, x, y, card, h, edge, !!live, dim ? '#d3c09a' : undefined);
+      drawWord(sc, word, live?.matcher as unknown as FlickMatcher | undefined, x + card / 2, y + 3, { ink: dim ? '#6a5434' : undefined });
+      const hx = side ? x + card - 1 : x + 2;
+      const hy = side ? y : y - 10;
+      sc.panel(hx, hy, hw, 12, deer ? '#7a1f14' : '#3a2414', deer ? '#ffb070' : '#c79a52');
+      this.art?.drawIcon(sc, 'icons-dishes', ICON_INDEX.meat, hx + 1.5, hy + 1.3, 9.5);
+      sc.T(head, hx + 11.5, hy + 2, 8, '#fff0d8');
+      // どの獲物の札かを示す短い三角。札のふちから獲物の手前までで止め、字にも体にもかけない
+      if (!deer) {
+        const cx = Math.max(x + 5, Math.min(x + card - 5, pos.x));
+        for (let k = 0; k < TAIL; k++) sc.PR(cx - (TAIL - k) + 0.5, y + h + k, (TAIL - k) * 2 - 1, 1, edge);
+      } else {
+        const right = x >= pos.x + 14;
+        if (!right && x + card > pos.x - 18) continue; // 反対側へ移る途中
+        const cy = Math.max(y + 7, Math.min(y + h - 7, pos.y - tall * 0.62));
+        for (let k = 0; k < TAIL; k++) sc.PR(right ? x - 1 - k : x + card + k, cy - (TAIL - k) + 0.5, 1, (TAIL - k) * 2 - 1, edge);
+      }
     }
-    for (const line of lines) line();
     if (!game.prey.length && !this.shout) this.hint(sc, '獲物が来るのを待とう…', e.y1 - 34);
   }
 
@@ -263,8 +274,7 @@ export class MobileMinigameView extends MinigameView {
       const row = plans.filter((q) => q.p.band === band).sort((a, b) => a.pos.x - b.pos.x);
       // 中と手前の通り道では、左端のおやじに重ねない
       const left = band === 0 ? min : Math.max(min, 48);
-      const xs = row[0].p.kind === 'deer' && row.length === 1 ? [deerLabelX(row[0].pos.x, row[0].w, left)]
-        : packRow(row.map((q) => ({ x: q.pos.x - q.w / 2, w: q.w })), left, max);
+      const xs = placeRow(row.map((q) => ({ x: q.pos.x, w: q.w, deer: q.p.kind === 'deer' })), left, max);
       row.forEach((q, i) => {
         const want = xs[i] - q.pos.x;
         const now = this.shiftOf.get(q.p.id) ?? want;
