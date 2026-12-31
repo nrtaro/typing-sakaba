@@ -6,7 +6,8 @@ import { CYCLES, FlickMatcher, MOD, firstKey, strokesFor } from '../src/core/fli
 import * as Words from '../src/core/minigames';
 import { DISHES, TRIPS } from '../src/core/shopConfig';
 import { DEFAULT_SETTINGS } from '../src/core/save';
-import { MobileSound } from '../src/mobile/sound';
+import { MobileSound, QUIET } from '../src/mobile/sound';
+import { FX_GAIN, Sound } from '../src/ui/audio';
 
 /** 続けて押す人の打ち方。small なら、小さい字も「小゛゜」を使わずに続けて押す */
 const taps = (word: string, small = false) => [...word].map((c) => {
@@ -78,6 +79,31 @@ describe('同じキーを続けて押して打つ', () => {
     expect(['かつどん', 'きのこ', 'がすぱちょ'].map(firstKey)).toEqual(['か', 'か', 'か']);
     expect(firstKey('ゆどうふ')).toBe('や');
     expect(MOD).toBe('゛');
+  });
+});
+
+describe('音：失敗の合図の大きさ', () => {
+  it('スマホ版だけ小さくし、PC版の係数は変えない', () => {
+    const gains = (s: Sound) => (s as unknown as { gains: Record<string, number> }).gains;
+    expect([FX_GAIN.miss, FX_GAIN.angry, FX_GAIN.lack, FX_GAIN.loss]).toEqual([2, 1.75, 1.3, 1.7]);
+    expect(gains(new Sound({ ...DEFAULT_SETTINGS }))).toBe(FX_GAIN);
+    const mobile = gains(new MobileSound({ ...DEFAULT_SETTINGS }));
+    for (const [name, v] of Object.entries(FX_GAIN)) expect(mobile[name], name).toBe(QUIET[name] ?? v);
+    for (const [name, v] of Object.entries(QUIET)) expect(v, name).toBeLessThan(FX_GAIN[name]);
+  });
+
+  it('何人も同時に怒って帰っても、怒りの音は1回だけ鳴らす', () => {
+    const s = new MobileSound({ ...DEFAULT_SETTINGS });
+    const ac = { currentTime: 1 };
+    (s as unknown as { ac: unknown }).ac = ac;
+    const play = vi.spyOn(Sound.prototype, 'angry').mockImplementation(() => {});
+    s.angry(); s.angry();
+    expect(play).toHaveBeenCalledTimes(1);
+    ac.currentTime = 1.5;
+    s.angry();
+    expect(play).toHaveBeenCalledTimes(2);
+    play.mockRestore();
+    (s as unknown as { ac: unknown }).ac = null;
   });
 });
 

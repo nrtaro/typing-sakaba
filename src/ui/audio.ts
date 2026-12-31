@@ -80,6 +80,8 @@ export class Sound {
   protected keyBus: GainNode | null = null;
   /** 効果音ごとの出口（大きさをそろえる係数 FX_GAIN をかける） */
   private fxBus = new Map<string, GainNode>();
+  /** 効果音ごとの係数（スマホ版は一部を差し替える） */
+  protected gains: Record<string, number> = FX_GAIN;
   protected music: GainNode | null = null;
   protected playing: AudioBufferSourceNode | null = null;
   protected pending: AbortController | null = null;
@@ -216,7 +218,7 @@ export class Sound {
     let g = this.fxBus.get(name);
     if (!g) {
       g = this.ac!.createGain();
-      g.gain.value = FX_GAIN[name] ?? 1;
+      g.gain.value = this.gains[name] ?? 1;
       g.connect(this.sfx!);
       this.fxBus.set(name, g);
     }
@@ -288,7 +290,7 @@ export class Sound {
     const t = this.now;
     for (const name of duckTargets(top)) {
       const g = this.fx(name).gain;
-      const base = FX_GAIN[name] ?? 1;
+      const base = this.gains[name] ?? 1;
       g.cancelScheduledValues(t);
       g.setValueAtTime(base * DUCK_LEVEL, t);
       g.setTargetAtTime(base, t + DUCK_HOLD, 0.08);
