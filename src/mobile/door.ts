@@ -48,6 +48,14 @@ const at = ([x, y]: number[]) => `${u(x)} ${u(y - TOP)}`;
 
 let el: HTMLElement | null = null;
 let shown = -1;
+/** 【この時間だけ進まなければ「時間がかかっています」と出す（ミリ秒）】 */
+const SLOW_MS = 15000;
+let slow = 0;
+const wait = () => {
+  clearTimeout(slow);
+  el?.classList.remove('slow');
+  slow = window.setTimeout(() => el?.classList.add('slow'), SLOW_MS);
+};
 
 /** ともっている灯りの数 */
 export const litCount = (p: number) => Math.min(LIGHTS.length, Math.floor(Math.max(0, p) * (LIGHTS.length + 1)));
@@ -78,7 +86,7 @@ export function showDoor() {
       <i class="door-crew seat" style="--x:26;--y:222"></i><i class="door-crew seat" style="--x:108;--y:222"></i><i class="door-crew seat" style="--x:190;--y:222"></i>
     </div>
     <div class="door-top"><div class="door-sign"><div class="door-logo">${word('タイピング酒場')}</div><div class="door-sub">${word('～おやじと女将と看板娘～')}</div></div></div>
-    <div class="door-foot"><div class="door-word">${word('開店準備中')}</div><div class="door-gauge"><i></i></div></div>`;
+    <div class="door-foot"><div class="door-word">${word('開店準備中')}</div><div class="door-gauge"><i></i></div><p class="door-slow">通信に時間がかかっています</p></div>`;
   document.body.append(d);
   // 絵は、届いたものから静かに出す
   for (const [url, cls] of [[roomUrl, 'has-room'], [crewUrl, 'has-crew']]) {
@@ -95,11 +103,26 @@ export function doorProgress(p: number) {
   const pct = Math.round(p * 100);
   if (pct === shown) return;
   shown = pct;
+  wait();
   const n = litCount(p);
   el.setAttribute('aria-valuenow', String(pct));
   el.style.setProperty('--p', String(p));
   el.classList.toggle('fired', n > 0);
   el.querySelectorAll('.door-lit').forEach((x, i) => x.classList.toggle('on', i < n));
+}
+
+/** 本体を読み込めなかった：進みの棒の代わりに、読み直すボタンを出す */
+export function doorFailed(reload = () => location.reload()) {
+  if (!el) showDoor();
+  const x = el!;
+  clearTimeout(slow);
+  x.classList.remove('slow');
+  x.classList.add('failed');
+  x.setAttribute('role', 'alert');
+  x.setAttribute('aria-label', '読み込めませんでした');
+  const foot = x.querySelector('.door-foot')!;
+  foot.innerHTML = '<p>読み込めませんでした</p><button type="button">もう一度</button>';
+  foot.querySelector('button')!.addEventListener('click', reload);
 }
 
 /** 店じゅうの灯りがともり、タイトルへ溶けて変わる。待たせないよう、その間も後ろの画面は触れる */
@@ -109,6 +132,7 @@ export function openDoor() {
   doorProgress(1);
   el = null;
   shown = -1;
+  clearTimeout(slow);
   x.classList.add('open');
   setTimeout(() => x.remove(), OPEN_MS);
 }

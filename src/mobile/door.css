@@ -63,6 +63,15 @@
 .door-gauge { box-sizing: border-box; width: min(72vw, 380px); height: 16px; padding: 3px; border: 2px solid #c79a52; border-radius: 3px; background: #140b07; box-shadow: 0 0 0 2px #2e1a0c, 0 3px 0 2px #0c060499; }
 .door-gauge i { display: block; height: 100%; width: calc(100% * var(--p, 0)); background: linear-gradient(#fff0b0 0 2px, #ffc24a 2px 5px, #e8801f 5px); box-shadow: 0 0 8px 1px #ff9a2e88; transition: width .4s ease-out; }
 
+/* 通信が遅いとき・切れたとき */
+.door-foot p { margin: 0; font: 15px/1.2 'DotGothic16', 'MS Gothic', monospace; color: #ffe2a6; white-space: nowrap; }
+.door-slow { display: none; }
+.door.slow { --foot: 112px; }
+.door.slow .door-slow { display: block; }
+.door.failed { --foot: 128px; }
+.door.failed .door-foot p { margin-top: 12px; font-size: 18px; }
+.door.failed button { min-width: 190px; height: 50px; border: 2px solid #2e1a0c; border-radius: 3px; background: #f3c878; box-shadow: inset 0 2px 0 #fff0c4, inset 0 -4px 0 #c98f3c, 0 3px 0 #0c0604; color: #3a2010; font: 18px/1 'DotGothic16', 'MS Gothic', monospace; }
+
 /* 全部ともる → タイトルへ */
 .door.open { pointer-events: none; animation: door-out .6s ease-in forwards; }
 .door.open .door-full { opacity: 1; transition-duration: .2s; }
@@ -85,3 +94,4 @@
   .door-gauge { height: 14px; padding: 2px; }
 }
 @media (prefers-reduced-motion: reduce) { .door-walk, .door-crew, .door-lit > b { animation-play-state: paused !important; } }
+@media (orientation: landscape) { .door.failed { --foot: 112px; } .door.slow { --foot: 92px; } }

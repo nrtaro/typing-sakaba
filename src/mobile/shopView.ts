@@ -2,7 +2,7 @@
 // 背景・注文札・知らせの位置だけを縦画面用に描く。残り時間や在庫は DOM（hud.ts）が受け持つ。
 import type { Shop } from '../core/shop';
 import type { FlickMatcher } from '../core/flick';
-import type { IngredientId } from '../core/shopConfig';
+import { INGREDIENT_NAME, type IngredientId } from '../core/shopConfig';
 import { TAVERN_SEATS, TAVERN_DOOR } from '../core/tavernNavigation';
 import type { Art } from '../ui/amber/art';
 import { comboFx } from '../ui/comboFx';
@@ -14,7 +14,13 @@ import { COUNTER, Room, ROOM_H, ROOM_Y } from './room';
 import { MW } from './screen';
 import { drawWord, minSize, wordBox } from './kana';
 
-const CARD_W = 77;
+/** 【注文札の幅の目安（画面の px）】低い画面で店の絵が小さくなっても、札は横に広げて読みの字を守る */
+const CARD_PX = 113;
+/** 【怒った客を札より手前に出す秒数】 */
+const MAD_FRONT = 0.9;
+/** 【読みの大きさ（画面の px）】ねらい・1行で縮めてよい下限 */
+const READ_PX = 17;
+const READ_ONE = 14;
 const BADGE = { 1: '#dce4ee', 2: '#ffe27a', 3: '#ff9a5a' } as const;
 
 export class MobileShopView extends ShopView {
@@ -104,26 +110,53 @@ export class MobileShopView extends ShopView {
       const at = this.madSeats.findIndex((i) => Math.abs(TAVERN_SEATS[i].x - e.x) < 5 && Math.abs(TAVERN_SEATS[i].ty - e.y) < 6);
       if (at >= 0) { this.mad.add(e); this.madSeats.splice(at, 1); }
       if (!this.mad.has(e)) continue;
-      // 歩く客の横に、枠なしで添える。注文札が上に重なってもよい（注文を読めることを優先する）
-      const w = sc.W('プンプン', 9);
-      const left = e.x - 14 - w > sc.ext.x0 + 2;
-      sc.TB('プンプン', left ? e.x - 14 : e.x + 14, e.y - 36 + Math.sin(this.time * 18) * 0.8, 9, '#ff8a78', left ? 'right' : 'left', '#4a0c08');
+      if (this.time - e.start >= MAD_FRONT) this.drawMad(sc, e);
     }
     super.drawOrders(sc, shop);
+    // 席を立った直後だけは、札より手前に出す（だれが怒って帰ったかが分かるように）
+    const art = this.art;
+    for (const e of this.exits) {
+      if (!art || !this.mad.has(e) || this.time - e.start >= MAD_FRONT) continue;
+      this.drawWalker(sc, art, e.look, e.x, e.y, e.distance, true);
+      this.drawMad(sc, e);
+    }
   }
 
-  /** 注文札の置き場所と、中の字の大きさ */
+  /** 怒って帰る客の吹き出し */
+  private drawMad(sc: Screen, e: { x: number; y: number }) {
+    const size = Math.max(10, minSize(sc, 7, 13));
+    const w = sc.W('プンプン', size) + 8;
+    const x = Math.max(sc.ext.x0 + 2, Math.min(sc.ext.x1 - w - 2, e.x - w / 2));
+    const y = e.y - 50 + Math.sin(this.time * 18) * 0.8;
+    sc.panel(x, y, w, size + 5, '#fff1d6', '#a8281a');
+    for (let r = 0; r < 4; r++) sc.PR(e.x - 3 + r, y + size + 4 + r, 6 - r * 1.6, 1.2, r ? '#fff1d6' : '#a8281a');
+    sc.T('プンプン', x + w / 2, y + 2.2, size, '#b3261a', 'center');
+  }
+
+  /**
+   * 注文札の置き場所と、中の字の大きさ。打つための読みをいちばん大きく、料理名はその下に小さく置く。
+   * 高さが足りない画面では、料理名 → 読みの大きさ の順に削る（料理名は打ちかけの欄にも出る）。
+   */
   private cardBox(sc: Screen, shop: Shop, i: number) {
     const seat = TAVERN_SEATS[i];
     const { dish } = shop.seats[i]!;
-    const word = wordBox(sc, dish.text, dish.kana, CARD_W - 6, 13);
-    // 素材の数・印は、小さい画面でも11px相当より小さくしない
+    const px = 1 / (sc.S / Math.min(3, window.devicePixelRatio || 1)); // 画面の1px が、基準の何単位か
+    const pitch = Math.min(sc.ext.w / 3, Math.max(80, Math.min(120, (CARD_PX + 4) * px)));
+    const w = pitch - 3;
+    const cx = MW / 2 + ((i % 3) - 1) * pitch;
     const small = minSize(sc, 7);
     const top = 2.6;
     // 素材の段は、数の字が大きくなる小さい画面では、その分だけ高くする
     const row = Math.max(14.5, small + 7.5);
+    // 上の段の客の顔を隠さない高さ。画面の上端より上へも出さない
+    const room = Math.min(TAVERN_SEATS[3].ty - TAVERN_SEATS[0].ty - 22, i < 3 ? seat.ty - 24 - sc.ext.y0 - 1 : 999);
+    const make = (read: number, one: number) => wordBox(sc, dish.text, dish.kana, w - 6, Math.max(9, 12 * px), Math.max(read * px, read * 0.62), Math.max(one * px, one * 0.62));
+    let word = make(READ_PX, READ_ONE);
+    if (top + row + word.h > room) word = make(READ_ONE, 11);
+    if (top + row + word.h > room && word.text) word = { ...word, text: '', h: word.h - word.t - 0.4 };
+    if (top + row + word.h > room && word.lines.length > 1) word = wordBox(sc, dish.kana, dish.kana, w - 4, READ_ONE * px, 0);
     const h = top + row + word.h;
-    return { x: seat.x - CARD_W / 2, y: seat.ty - 24 - h, w: CARD_W, h, word, small, top, row };
+    return { x: cx - w / 2, cx, y: seat.ty - 24 - h, w, h, word, small, top, row };
   }
 
   protected override drawScene(sc: Screen, shop: Shop, t: number) {
@@ -199,10 +232,11 @@ export class MobileShopView extends ShopView {
     // 打っている間のほかの札：透かさずに地を暗くする（次の注文の読みを、先に読めるように）
     const a = dim ? 0.8 : 1;
     const box = this.cardBox(sc, shop, i);
-    const { x, w, h, word, small, top, row } = box;
+    const { x, cx, w, h, word, small, top, row } = box;
     const y = box.y - (live ? 1.5 : 0);
     const ids = Object.keys(g.dish.need) as IngredientId[];
-    const short = ids.some((id) => shop.stock[id] < g.dish.need[id]!);
+    const lack = ids.find((id) => shop.stock[id] < g.dish.need[id]!);
+    const short = !!lack;
     const p = g.wait / g.maxWait;
     const urgent = p < URGENT && !g.refill;
     const badge = this.run && !also && !live && !short ? cardBadge(shop.quote(i, { chain: 0, clean: true, saved: false })) : null;
@@ -218,14 +252,14 @@ export class MobileShopView extends ShopView {
     sc.PR(seat.x - 2, y + h, 4, 2, edge, a);
 
     // 読みと料理名
-    drawWord(sc, word, live?.matcher as unknown as FlickMatcher | undefined, seat.x, y + top, { alpha: dim ? 0.85 : 1 });
+    drawWord(sc, word, live?.matcher as unknown as FlickMatcher | undefined, cx, y + top, { alpha: dim ? 0.85 : 1 });
 
     // 素材：足りないものは赤い地と「×」
     const iy = y + h - row + 1.5;
     const icon = Math.max(9, small);
     const cells = ids.map((ing) => icon + sc.W(`×${g.dish.need[ing]}`, small) + 1);
     const gap = Math.min(4, (w - 6 - cells.reduce((m, c) => m + c, 0)) / Math.max(1, ids.length - 1));
-    let ix = seat.x - (cells.reduce((m, c) => m + c, 0) + gap * (ids.length - 1)) / 2;
+    let ix = cx - (cells.reduce((m, c) => m + c, 0) + gap * (ids.length - 1)) / 2;
     ids.forEach((ing, n) => {
       const ok = shop.stock[ing] >= g.dish.need[ing]!;
       if (!ok) {
@@ -251,7 +285,7 @@ export class MobileShopView extends ShopView {
       sc.T(text, tx + 3.5, y - small - 0.5, small, col, 'left', dim ? 0.8 : 1);
     };
     if (big && shop.combo >= 2) tag(`${shop.combo}コンボ`, '#2a1b26', '#ffe27a', '#ffd25c');
-    else if (urgent) tag(sc.ext.h < 225 && i < 3 ? '急ぎ！' : 'いそいで！', '#7a1810', '#ffe3dc', '#ff6a5a');
+    else if (urgent) tag(lack ? `${INGREDIENT_NAME[lack]}がない` : 'いそいで！', '#7a1810', '#ffe3dc', '#ff6a5a');
     else if (g.banquet) tag('予約の宴会 2倍', '#7a4a10', '#fff0b0', '#ffe27a');
     else if (also) tag('いっしょに出る', '#1c3a4a', '#d8f4ff', FAMILY_COLOR.chain);
     else if (g.refill) tag('おかわり', '#5a3a10', '#fff0b0', C.gold2);

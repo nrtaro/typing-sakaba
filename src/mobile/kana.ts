@@ -23,14 +23,15 @@ export function drawKana(sc: Screen, line: string, from: number, m: FlickMatcher
 
 /** 言葉1つぶんの寸法。漢字を大きく、読みをその上に小さく置く（かなだけの言葉は1段で大きく） */
 export interface WordBox { text: string; kana: string; lines: string[]; k: number; t: number; h: number }
-export function wordBox(sc: Screen, text: string, kana: string, width: number, big: number, reading = 8.6): WordBox {
+/** one：読みを1行のまま縮めてよい下限（これより小さくなるなら2行に分ける） */
+export function wordBox(sc: Screen, text: string, kana: string, width: number, big: number, reading = 8.6, one = minSize(sc, 7)): WordBox {
   if (text.replace(/[！!]/g, '') === kana) {
-    const k = Math.min(big, width / kana.length);
+    const k = Math.min(Math.max(big, reading), width / kana.length);
     return { text: '', kana, lines: [kana], k, t: 0, h: k + 2 };
   }
   const least = minSize(sc, 7);
   const want = Math.max(least, reading);
-  const lines = width / kana.length >= least ? [kana] : splitKana(kana, Math.floor(width / least));
+  const lines = width / kana.length >= one ? [kana] : splitKana(kana, Math.max(5, Math.floor(width / one)));
   const k = fitKana(lines, want, width);
   const t = Math.min(big, (big * width) / sc.W(text, big));
   return { text, kana, lines, k, t, h: lines.length * (k + 1.6) + t + 1.4 };

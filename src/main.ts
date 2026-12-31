@@ -8,6 +8,13 @@ if (inputMode(location.search, isTouchOnly(), savedInput()) === 'flick') {
   // 本体を読み込む前に切り替える。本番ビルドでは部品の実行順が変わるため、読み込みの順番に頼らない
   useFlick();
   // ロード画面だけは、本体より先に読んで出す
-  void import('./mobile/door').then((m) => m.showDoor()).catch(() => undefined).then(() => import('./mobile/main')).then((m) => m.startMobile());
-  void import('./mobile/main');
+  const door = import('./mobile/door').then((m) => { m.showDoor(); return m; }).catch(() => null);
+  const main = import('./mobile/main');
+  // 通信が切れて本体を読めなかったときは、止まったままにせず、読み直すボタンを出す
+  Promise.all([main, door]).then(([m]) => m.startMobile()).catch(async (e) => {
+    console.error(e);
+    const d = await door;
+    if (d) d.doorFailed();
+    else if (confirm('読み込めませんでした。もう一度読み込みますか？')) location.reload();
+  });
 } else void import('./desktop');

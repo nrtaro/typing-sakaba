@@ -172,3 +172,27 @@
 .pad .key.mod.call .dm { display: inline-block; transform: translate(.3em, .28em); }
 
 .ph { display: inline-block; }
+
+/* 素材がなくて出せる注文がないとき：何がなくて、どこへ行くか */
+.mb .typed.lack { background: #3a1c10; }
+.mb .typed.lack small { font-size: 18px; color: #ffe27a; }
+.typed.lack mark { margin-right: 3px; padding: 1px 6px 2px; border-radius: 3px; background: #c03a1a; color: #fff; }
+/* 怒って帰った客の分の減額 */
+.mb .hud .yen.lost::after { content: attr(data-lost); position: absolute; left: 50%; top: calc(100% + 5px); z-index: 6; padding: 0 8px; transform: translateX(-50%); font-size: 15px; line-height: 20px; color: #fff; background: #b0301c; border: 2px solid #2a140a; border-radius: 3px; animation: rise .2s; }
+/* 声の知らせ：客と待ち時間の棒に重ねず、棚の前に出す */
+.mb .voice, .mb:not([data-step]) .voice { top: 5px; bottom: auto; }
+.mb:has(.chips > *) .voice { top: 26px; }
+/* 一時停止：押せる範囲を、見た目より広げる */
+.hud .pause::before { content: ''; position: absolute; inset: -6px -4px; }
+/* とても低い縦画面（ブラウザーの帯が出たとき）：飾りから先に削って、注文札の高さを残す */
+@media (max-height: 530px) and (orientation: portrait) {
+  .mb .hud { --bh: 36px; padding-top: calc(11px + var(--st)); padding-bottom: 2px; }
+  .mb .trips { padding-block: 4px 2px; }
+  .mb :is(.trip, .trips.out .home) { height: 42px; padding-top: 2px; }
+  .mb .trip b s { line-height: 16px; }
+  .mb .trip > span { line-height: 18px; }
+  .mb .typed { height: 32px; }
+  .mb .typed:has(> em) { display: flex; }
+  .mb .typed em + span { line-height: 28px; }
+  .mb .pad { gap: 4px; padding-block: 4px 4px; }
+}

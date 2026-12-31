@@ -53,6 +53,9 @@ export class Hud {
   private readonly home = document.createElement('button');
   private missAt = -10;
   private markAt = '';
+  /** 怒って帰った客の分だけ売上が減ったことを、売上の看板の下に短く出す */
+  private lostAt = -10;
+  private last: { shop: unknown; score: number } = { shop: null, score: 0 };
   /** 横向きのタブレットだけに出す注文の一覧（右の上の空きを使う） */
   readonly orders = div('orders');
 
@@ -98,8 +101,14 @@ export class Hud {
     cls(this.clock, 'beat', left <= 10 && left > 0);
     const pace = g.view.run ? null : g.view.pace;
     const st = pace === null ? 'even' : paceState(pace, g.view.paceBest);
+    if (this.last.shop === shop && shop.score < this.last.score) {
+      this.lostAt = g.t;
+      this.yen.dataset.lost = `−${Math.round(this.last.score - shop.score).toLocaleString()}`;
+    }
+    this.last = { shop, score: shop.score };
     const yen = shop.score.toLocaleString();
     cls(this.yen, 'long', yen.length > 6);
+    cls(this.yen, 'lost', g.t - this.lostAt < 0.9);
     put(this.yen, `<span>${pixel('coin')}<b aria-label="売上 ${yen}円">${yen}</b></span>${pace !== null && st !== 'even' ? `<em class="${st}">ベスト${st === 'ahead' ? '+' : '−'}${Math.round(Math.abs(pace)).toLocaleString()}</em>` : ''}`);
     const allow = shop.comboMissAllowance;
     put(this.combo, shop.combo > 1
@@ -193,7 +202,8 @@ export class Hud {
       const canServe = s.seats.some((x) => x?.state === 'wait' && !s.canMake(x.dish).length);
       const first = !inTrip && g.view.guide === 'order' && canServe;
       // 手が止まる場面だけ、することを短く出す
-      const idle = t?.step === 'lack' ? '「つり」と打つ' : !waiting || canServe || s.noTrips ? '' : '素材が足りない。調達へ！';
+      const idle = t?.step === 'lack' ? '「つり」と打とう' : !waiting || canServe || s.noTrips ? '' : this.lackText();
+      cls(this.typed, 'lack', !first && !!idle && !inTrip && !s.away);
       g.pad.mark(null);
       cls(this.typed, 'first', first);
       put(this.typed, `<small>${inTrip || s.away ? '' : first ? '札の読みを打って、料理を出そう！' : idle}</small>`);
@@ -213,6 +223,16 @@ export class Hud {
     // 候補が分かれている間は、次のキーが同じときだけ光らせる（片方だけを光らせると、もう片方を打つ人を迷わせる）
     const same = shown.every((x) => (x.matcher as FlickMatcher).strokes[0] === m.strokes[0]);
     g.pad.guide(same ? m.strokes[0] : null, g.tutorial !== null || g.shop!.difficulty.id === 'easy' || m.strokes[0] === MOD);
+  }
+
+  /** 出せる注文がないとき：いちばん急ぐ注文に足りない素材と、取りに行く先を1つだけ示す */
+  private lackText() {
+    const s = this.g.shop!;
+    const go = (id: IngredientId) => TRIPS.find((t) => t.gives.includes(id) && (!s.onlyTrip || s.onlyTrip === t.id));
+    const list = s.seats.filter((x) => x?.state === 'wait').sort((a, b) => a!.wait - b!.wait).flatMap((x) => s.canMake(x!.dish));
+    // 届くのを待っている素材は、取りに行かせない
+    const id = list.find((x) => go(x) && !s.pendingFor(x));
+    return id ? `<span class="ph">${INGREDIENT_NAME[id]}がない！</span><span class="ph"><mark>${go(id)!.kana}</mark>と打とう</span>` : '';
   }
 
   /** 打ち終えた字・次の字・残りの字。濁点などを待つ字は、金色に光らせる */
