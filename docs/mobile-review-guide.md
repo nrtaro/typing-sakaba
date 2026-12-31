@@ -16,7 +16,7 @@
   ボタンは本物のタップ。長い営業は早送り。各場面を撮影し、はみ出し・小さい字・小さいボタンも調べる。
 - `scripts/mobile/drive.mjs`：`start({width,height,base,intro})` で開き、`press('ボタンの文字')`・`kana('え')`（本物のフリック）・`type([...])`・`shot(ファイル)`・`js(式)`・`flick(x,y,dx,dy)`・`size(幅,高さ)`・`errors` を使って自分の手順を書ける。
 - `node scripts/mobile/scenes.mjs 幅 高さ 撮影先の頭 [元のURL]`：営業・怒り・行列・夜・調達4種の場面を作って撮る。
-- `node scripts/mobile/menus.mjs 幅 高さ 撮影先の頭 [元のURL]`：初回の案内・タイトル・あそびかた・営業えらび・お題を撮り、方針の窓が開いた直後の指で決まらないことも確かめる。
+- `node scripts/mobile/menus.mjs 幅 高さ 撮影先の頭 [元のURL]`：初回の案内・タイトル・遊び方・営業えらび・お題を撮り、方針の窓が開いた直後の指で決まらないことも確かめる。
 - `node scripts/mobile/perf.mjs [元のURL]`：CPUを4倍遅くした夜の満席で、1秒のコマ数を測る。
 - `node scripts/mobile/sheet.mjs 出力.png 列数 1枚の幅 画像…`：画像を1枚に並べる。
 - 早送り：`__game.step(1/60)` を繰り返す。次に打つキーは `__game.nextKey()`、打つのは `__game.press(キー)`。
