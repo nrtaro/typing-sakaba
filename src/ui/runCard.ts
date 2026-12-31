@@ -6,6 +6,8 @@ import { HASHTAG, runCardModel } from './share';
 
 export const CARD_W = 1200;
 export const CARD_H = 675;
+/** 字の縦のそろえ方。スマホ版は、ブラウザーでずれない土台の線に替える（rise は字の大きさに対する割合） */
+export const cardText: { baseline: CanvasTextBaseline; rise: number } = { baseline: 'top', rise: 0 };
 const FONT = "'DotGothic16', 'MS Gothic', monospace";
 
 /** 結果の絵を描いた canvas を返す。bg は店の絵（読み込めていれば、暗くして背景に敷く。何のゲームか一目で分かるように） */
@@ -18,9 +20,10 @@ export function paintRunCard(s: RunSummary, bg: HTMLImageElement | null = null):
   const text = (t: string, x: number, y: number, size: number, col: string, align: CanvasTextAlign = 'left', max?: number) => {
     g.font = `${size}px ${FONT}`;
     g.textAlign = align;
-    g.textBaseline = 'top';
+    g.textBaseline = cardText.baseline;
     // 長い文字は幅に収まるまで小さくする
     while (max && g.measureText(t).width > max && size > 12) { size -= 2; g.font = `${size}px ${FONT}`; }
+    y += size * cardText.rise;
     g.fillStyle = '#1a0e08';
     g.fillText(t, x + 3, y + 3);
     g.fillStyle = col;

@@ -3,6 +3,7 @@ import { DIFFICULTIES } from '../core/shopConfig';
 import { tutorialText } from './tutorial';
 import { Hud } from './hud';
 import { Icons, Sheet, esc } from './dom';
+import { pixel, type PixelName } from './pixels';
 import type { PortraitScreen } from './screen';
 import type { MobileGame } from './game';
 import { buildScreen } from './screens';
@@ -135,7 +136,7 @@ export class MobileUI {
   private showAsk() {
     const a = this.asking;
     if (!a) return false;
-    this.dialog.show('ask', [a.title], (u) => `<div class="box"><h2>${esc(a.title)}</h2><p>${esc(a.text)}</p><div class="stack">${u.btn('もどる', () => { this.g.sound.select(); this.asking = null; }, { cls: 'b main' })}${u.btn(esc(a.yes), () => { this.g.sound.select(); this.asking = null; a.act(); }, { cls: 'b danger' })}</div></div>`);
+    this.dialog.show('ask', [a.title], (u) => `<div class="box wood hang"><h2>${esc(a.title)}</h2><p>${esc(a.text)}</p><div class="stack">${u.btn('もどる', () => { this.g.sound.select(); this.asking = null; }, { cls: 'b main' })}${u.btn(esc(a.yes), () => { this.g.sound.select(); this.asking = null; a.act(); }, { cls: 'b danger' })}</div></div>`);
     return true;
   }
 
@@ -150,11 +151,27 @@ export class MobileUI {
       if (done && !DIFFICULTIES.some((d) => g.store.loadBest(d.id))) items.splice(0, 1, { text: '「やさしい」で開店する', kana: '', act: () => g.startFirst() }, { ...items[0], text: '営業をえらぶ', kana: '' });
       const note = done ? '本番は3分間。調達に出ている間も、店の時計はゆっくり進みます（最後までいて約10秒ぶん）。手が空いたら、少ない素材を先に取りに行くのがコツです。'
         : g.runUI.inRun ? `中断すると、${(g.runUI.run?.day ?? 0) + 1}日目は開店からやり直しになります。` : '';
-      this.dialog.show(done ? 'done' : 'pause', [items.map((i) => i.text), done], (u) => `<div class="box"><h2>${done ? '練習はおしまい！' : '一時停止中'}</h2>${note ? `<p>${note}</p>` : ''}<div class="stack">${items.map((it, i) => u.btn(esc(MENU_NAME[it.kana] ?? it.text), () => {
+      const run = (it: (typeof items)[number]) => () => {
         g.sound.select();
         const sure = !g.tutorial && SURE[it.kana];
         if (sure) this.ask(sure[0], sure[1], sure[2], it.act); else it.act();
-      }, { cls: i ? 'b' : 'b main' })).join('')}</div></div>`, done ? 0.6 : 0); // 練習の最後の料理を打っていた指で決まらないように待つ
+      };
+      const pic: Record<string, PixelName> = { やりなおす: 'redo', やめる: 'door', たいとる: 'door', もういちど: 'redo', れんしゅう: 'redo' };
+      this.dialog.show(done ? 'done' : 'pause', [items.map((i) => i.text), done], (u) => {
+        const [first, ...rest] = items;
+        // 音と演出は「いまどうなっているか」を札に出し、店じまいの操作とは段を分ける
+        const isSet = (i: (typeof items)[number]) => /[：:]/.test(i.text);
+        const tile = (i: (typeof items)[number]) => {
+          const [name, now] = i.text.split(/[：:]/);
+          return u.btn(`${pixel(isSet(i) ? (/おと|音/.test(name) ? 'sound' : 'spark') : pic[i.kana] ?? 'lamp')}<span>${isSet(i) ? `${name === 'おと' ? '音' : esc(name)}<strong>${esc(now)}</strong>` : esc(TILE_NAME[i.kana] ?? MENU_NAME[i.kana] ?? i.text)}</span>`, run(i), { cls: `tile${isSet(i) ? ' set-tile' : ''}` });
+        };
+        const sets = rest.filter(isSet);
+        const outs = rest.filter((i) => !isSet(i));
+        return `<div class="box wood hang rest"><h2>${done ? '練習はおしまい！' : 'ひと休み中'}</h2>
+          <div class="rest-pic">${this.icons.img('family-wife', 0)}${pixel('mug')}${this.icons.img('family-daughter', 0)}</div>${note ? `<p>${note}</p>` : ''}
+          ${u.btn(`${pixel('mug')}<span>${esc(MENU_NAME[first.kana] ?? first.text)}</span>`, run(first), { cls: 'b main big plate-btn' })}
+          ${sets.length ? `<div class="tiles">${sets.map(tile).join('')}</div>` : ''}${outs.length ? `<div class="tiles outs">${outs.map(tile).join('')}</div>` : ''}</div>`;
+      }, done ? 0.6 : 0); // 練習の最後の料理を打っていた指で決まらないように待つ
       return;
     }
     if (g.runUI.pick) { buildRunPick(this, this.dialog); return; }
@@ -168,8 +185,11 @@ const SURE: Record<string, [string, string, string] | undefined> = {
   やめる: ['営業をやめる？', 'いまの営業の売上は残りません。', 'やめてタイトルへ'],
 };
 
+/** 一時停止の札に収まる短い言い方 */
+const TILE_NAME: Record<string, string> = { やりなおす: 'やりなおす', やめる: 'タイトルへ' };
+
 /** ひらがなの打つ言葉を、ボタンの言い方にする */
 export const MENU_NAME: Record<string, string> = {
   さいかい: '営業にもどる', やりなおす: 'はじめからやりなおす', やめる: 'やめてタイトルへ', たいとる: 'タイトルへ',
-  もういちど: 'もういちど', はじめる: 'はじめる', ぽすと: 'X にポスト', らんきんぐ: 'ランキング', ふくびき: 'ふくびき',
+  もういちど: 'もういちど', はじめる: 'はじめる', ぽすと: 'X にポスト', らんきんぐ: 'ランキング', ふくびき: '福引',
 };

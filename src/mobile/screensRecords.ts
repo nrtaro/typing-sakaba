@@ -56,7 +56,7 @@ export function buildRecords({ g, sheet, icons }: MobileUI) {
     const own = (i: Item) => owns(c, r.unlocked, i.id);
     const done = seriesComplete(c, r.unlocked, s.id);
     const turn = (d: number) => tap(g, () => { v.series = (v.series + d + SERIES.length) % SERIES.length; });
-    sheet.show('records', ['stickers', v.series, items.filter(own).length], (u) => u.page('きろく', close, `${tabs(u)}
+    sheet.show('records', ['stickers', v.series, items.filter(own).length], (u) => u.page('記録', close, `${tabs(u)}
       <div class="turnpage">${u.btn('‹', turn(-1), { cls: 'step', label: '前のシリーズ' })}<b>${s.name}<small>${items.filter(own).length} / 9${done ? '　完成！' : ''}</small></b>${u.btn('›', turn(1), { cls: 'step', label: '次のシリーズ' })}</div>
       <div class="stickers" style="background-image:url(${sheetUrl(s.id, done)})">${items.map((i) => `<div class="${own(i) ? '' : 'none'}"><img src="${stickerUrl(i.id)}" alt="${own(i) ? esc(i.name) : 'まだ持っていないシール'}" loading="lazy"></div>`).join('')}</div>
       <ol class="names">${items.map((i) => `<li><span>${own(i) ? esc(i.name) : '？？？'}</span><small>${typeof i.source === 'object' ? `実績：${esc(ACHIEVEMENTS.find((a) => typeof i.source === 'object' && a.id === i.source.achievement)?.title ?? '繁盛記')}` : `ふくびき ☆${i.star}`}</small></li>`).join('')}</ol>`));
@@ -75,7 +75,7 @@ export function buildRecords({ g, sheet, icons }: MobileUI) {
       return;
     }
     const name = g.settings.rankingName;
-    sheet.show('records', ['decor', e, name, g.decorMessage], (u) => u.page('きろく', close, `${tabs(u)}
+    sheet.show('records', ['decor', e, name, g.decorMessage], (u) => u.page('記録', close, `${tabs(u)}
       <div class="panel center"><small>ランキングでの見え方</small>${plate(e.plate, name || '店主', titleOf(g.currentDecoration()))}${(e.front && !e.back) || (!e.front && e.back) ? '<p class="note">前と後ろの言葉がそろうと二つ名になります</p>' : ''}</div>
       ${DECOR_KEYS.map((key, row) => {
         const { text, col } = label(row, e[key]);
@@ -87,7 +87,7 @@ export function buildRecords({ g, sheet, icons }: MobileUI) {
   }
   const open = ACHIEVEMENTS.filter((a) => r.unlocked[a.id]).length;
   const stats = [['営業', `${r.plays.toLocaleString()}回`], ['出した料理', `${r.served.toLocaleString()}皿`], ['営業日', `${r.days.length}日`], ['連続', `${currentStreak(r.days, jstDate())}日`], ['最長の連続', `${longestStreak(r.days)}日`], ['大物の魚', `${r.bigFish}匹`], ['鉄角ジカ', `${r.deer}頭`], ['実績', `${open}/${ACHIEVEMENTS.length}`]];
-  sheet.show('records', ['ach', sel, r.read.length, open, r.plays], (u) => u.page('きろく', close, `${tabs(u)}
+  sheet.show('records', ['ach', sel, r.read.length, open, r.plays], (u) => u.page('記録', close, `${tabs(u)}
     <div class="stats four">${stats.map(([k, n]) => `<div><b>${n}</b><small>${k}</small></div>`).join('')}</div>
     <div class="achs">${ACHIEVEMENTS.map((a, i) => {
       const got = !!r.unlocked[a.id];

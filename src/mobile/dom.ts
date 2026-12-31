@@ -3,6 +3,7 @@ import type { Art } from '../ui/amber/art';
 import { sourceRect } from '../ui/amber/manifest';
 import type { ConditionId } from '../core/daily';
 import type { Screen } from '../ui/screen';
+import { RISE } from './screen';
 import { drawCondIcon } from '../ui/screens/conditions';
 
 export const esc = (s: unknown) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -31,7 +32,8 @@ export function condIcon(id: ConditionId) {
     if (!g) return '';
     const PR = (x: number, y: number, w: number, h: number, col: string, a = 1) => { g.globalAlpha = a; g.fillStyle = col; g.fillRect(x, y, w, h); };
     const panel = (x: number, y: number, w: number, h: number, fill: string, edge: string) => { PR(x, y, w, h, edge); PR(x + 4, y + 4, w - 8, h - 8, fill); };
-    drawCondIcon({ PR, panel } as unknown as Screen, null, id, 0, 0, 96);
+    const T = (t: string, x: number, y: number, size: number, col: string, align: CanvasTextAlign = 'left') => { g.globalAlpha = 1; g.fillStyle = col; g.font = `${size}px 'DotGothic16', monospace`; g.textAlign = align; g.textBaseline = 'alphabetic'; g.fillText(t, x, y + size * RISE); };
+    drawCondIcon({ PR, panel, T, TB: T } as unknown as Screen, null, id, 0, 0, 96);
     condMade.set(id, url = c.toDataURL());
   }
   return `<img class="cond-ic" src="${url}" alt="" draggable="false">`;
@@ -117,11 +119,15 @@ export class Sheet {
     const same = this.id === id;
     const body = this.el.querySelector('.body');
     const top = same ? body?.scrollTop ?? 0 : 0;
+    // 中身を作れたときだけ入れ替える（失敗しても、前の画面のボタンが生きているように）
+    const old = this.acts;
+    this.acts = [];
+    let html: string;
+    try { html = build(this); } catch (e) { this.acts = old; throw e; }
     this.sig = sig;
     this.id = id;
-    this.acts = [];
     this.el.dataset.id = id;
-    this.el.innerHTML = build(this);
+    this.el.innerHTML = html;
     this.el.classList.toggle('enter', !same);
     if (!same) {
       this.openAt = hold ? performance.now() + hold * 1000 : 0;
@@ -135,6 +141,6 @@ export class Sheet {
 
   /** 見出しと戻るボタンのある画面の形 */
   page(title: string, back: (() => void) | null, body: string, foot = '') {
-    return `<header>${back ? this.btn('‹ もどる', back, { cls: 'back' }) : '<i></i>'}<h1>${esc(title)}</h1><i></i></header><div class="body">${body}</div>${foot ? `<footer>${foot}</footer>` : ''}`;
+    return `<header>${back ? this.btn('<i>◀</i>もどる', back, { cls: 'back' }) : '<i></i>'}<h1><span>${esc(title)}</span></h1><i></i></header><div class="body">${body}</div>${foot ? `<footer>${foot}</footer>` : ''}`;
   }
 }

@@ -237,12 +237,12 @@ sup.ok { background: #1f6239; }
 /* 読み込み中と「縦に」の画面：灯りのともった板壁と、つり看板 */
 .mb { --night: radial-gradient(circle at 50% 38%, #ffb45a55, transparent 46%), repeating-linear-gradient(90deg, #0004 0 2px, transparent 2px 64px), #33200f; }
 .load { background: var(--night); }
-.front-door .logo, .sign { position: relative; padding: 16px 20px; background: #6a4220; border: 4px solid #3a2110; box-shadow: inset 0 0 0 2px #b9883f, 0 6px 0 #0006; color: #ffe9b8; }
-.front-door .logo::before, .front-door .logo::after, .sign::before, .sign::after { content: ''; position: absolute; bottom: 100%; width: 3px; height: 60px; margin-bottom: 4px; background: repeating-linear-gradient(#c89a4a 0 5px, #5a3a1c 5px 8px); }
-.front-door .logo::before, .sign::before { left: 18%; }
-.front-door .logo::after, .sign::after { right: 18%; }
-.sign { display: flex; align-items: center; gap: 18px; font-size: 18px; }
-.sign p { margin: 0; }
+.front-door .logo, .turn .sign { position: relative; padding: 16px 20px; background: #6a4220; border: 4px solid #3a2110; box-shadow: inset 0 0 0 2px #b9883f, 0 6px 0 #0006; color: #ffe9b8; }
+.front-door .logo::before, .front-door .logo::after, .turn .sign::before, .turn .sign::after { content: ''; position: absolute; bottom: 100%; width: 3px; height: 60px; margin-bottom: 4px; background: repeating-linear-gradient(#c89a4a 0 5px, #5a3a1c 5px 8px); }
+.front-door .logo::before, .turn .sign::before { left: 18%; }
+.front-door .logo::after, .turn .sign::after { right: 18%; }
+.turn .sign { display: flex; align-items: center; gap: 18px; font-size: 18px; }
+.turn .sign p { margin: 0; }
 .phone { width: 26px; height: 44px; border: 3px solid #ffe9b8; border-radius: 5px; animation: turn 2.4s ease-in-out infinite; }
   @keyframes turn { 0%, 25% { transform: rotate(-90deg); }
   60%, 100% { transform: none; }

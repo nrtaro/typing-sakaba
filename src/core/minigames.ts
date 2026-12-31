@@ -349,6 +349,9 @@ export interface Prey {
   rewardKeys?: number;
 }
 
+/** 狩りで取れる肉の数（札に書く数と、実際に取れる数を同じ計算にする） */
+export const huntMeat = (keys: number, deer: boolean, d: Difficulty) => Math.max(1, Math.round(procurementReward('hunting', keys, deer, d.id) * (d.meatMult ?? 1)));
+
 export class HuntingGame extends Minigame<Prey> {
   readonly kind = 'hunting' as const;
   prey: Prey[] = [];
@@ -419,8 +422,7 @@ export class HuntingGame extends Minigame<Prey> {
     p.hp--;
     p.flash = 0.25;
     if (p.hp <= 0) {
-      const meat = procurementReward('hunting', p.rewardKeys, p.kind === 'deer', this.difficulty.id);
-      this.add('meat', Math.max(1, Math.round(meat * (this.difficulty.meatMult ?? 1))), p.x, p.lane, p.kind === 'deer');
+      this.add('meat', huntMeat(p.rewardKeys, p.kind === 'deer', this.difficulty), p.x, p.lane, p.kind === 'deer');
       if (p.kind === 'deer') this.feats.deer++;
       this.prey = this.prey.filter((q) => q !== p);
     } else {

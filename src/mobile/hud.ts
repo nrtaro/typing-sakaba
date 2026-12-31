@@ -26,6 +26,8 @@ function cls(e: HTMLElement, name: string, on: boolean) {
 const RANK_GOAL_LEFT = 60;
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
+interface Named { text: string; kana: string }
+
 export class Hud {
   readonly bar = div('hud', 'header');
   readonly chips = div('chips');
@@ -118,7 +120,7 @@ export class Hud {
         const live = shop.input.active.some((l) => l.target.id === `trip:${t.id}`);
         const lucky = shop.luckyTrip() === t.id;
         const note = this.stockNote(t.gives);
-        put(b, `${this.icons.img(`family-${t.who}`, 0, 'face', 0.42)}<b>${t.kana}</b><span>${t.gives.map((id) => {
+        put(b, `${this.icons.img(`family-${t.who}`, 0, 'face', 0.42)}<b><s>${t.kana}</s>${t.act}</b><span>${t.gives.map((id) => {
           const n = shop.stock[id];
           return `<i class="${need.has(id) ? 'need' : n <= 2 ? 'low' : ''}">${this.icons.img('icons-dishes', ICON_INDEX[id], '', 1, INGREDIENT_NAME[id])}${n}</i>`;
         }).join('')}</span>${note ? `<u class="${note[1]}">${note[0]}</u>` : ''}${lucky ? `<em>当たり×${shop.rules.luckyMult}</em>` : ''}`);
@@ -155,7 +157,7 @@ export class Hud {
     const list = shop.seats.filter((s) => s?.state === 'wait').sort((a, b) => a!.wait - b!.wait);
     put(this.orders, `<b>注文 ${list.length}件${shop.queue.length ? `・外で${shop.queue.length}人待ち` : ''}</b>${list.map((s) => {
       const p = Math.max(0, Math.round((s!.wait / s!.maxWait) * 20) * 5);
-      return `<p class="${p <= 30 ? 'red' : ''}"><span>${s!.dish.kana}<small>${esc(s!.dish.text)}</small></span><i>${INGREDIENT_ORDER.filter((id) => s!.dish.need[id]).map((id) => `<em class="${shop.stock[id] < s!.dish.need[id]! ? 'need' : ''}">${this.icons.img('icons-dishes', ICON_INDEX[id])}×${s!.dish.need[id]}</em>`).join('')}</i><s style="width:${p}%"></s></p>`;
+      return `<p class="${p <= 30 ? 'red' : ''}"><span><small>${s!.dish.kana}</small>${esc(s!.dish.text)}</span><i>${INGREDIENT_ORDER.filter((id) => s!.dish.need[id]).map((id) => `<em class="${shop.stock[id] < s!.dish.need[id]! ? 'need' : ''}">${this.icons.img('icons-dishes', ICON_INDEX[id])}×${s!.dish.need[id]}</em>`).join('')}</i><s style="width:${p}%"></s></p>`;
     }).join('')}`);
   }
 
@@ -190,7 +192,7 @@ export class Hud {
     const next = kana[pos] ?? '';
     const base = strokesFor(next)?.[0] ?? next;
     put(this.typed, one
-      ? `<span class="${kana.length > 9 ? 'long' : ''}"><i>${kana.slice(0, pos)}</i><u${m.needsMod ? ' class="mod"' : ''}>${next}</u>${kana.slice(pos + 1)}</span>${m.needsMod ? `<small class="how">${base}→${next}</small>` : ''}`
+      ? `${this.nameOf(act[0].target.id, inTrip) ? `<em>${esc(this.nameOf(act[0].target.id, inTrip))}</em>` : ''}<span class="${kana.length > 9 ? 'long' : ''}"><i>${kana.slice(0, pos)}</i><u${m.needsMod ? ' class="mod"' : ''}>${next}</u>${kana.slice(pos + 1)}</span>${m.needsMod ? `<small class="how">${base}→${next}</small>` : ''}`
       : `<span class="multi">${act.slice(0, 3).map((x) => {
         const n = (x.matcher as FlickMatcher).kanaPos;
         const k = x.target.kana;
@@ -199,6 +201,16 @@ export class Hud {
     // 候補が分かれている間は、次のキーが同じときだけ光らせる（片方だけを光らせると、もう片方を打つ人を迷わせる）
     const same = act.every((x) => (x.matcher as FlickMatcher).strokes[0] === m.strokes[0]);
     g.pad.guide(same ? m.strokes[0] : null, g.tutorial !== null || g.shop!.difficulty.id === 'easy' || m.strokes[0] === MOD);
+  }
+
+  /** 打っている言葉の漢字の名前（読みと同じなら出さない） */
+  private nameOf(id: string, inTrip: boolean): string {
+    const g = this.g;
+    const game = inTrip ? g.trip!.game as unknown as { word?: Named | null; lot?: { word: Named }; prey?: { id: string; word: Named }[]; sprouts?: { id: string; word: Named }[] } : null;
+    const w: Named | null | undefined = game ? game.prey?.find((p) => p.id === id)?.word ?? game.sprouts?.find((s) => s.id === id)?.word ?? game.lot?.word ?? game.word
+      : id.startsWith('seat:') ? g.shop!.seats[Number(id.slice(5))]?.dish
+        : id.startsWith('trip:') ? { text: TRIPS.find((t) => `trip:${t.id}` === id)?.act ?? '', kana: '' } : null;
+    return w && w.text.replace(/！/g, '') !== w.kana ? w.text : '';
   }
 
   /** お題の札・繁盛記の目標と方針 */
@@ -211,7 +223,7 @@ export class Hud {
     const run = g.view.run;
     if (run) {
       const done = shop.score >= run.goal;
-      out.push(`<div class="goal ${done ? 'done' : ''}"><s style="width:${Math.min(100, (shop.score / Math.max(1, run.goal)) * 100)}%"></s><b>${run.day + 1}日目</b>${done ? `目標突破！ +${(shop.score - run.goal).toLocaleString()}` : `<span>目標まで&nbsp;</span>あと${(run.goal - shop.score).toLocaleString()}円`}</div>`);
+      out.push(`<div class="goal ${done ? 'done' : ''}"><s style="width:${Math.min(100, (shop.score / Math.max(1, run.goal)) * 100)}%"></s><b>${run.day + 1}日目</b>${done ? `目標突破！ +${(shop.score - run.goal).toLocaleString()}` : `<span>目標まで&nbsp;</span><u>あと${(run.goal - shop.score).toLocaleString()}円</u>`}</div>`);
       if (run.owned.length) {
         out.push(`<div class="seals">${run.owned.map((o) => {
           const hot = g.view.time - (run.fired[o.id as PolicyId] ?? -10) < 0.5;
@@ -235,7 +247,7 @@ export class Hud {
       return;
     }
     if (shop.queue.length) chip(`外で${shop.queue.length}人待ち`, shop.queue.length > 1 ? 'wait red' : 'wait');
-    if (g.tutorial) chip('れんしゅう中・時計は止まっています', 'gold');
+    if (g.tutorial) chip('練習中・時計は止まっています', 'gold');
     if (r.storageCap !== null) chip(`倉庫は${r.storageCap}個まで`);
     if (r.awayWaitRate > 0) chip('調達中もお客が待つ', 'red');
     const lucky = shop.luckyTrip();

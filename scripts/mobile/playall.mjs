@@ -39,7 +39,7 @@ try {
     await fast(2.6); await sleep(700); await snap('結果1'); await sleep(2600); await snap('結果2');
     say('売上', await p.js('JSON.stringify([__game.result.score,__game.result.rank,__game.result.best])'));
     await p.press('もういちど'); await opened(); await p.press('Ⅱ').catch(async () => p.js('__game.autoPause()')); await snap('一時停止'); await p.press('営業にもどる'); await sleep(300);
-    say('再開', await p.js('__game.paused+" "+__game.mode')); await p.js('__game.autoPause()'); await sleep(200); await p.press('やめて'); await sleep(200); await p.press('やめてタイトルへ'); await sleep(200); say('やめた後', await p.mode());
+    say('再開', await p.js('__game.paused+" "+__game.mode')); await p.js('__game.autoPause()'); await sleep(200); await p.press('タイトルへ'); await sleep(200); await p.press('やめてタイトルへ'); await sleep(200); say('やめた後', await p.mode());
     await p.js('location.reload()'); await sleep(600); await p.until('window.__game&&__game.artState!=="loading"', 30000);
     say('再読み込み後のベスト', await p.js('JSON.stringify(__game.store.loadBest("normal"))?.slice(0,60)'), '保存名', await p.js('Object.keys(localStorage).join(",")'));
   } else if (mode === 'daily') {
@@ -77,7 +77,7 @@ try {
     if (mode === 'lost') { await p.press('タイトルへ').catch((e) => say(e.message.slice(0, 200))); await sleep(300); await p.press('はじめる'); await p.press('繁盛記'); await sleep(300); await p.press('ずかん'); await snap('ずかん1');
     for (const t of ['型・組', '方針', 'おまけ']) { await p.press(t); await p.js(`document.querySelector('.ach .head')?.click()`); await snap('ずかん' + t.replace('・', '')); } }
   } else if (mode === 'practice') {
-    await p.press('はじめる'); await snap('初めての営業えらび'); await p.press('れんしゅう'); await p.until('__game.mode==="play"', 9000); await sleep(800);
+    await p.press('はじめる'); await snap('初めての営業えらび'); await p.press('練習'); await p.until('__game.mode==="play"', 9000); await sleep(800);
     let last = '';
     for (let i = 0; i < 200; i++) {
       if (await p.js('__game.tutorial?.step==="trip"&&__game.tutorial.gained&&__game.trip?.phase==="game"')) { await snap('店に戻る'); await p.press('店に戻る'); await sleep(1500); continue; }
@@ -90,8 +90,8 @@ try {
     }
     await sleep(700); await p.press('「やさしい」で開店する').catch((e) => say(e.message.slice(0, 200))); await sleep(500); await snap('練習の後'); say('練習の後', await p.mode(), await p.js('__game.shop?.difficulty.id'));
   } else if (mode === 'fuku') {
-    await p.press('ふくびき'); await sleep(400); await snap('前'); await p.press('ひく'); await sleep(900); await snap('回す'); await sleep(1100); await snap('玉'); await sleep(900); await snap('はじける'); await sleep(2500); await snap('景品');
-    await p.press('こうかん'); await snap('交換'); await p.press('もどる').catch(() => {}); say(await p.js('JSON.stringify(__game.fukubiki?.last?.items)'));
+    await p.press('福引'); await sleep(400); await snap('前'); await p.press('ひく'); await sleep(900); await snap('回す'); await sleep(1100); await snap('玉'); await sleep(900); await snap('はじける'); await sleep(2500); await snap('景品');
+    await p.press('おまけ札で交換'); await snap('交換'); await p.press('もどる').catch(() => {}); say(await p.js('JSON.stringify(__game.fukubiki?.last?.items)'));
   }
 } catch (e) { say('失敗', e.message.slice(0, 400)); if (out) await p.shot(`${out}-${mode}-ERR.png`); process.exitCode = 1; }
 say('例外', p.errors.length, JSON.stringify(p.errors.slice(0, 4)));

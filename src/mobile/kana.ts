@@ -19,10 +19,25 @@ export function drawKana(sc: Screen, line: string, from: number, m: FlickMatcher
   });
 }
 
-/** 【読みの字の大きさ】画面の上で14px前後より小さくならないように、小さい画面では大きく描く */
-export function kanaSize(sc: Screen, base = 11) {
-  const css = sc.S / Math.min(3, window.devicePixelRatio || 1);
-  return Math.max(base, Math.min(base * 1.22, 14.5 / css));
+/** 言葉1つぶんの寸法。漢字を大きく、読みをその上に小さく置く（かなだけの言葉は1段で大きく） */
+export interface WordBox { text: string; kana: string; lines: string[]; k: number; t: number; h: number }
+export function wordBox(sc: Screen, text: string, kana: string, width: number, big: number, reading = 8.6): WordBox {
+  if (text.replace(/[！!]/g, '') === kana) {
+    const k = Math.min(big, width / kana.length);
+    return { text: '', kana, lines: [kana], k, t: 0, h: k + 2 };
+  }
+  const least = minSize(sc, 7);
+  const want = Math.max(least, reading);
+  const lines = width / kana.length >= least ? [kana] : splitKana(kana, Math.floor(width / least));
+  const k = fitKana(lines, want, width);
+  const t = Math.min(big, (big * width) / sc.W(text, big));
+  return { text, kana, lines, k, t, h: lines.length * (k + 1.6) + t + 1.4 };
+}
+
+/** wordBox の寸法で描く。y は読みの上端 */
+export function drawWord(sc: Screen, b: WordBox, m: FlickMatcher | undefined, cx: number, y: number, o: KanaStyle = {}) {
+  b.lines.forEach((l, n) => drawKana(sc, l, n ? b.lines[0].length : 0, m, cx, y + 0.6 + n * (b.k + 1.6), b.k, o));
+  if (b.text) sc.T(b.text, cx, y + b.lines.length * (b.k + 1.6) + 0.6, b.t, o.ink ?? '#2f1c10', 'center', o.alpha ?? 1);
 }
 
 /** いちばん長い行が、札の幅に収まる字の大きさ */

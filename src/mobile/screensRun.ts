@@ -56,14 +56,14 @@ export function buildRunPick(ui: MobileUI, target: Sheet) {
       : p.slot === 0 && run.boost ? `${run.day === 0 && run.aid > 0 ? '常連の見舞い' : 'ごほうび'}：今朝の方針は、Lvが1つおまけ` : '1つ押して選ぶ。選ぶと、すぐ効き始める';
     const cards = p.swap ? run.owned.map((o, i) => {
       const pol = policyOf(o.id);
-      return u.btn(`<b style="color:${FAMILY_COLOR[pol.family]}">${pol.name} <small>Lv${o.lv}</small></b><p>${T(descOf(o.id, o.lv))}</p><em class="bad">これを外す</em>`, tap(g, items[i].act), { cls: 'policy' });
+      return u.btn(`<i class="hanko" style="--c:${FAMILY_COLOR[pol.family]}">${POLICY_SEAL[o.id]}</i><b style="color:${FAMILY_COLOR[pol.family]}">${pol.name} <small>Lv${o.lv}</small></b><p>${T(descOf(o.id, o.lv))}</p><em class="bad">これを外す</em>`, tap(g, items[i].act), { cls: 'policy' });
     }) : p.offers.map((o, i) => {
       const pol = policyOf(o.id);
       const from = p.before[o.id] ?? 0;
       const est = o.kind === 'up' ? null : estimateFor(o.id, o.lv, run.lastSeen);
       const chosen = p.chosen?.offer === o;
       return u.btn(`<span class="tagline" style="background:${FAMILY_COLOR[pol.family]}"><i>${FAMILY_NAME[pol.family]}</i><i>${o.kind === 'up' ? `強化 Lv${from}→${o.lv}` : o.kind === 'swap' ? `入れ替え Lv${o.lv}` : `新しく Lv${o.lv}`}</i></span>
-        <b>${pol.name}<s>${'◆'.repeat(o.lv)}${'◇'.repeat(MAX_LEVEL - o.lv)}</s></b><p>${o.kind === 'up' ? rich(descDiff(o.id, from, o.lv)) : T(descOf(o.id, o.lv))}</p>${est ? `<p class="est">${T(est)}</p>` : ''}${o.link ? `<em class="${o.glow ? 'glow' : ''}">${o.glow ? '★' : ''}${T(o.link)}</em>` : ''}${chosen ? `<strong>${o.kind === 'up' ? '強化！' : 'いただき！'}</strong>` : ''}`,
+        <i class="hanko" style="--c:${FAMILY_COLOR[pol.family]}">${POLICY_SEAL[o.id]}</i><b>${pol.name}<s>${'◆'.repeat(o.lv)}${'◇'.repeat(MAX_LEVEL - o.lv)}</s></b><p>${o.kind === 'up' ? rich(descDiff(o.id, from, o.lv)) : T(descOf(o.id, o.lv))}</p>${est ? `<p class="est">${T(est)}</p>` : ''}${o.link ? `<em class="${o.glow ? 'glow' : ''}">${o.glow ? '★' : ''}${T(o.link)}</em>` : ''}${chosen ? `<strong>${o.kind === 'up' ? '強化！' : 'いただき！'}</strong>` : ''}`,
       () => { items[i]?.act(); }, { cls: `policy${chosen ? ' chosen' : p.chosen ? ' gone' : ''}`, off: !!p.chosen });
     });
     const extra = p.swap ? u.btn('やめる', tap(g, () => { r.cancelSwap(); })) : p.chosen ? '' : run.rerolls > 0 ? u.btn(`引き直す<small>今日はあと${run.rerolls}回</small>`, () => items[items.length - 1].act()) : '<small class="note">今日の引き直しは使い切り</small>';
@@ -104,7 +104,7 @@ export function buildRun(ui: MobileUI) {
       ${run ? `<div class="panel hot"><b>挑戦の途中：のれん${run.loop}枚目・${run.day + 1}日目</b><p>ここまでの売上 ${yen(runTotal(run))}${run.aid > 0 ? '・常連の見舞いつき' : ''}</p>${build(run.owned)}</div>`
         : `<div class="panel"><b>つぎの挑戦</b><div class="turnpage">${u.btn('‹', () => r.pickKey('ArrowLeft'), { cls: 'step', off: m.pick <= 1, label: '下ののれん' })}<b>のれん${m.pick}枚目<small>${m.pick === m.loop ? `初クリアのご祝儀 +${yen(firstClearGift(m.pick))}` : 'ご祝儀なし'}</small></b>${u.btn('›', () => r.pickKey('ArrowRight'), { cls: 'step', off: m.pick >= m.loop, label: '上ののれん' })}</div>
           <div class="goals">${Array.from({ length: RUN_DAYS }, (_, d) => `<span><small>${d + 1}日目</small>${goalFor(d, m.pick, 'joren').toLocaleString()}</span>`).join('')}</div>${aid ? `<p class="ok">常連の見舞い：${AIDS.slice(0, aid).map((a) => esc(a.text)).join('／')}</p>` : ''}</div>`}
-      <div class="panel"><b>あそびかた</b><ul><li>毎日の売上目標に届かないと、そこで店じまい</li><li>朝・昼・夜に「方針」を1つずつ選ぶ</li><li>同じ皿に効く方針は、倍率が掛け算で重なる（全部込みで×${MULT_CAP}まで）</li></ul></div>
+      <div class="panel"><b>遊び方</b><ul><li>毎日の売上目標に届かないと、そこで店じまい</li><li>朝・昼・夜に「方針」を1つずつ選ぶ</li><li>同じ皿に効く方針は、倍率が掛け算で重なる（全部込みで×${MULT_CAP}まで）</li></ul></div>
       ${run ? u.btn('この挑戦をやめて、さいしょから', tap(g, () => ui.ask('さいしょから始める？', `のれん${run.loop}枚目・${run.day + 1}日目までの挑戦と、集めた方針が消えます。元には戻せません。`, 'さいしょから', act('さいしょから'))), { cls: 'b small wide' }) : ''}
       ${trials.length ? `<div class="panel"><b class="bad">のれん${loop}枚目の試練</b>${trials.map((t) => `<p><b>${t.name}</b>　${T(t.text(loop))}</p>`).join('')}</div>` : ''}
       <div class="panel"><b>これまでの記録</b><dl>${[

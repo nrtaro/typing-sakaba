@@ -33,7 +33,10 @@ export class Keypad {
     back.classList.add('tall');
     clear.classList.add('tall');
     // 「ー」は料理名によく出るので、1回押すだけのキーも置く（わ行の右はじきでも打てる）
-    this.el.append(kana(0), kana(1), kana(2), back, kana(3), kana(4), kana(5), kana(6), kana(7), kana(8), clear, mod, kana(10), this.button(['ー'], 'ー'), this.pop);
+    // かなの3列を画面の中央に置き、両わきに同じ幅の列を付ける（スマホの標準のかなキーと同じ並び）
+    const crest = (side: string) => { const e = document.createElement('i'); e.className = `crest ${side}`; return e; };
+    clear.classList.add('left');
+    this.el.append(crest('left'), kana(0), kana(1), kana(2), back, kana(3), kana(4), kana(5), clear, kana(6), kana(7), kana(8), crest('right'), mod, kana(10), this.button(['ー'], 'ー'), this.pop);
     this.el.addEventListener('pointermove', (e) => this.move(e));
     this.el.addEventListener('pointerup', (e) => { this.move(e); this.commit(e.pointerId); });
     this.el.addEventListener('pointercancel', (e) => this.drop(e.pointerId));
@@ -126,7 +129,7 @@ export class Keypad {
     this.pop.textContent = ch;
     // いちばん上の段だけは横に出す（上に出すと、打ちかけの言葉と調達の札を隠す）
     const upper = b.offsetTop < 20;
-    const side = b.offsetLeft < 20 || b.offsetLeft + b.offsetWidth * 2 < this.el.offsetWidth ? 1 : -1;
+    const side = b.offsetLeft + b.offsetWidth / 2 < this.el.offsetWidth * 0.6 ? 1 : -1;
     this.pop.style.left = `${b.offsetLeft + b.offsetWidth / 2 + (upper ? side * (b.offsetWidth / 2 + 33) : 0)}px`;
     this.pop.style.top = `${b.offsetTop + (upper ? 62 : 0)}px`;
   }

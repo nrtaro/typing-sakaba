@@ -17,7 +17,7 @@ await p.close();
 p = await start({ width: +w, height: +h, base });
 shot = snapper(p);
 await shot('タイトル');
-await p.press('あそびかた'); await shot('基本');
+await p.press('遊び方'); await shot('基本');
 await p.type(['や', 'き', 'さ', '゛', 'か', 'な']); await sleep(250); await shot('できた');
 for (const t of ['調達', '営業の種類', '繁盛記']) { await p.press(t).catch((e) => console.log(t, e.message.slice(0, 120))); await shot(t); }
 await p.press('もどる'); await p.press('はじめる'); await shot('営業えらび');

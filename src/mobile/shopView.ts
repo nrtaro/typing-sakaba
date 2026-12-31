@@ -13,7 +13,7 @@ import { ShopView, URGENT, CONFETTI, FINAL_SECONDS, cardBadge } from '../ui/shop
 import { FAMILY_COLOR } from '../core/build';
 import { COUNTER, Room, ROOM_H, ROOM_Y } from './room';
 import { MW } from './screen';
-import { drawKana, fitKana, kanaSize, minSize, splitKana } from './kana';
+import { drawWord, minSize, wordBox } from './kana';
 
 const CARD_W = 77;
 const BADGE = { 1: '#dce4ee', 2: '#ffe27a', 3: '#ff9a5a' } as const;
@@ -132,16 +132,15 @@ export class MobileShopView extends ShopView {
   /** 注文札の置き場所と、中の字の大きさ */
   private cardBox(sc: Screen, shop: Shop, i: number) {
     const seat = TAVERN_SEATS[i];
-    const base = kanaSize(sc);
-    const lines = splitKana(shop.seats[i]!.dish.kana, Math.floor((CARD_W - 6) / base));
-    const kana = fitKana(lines, base, CARD_W - 5);
-    // 料理名・素材の数・印は、小さい画面でも11px相当より小さくしない
+    const { dish } = shop.seats[i]!;
+    const word = wordBox(sc, dish.text, dish.kana, CARD_W - 6, 13);
+    // 素材の数・印は、小さい画面でも11px相当より小さくしない
     const small = minSize(sc, 7);
-    const top = small + 4;
+    const top = 2.6;
     // 素材の段は、数の字が大きくなる小さい画面では、その分だけ高くする
-    const row = Math.max(13, small + 6);
-    const h = top + row + lines.length * (kana + 1);
-    return { x: seat.x - CARD_W / 2, y: seat.ty - 24 - h, w: CARD_W, h, lines, kana, small, top, row };
+    const row = Math.max(14.5, small + 7.5);
+    const h = top + row + word.h;
+    return { x: seat.x - CARD_W / 2, y: seat.ty - 24 - h, w: CARD_W, h, word, small, top, row };
   }
 
   protected override drawScene(sc: Screen, shop: Shop, t: number) {
@@ -217,7 +216,7 @@ export class MobileShopView extends ShopView {
     // 打っている間のほかの札：透かさずに地を暗くする（次の注文の読みを、先に読めるように）
     const a = dim ? 0.8 : 1;
     const box = this.cardBox(sc, shop, i);
-    const { x, w, h, lines, small, top, row, kana: KANA_SIZE } = box;
+    const { x, w, h, word, small, top, row } = box;
     const y = box.y - (live ? 1.5 : 0);
     const ids = Object.keys(g.dish.need) as IngredientId[];
     const short = ids.some((id) => shop.stock[id] < g.dish.need[id]!);
@@ -235,13 +234,11 @@ export class MobileShopView extends ShopView {
     sc.PR(x + 1, y + 1, w - 2, 1, edge, a);
     sc.PR(seat.x - 2, y + h, 4, 2, edge, a);
 
-    // 料理名と、素材の過不足
-    sc.T(g.dish.text, x + 4, y + 2.6, sc.fitSize(g.dish.text, small, w - 7, 5.5), dim ? '#4e3018' : '#6e4726', 'left');
-
-    lines.forEach((line, n) => drawKana(sc, line, n ? lines[0].length : 0, live?.matcher as unknown as FlickMatcher | undefined, seat.x, y + top + n * (KANA_SIZE + 1), KANA_SIZE, { alpha: dim ? 0.85 : 1 }));
+    // 読みと料理名
+    drawWord(sc, word, live?.matcher as unknown as FlickMatcher | undefined, seat.x, y + top, { alpha: dim ? 0.85 : 1 });
 
     // 素材：足りないものは赤い地と「×」
-    const iy = y + h - row + 0.5;
+    const iy = y + h - row + 1.5;
     const icon = Math.max(9, small);
     const cells = ids.map((ing) => icon + sc.W(`×${g.dish.need[ing]}`, small) + 1);
     const gap = Math.min(4, (w - 6 - cells.reduce((m, c) => m + c, 0)) / Math.max(1, ids.length - 1));
@@ -250,11 +247,11 @@ export class MobileShopView extends ShopView {
       const ok = shop.stock[ing] >= g.dish.need[ing]!;
       if (!ok) {
         // 赤い地は濃いまま保ち、点滅は枠だけにする（白い数字がいつでも読めるように）
-        sc.PR(ix - 1.5, iy - 1.5, cells[n] + 3, row - 3.5, '#ffb84a', a * (0.5 + 0.5 * Math.sin(this.time * 8)));
-        sc.PR(ix - 0.5, iy - 0.5, cells[n] + 1, row - 5.5, '#b0301c', a);
+        sc.PR(ix - 1.5, iy - 1.5, cells[n] + 3, row - 4.5, '#ffb84a', a * (0.5 + 0.5 * Math.sin(this.time * 8)));
+        sc.PR(ix - 0.5, iy - 0.5, cells[n] + 1, row - 6.5, '#b0301c', a);
       }
-      this.icon(sc, ing, ix, iy - 0.5 + (row - 5.5 - icon) / 2, icon, a);
-      sc.T(`×${g.dish.need[ing]}`, ix + icon, iy + (row - 6.5 - small) / 2 + 0.6, small, ok ? '#3a2414' : '#ffffff', 'left', a);
+      this.icon(sc, ing, ix, iy - 0.5 + (row - 6.5 - icon) / 2, icon, a);
+      sc.T(`×${g.dish.need[ing]}`, ix + icon, iy - 0.5 + (row - 6.5 - small) / 2, small, ok ? '#3a2414' : '#ffffff', 'left', a);
       ix += cells[n] + gap;
     });
     // 待ち時間
@@ -267,8 +264,8 @@ export class MobileShopView extends ShopView {
       const tw = sc.W(text, small) + 7;
       // 右の列では右にそろえる（左にそろえると、低い画面で女将と看板娘の顔に重なる）
       const tx = i % 3 === 2 && plain ? x + w + 1 - tw : x - 1;
-      sc.panel(tx, y - small - 1, tw, small + 3, fill, line, dim ? 0.7 : 1);
-      sc.T(text, tx + 3.5, y - small + 0.4, small, col, 'left', dim ? 0.8 : 1);
+      sc.panel(tx, y - small - 2.5, tw, small + 4, fill, line, dim ? 0.7 : 1);
+      sc.T(text, tx + 3.5, y - small - 0.5, small, col, 'left', dim ? 0.8 : 1);
     };
     if (big && shop.combo >= 2) tag(`${shop.combo}コンボ`, '#2a1b26', '#ffe27a', '#ffd25c');
     else if (urgent) tag(sc.ext.h < 225 && i < 3 ? '急ぎ！' : 'いそいで！', '#7a1810', '#ffe3dc', '#ff6a5a');
@@ -279,8 +276,8 @@ export class MobileShopView extends ShopView {
     else if (badge) tag(badge.text, '#2a1b26', BADGE[badge.tier], BADGE[badge.tier]);
     const right = (text: string, fill: string, col: string, off: number) => {
       const tw = sc.W(text, small) + 5;
-      sc.panel(x + w + 1 - tw - off, y - small - 1, tw, small + 3, fill, col, a);
-      sc.T(text, x + w + 1 - tw / 2 - off, y - small + 0.4, small, '#fff0d8', 'center', a);
+      sc.panel(x + w + 1 - tw - off, y - small - 2.5, tw, small + 4, fill, col, a);
+      sc.T(text, x + w + 1 - tw / 2 - off, y - small - 0.5, small, '#fff0d8', 'center', a);
       return off + tw + 1;
     };
     let off = 0;

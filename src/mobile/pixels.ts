@@ -1,0 +1,35 @@
+// 周辺画面のアイコン。16×16 の升目に1点ずつ置いたドット絵（酒場の道具の色に合わせる）。
+const INK: Record<string, string> = {
+  k: '#2a160a', w: '#fff6d8', p: '#f1dcae', P: '#c9a56a', y: '#ffd25c', Y: '#fff0a8', o: '#c98a16', r: '#c8402c', R: '#7f2018',
+  n: '#8a5a2c', N: '#5a3518', s: '#d5dbe0', S: '#8792a0', b: '#4f93cc', B: '#28557f', g: '#6fb45c', G: '#356b38', f: '#ff9a3c',
+};
+const ART = {
+  book: ['................', '.kkkkkk..kkkkkk.', 'kwwwwwwkkwwwwwpk', 'kwwrrrwwkwPPPwpk', 'kwrwwrwwkwwwwwpk', 'kwwwwrwwkwPPPwpk', 'kwwwrwwwkwwwwwpk', 'kwwrwwwwkwPPPwpk', 'kwwwwwwwkwwwwwpk', 'kwwrwwwwkwPPPwpk', 'kwwwwwwwkwwwwwpk', 'kpppppppkpppppPk', 'krrrrrrkkrrrrrrk', '.kkkkkk..kkkkkk.', '................', '................'],
+  trophy: ['................', '..kkkkkkkkkkkk..', '.kkyYyyyyyyokkk.', 'kykyYyyyyyyokyok', 'kykyYyyyyyyokyok', 'kykyYyyryyyokyok', '.kkyYyrrryyokkk.', '..kkyYyryyyokk..', '...kyYyyyyok....', '....kyyyyok.....', '.....kyyok......', '......kyk.......', '.....kyyok......', '...kkkkkkkkk....', '...knnnnnnNk....', '...kkkkkkkkk....'],
+  ledger: ['................', '..kkkkkkkkkkkk..', '.krRrrrrrrrrrrk.', '.krRrwwwwwwrrrk.', '.krRrwkkkkwrrrk.', '.krRrwwwwwwrrrk.', '.krRrwkkkkwrrrk.', '.krRrwwwwwwrrrk.', '.krRrrrryrrrrrk.', '.krRrrryyyrrrrk.', '.krRryyyyyyyrrk.', '.krRrryyyyyrrrk.', '.krRrryyryyrrrk.', '.kPpppppppppppk.', '.kkkkkkkkkkkkkk.', '................'],
+  gear: ['......kkkk......', '..kk.kssSk.kk...', '.kssksssSkssSk..', '.kssssssssssSk..', '..kssssssssSk...', '.kkssskkkssSkk..', 'ksssskyoksssSSk.', 'ksssskyoksssSSk.', 'kSSsskkkkssSSSk.', '.kkssssssssSkk..', '..kssssssssSk...', '.kssssssssssSk..', '.kSSkssSSkSSSk..', '..kk.kSSSk.kk...', '......kkk.......', '................'],
+  keys: ['................', '................', '................', 'kkkkkkkkkkkkkkkk', 'kPPPPPPPPPPPPPPk', 'kPwwPwwPwwPwwPPk', 'kPwwPwwPwwPwwPPk', 'kPPPPPPPPPPPPPPk', 'kPPwwPwwPwwPwwPk', 'kPPwwPwwPwwPwwPk', 'kPPPPPPPPPPPPPPk', 'kPwPwwwwwwwwPwPk', 'kPPPPPPPPPPPPPPk', 'kkkkkkkkkkkkkkkk', '................', '................'],
+  sound: ['................', '.......kk...y...', '......kpk....y..', '.....kppk.y...y.', '....kpppk..y..y.', '.kkkppppk...y.y.', 'kPPkppppk.y.y.y.', 'kPPkppppk.y.y.y.', 'kPPkppppk.y.y.y.', 'kPPkppppk.y.y.y.', '.kkkppppk...y.y.', '....kpppk..y..y.', '.....kppk.y...y.', '......kpk....y..', '.......kk...y...', '................'],
+  spark: ['.......y........', '.......y........', '......yYy.......', '......yYy....w..', '.....yYYYy..www.', '...yyYwwwYyy.w..', 'yyyYYwwwwwYYyyy.', '...yyYwwwYyy....', '.....yYYYy......', '......yYy...f...', '......yYy...f...', '..w....y..ffwff.', '.www...y....f...', '..w.........f...', '................', '................'],
+  redo: ['................', '....kkkkkkk..kk.', '..kkyyyyyyykkyk.', '.kyyykkkkkyyyyk.', '.kyyk....kyyyyk.', 'kyyk....kyyyyyk.', 'kyyk....kkkkkkk.', 'kyyk............', 'kyyk........kk..', 'kyyk.......kyyk.', 'kyyk.......kyyk.', '.kyyk.....kyyk..', '.kyyykkkkkyyyk..', '..kkyyyyyyykk...', '....kkkkkkk.....', '................'],
+  door: ['.kkkkkkkkkk.....', '.kNNNNNNNNk.....', '.kNnnnnnnNk.....', '.kNnkkkknNk..k..', '.kNnkbbknNk..kk.', '.kNnkbbknNkkkkyk', '.kNnkkkknNkyyyyk', '.kNnnnnnnNkyyyyk', '.kNnnnnynNkkkkyk', '.kNnnnnnnNk..kk.', '.kNnkkkknNk..k..', '.kNnknnknNk.....', '.kNnkkkknNk.....', '.kNnnnnnnNk.....', '.kkkkkkkkkk.....', '................'],
+  mug: ['................', '..kwwkkwwwk.....', '.kwwwwwwwwwk....', '.kwwwwwwwwwkkk..', '.kPwwpwwpwPkyok.', '.kyyyyyyyyok.kk.', '.kyYyyYyyyok.kk.', '.kyYyyYyyyok.kk.', '.kyYyyYyyyok.kk.', '.kyYyyYyyyokyok.', '.kyYyyYyyyokkk..', '.kyyyyyyyyok....', '.kPPPPPPPPPk....', '..kkkkkkkkk.....', '................', '................'],
+  lamp: ['......kkkk......', '.....kokkok.....', '....kkkkkkkk....', '...kooooooook...', '....kkkkkkkk....', '...kyYYwwYyok...', '...kyYwffwYok...', '...kyYwffwYok...', '...kyYwrfwYok...', '...kyYYwwYyok...', '....kkkkkkkk....', '...kooooooook...', '....kkkkkkkk....', '......kook......', '.......kk.......', '................'],
+  coin: ['................', '.....kkkkkk.....', '...kkyyyyyykk...', '..kyyYYYyyyyok..', '..kyYyyyyyyyok..', '.kyYyyookkyyyok.', '.kyYyyoYykyyyok.', '.kyYyyoYykyyyok.', '.kyYyyoYykyyyok.', '.kyYyyoYykyyyok.', '.kyyyyokkkyyyok.', '..kyyyyyyyyyok..', '..kyyyyyyyyook..', '...kkooooookk...', '.....kkkkkk.....', '................'],
+} as const;
+export type PixelName = keyof typeof ART;
+
+/** 横に続く同じ色は1本にまとめて、軽い SVG にする */
+export function pixel(name: PixelName, cls = '') {
+  const bits = ART[name].flatMap((row, y) => {
+    const out: string[] = [];
+    for (let x = 0; x < row.length;) {
+      let e = x + 1;
+      while (e < row.length && row[e] === row[x]) e++;
+      if (INK[row[x]]) out.push(`<rect x="${x}" y="${y}" width="${e - x}" height="1" fill="${INK[row[x]]}"/>`);
+      x = e;
+    }
+    return out;
+  });
+  return `<svg class="px ${cls}" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">${bits.join('')}</svg>`;
+}

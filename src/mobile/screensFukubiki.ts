@@ -37,7 +37,7 @@ export function buildFukubiki({ g, sheet }: MobileUI) {
       return `<div class="prize s${it.star}" style="background-image:url(${fukubikiUrl(`card-${it.star}`)})"><i style="color:${STAR_COLOR[it.star]}">${stars(it.star)}</i>
         <small>${kind(it)}</small>${art}<b>${esc(it.name)}</b>${it.kind === 'sound' ? u.btn('♪ 音を試す', () => { g.previewPulledSound(); }, { cls: 'b small' }) : ''}<em>${got.isNew ? 'NEW!' : `かぶり → おまけ札+${got.tickets}`}</em></div>`;
     }).join('') : '';
-    return u.page('ふくびき', tap(g, () => { g.mode = 'title'; }), `${purse}
+    return u.page('福引', tap(g, () => { g.mode = 'title'; }), `${purse}
       <div class="stage-f ${step} star${star}" style="background-image:url(${fukubikiUrl('bg')})">
         <img class="girl" src="${fukubikiUrl('girl-0')}" alt=""><img class="drum" src="${fukubikiUrl('drum-0')}" alt="">
         ${last && ['roll', 'rise', 'burst'].includes(step) ? `<img class="ball" src="${fukubikiUrl(`ball-${star}`)}" alt="">` : ''}
@@ -46,7 +46,7 @@ export function buildFukubiki({ g, sheet }: MobileUI) {
       </div>
       ${f.message ? `<p class="lead warn">${esc(f.message)}</p>` : ''}
       <p class="note">${last ? '' : '売上を貯めて、ガラガラを回そう。'}かぶった飾りは「おまけ札」になり、好きな飾りと交換できます。遊んで貯めたお金だけで引けます</p>`,
-    run ? u.btn('とばす', () => { f.anim = FUKUBIKI_ANIM; }) : `${u.btn('こうかん', tap(g, () => { f.exchange = { sel: 0 }; f.message = ''; }))}${u.btn(c.freeUsed ? `ひく<small>${PULL_PRICE.toLocaleString()}円</small>` : 'ひく<small>最初の1回は無料！</small>', () => g.pullOnce(), { cls: 'b main big' })}`);
+    run ? u.btn('とばす', () => { f.anim = FUKUBIKI_ANIM; }) : `${u.btn('おまけ札で交換', tap(g, () => { f.exchange = { sel: 0 }; f.message = ''; }))}${u.btn(c.freeUsed ? `ひく<small>${PULL_PRICE.toLocaleString()}円</small>` : 'ひく<small>最初の1回は無料！</small>', () => g.pullOnce(), { cls: 'b main big' })}`);
   });
   const img = sheet.el.querySelector<HTMLImageElement>('.drum');
   const girl = sheet.el.querySelector<HTMLImageElement>('.girl');
