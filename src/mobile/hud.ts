@@ -194,7 +194,7 @@ export class Hud {
       ? `${this.nameOf(top.target.id, inTrip) ? `<em>${esc(this.nameOf(top.target.id, inTrip))}</em>` : ''}<span class="${kana.length > 9 ? 'long' : ''}">${this.word(kana, m)}</span>`
       : `<span class="multi">${shown.slice(0, 3).map((x) => `<b>${this.word(x.target.kana, x.matcher as FlickMatcher)}</b>`).join('')}</span>`);
     // 候補が分かれている間は、次のキーが同じときだけ光らせる（片方だけを光らせると、もう片方を打つ人を迷わせる）
-    const same = act.every((x) => (x.matcher as FlickMatcher).strokes[0] === m.strokes[0]);
+    const same = shown.every((x) => (x.matcher as FlickMatcher).strokes[0] === m.strokes[0]);
     g.pad.guide(same ? m.strokes[0] : null, g.tutorial !== null || g.shop!.difficulty.id === 'easy' || m.strokes[0] === MOD);
   }
 

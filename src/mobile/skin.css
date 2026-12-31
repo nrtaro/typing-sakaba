@@ -356,3 +356,10 @@ u.mod { position: relative; background: #ffcf3a !important; color: #5a1408 !impo
 @media (max-width: 340px) { .tile.set-tile .px { width: 30px; height: 30px; } .trip b s { font-size: 13px; line-height: 15px; } .trip b { font-size: 12px; } }
 @media (min-width: 700px) and (min-height: 700px) { .pad .key:not(.cmd, .mod) b { font-size: 38px; } .trip b s { font-size: 18px; line-height: 21px; } .trip b { font-size: 17px; } }
 .key.del b { writing-mode: horizontal-tb; font-size: 24px; }
+/* 案内中のキー：向きの字を大きく出すので、中央の字は少し小さくして重ねない */
+.pad:not(.aid) .key.hint:not(.held, .cmd, .mod)[data-dir='1'] b { padding-left: 24px; }
+.pad:not(.aid) .key.hint:not(.held, .cmd, .mod)[data-dir='3'] b { padding-right: 24px; }
+.pad:not(.aid) .key.hint:not(.held, .cmd, .mod)[data-dir='2'] b { font-size: 20px; margin-top: 16px; }
+.pad:not(.aid) .key.hint:not(.held, .cmd, .mod)[data-dir='4'] b { font-size: 20px; margin-top: -20px; }
+.pad:not(.aid) .key.hint:not(.held) s { line-height: 18px; padding-block: 0; }
+.pad:not(.aid) .key.hint:not(.held)[data-dir="4"] .d4 { bottom: 5px; }
