@@ -269,7 +269,7 @@ export const RANKS = [
 ];
 
 /** その難易度で、このランクに届く売上 */
-const rankMin = (r: { name: string; min: number }, diff: Difficulty) => diff.rankMins?.[r.name] ?? r.min * diff.rankMult;
+export const rankMin = (r: { name: string; min: number }, diff: Difficulty) => diff.rankMins?.[r.name] ?? r.min * diff.rankMult;
 
 export function rankFor(score: number, diff: Difficulty = DIFFICULTIES[1]) {
   return RANKS.find((r) => score >= rankMin(r, diff)) ?? RANKS[RANKS.length - 1];

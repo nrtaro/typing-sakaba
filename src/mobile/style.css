@@ -27,6 +27,7 @@
 .hud .yen:has(em) { transform: translateY(-5px); }
 .hud .yen .ahead { color: #9be8a4; }
 .hud .yen .behind { color: #ffb0a0; }
+.hud .yen .goal-rank { color: #ffe9c0; }
 .hud .combo { min-width: 72px; text-align: right; font-size: 11px; line-height: 1.1; }
 .hud .combo b { font-size: 19px; font-weight: normal; margin-right: 2px; }
 .hud .combo em { color: #ffb84a; font-size: 13px; margin-left: 3px; }
@@ -87,7 +88,7 @@
 .trip.need { background: #5c2f1c; animation: need 1.2s infinite; }
 .trip.live { background: #7a5a1c; border-color: #ffe27a; }
 .trip.dim { opacity: .5; animation: none; }
-.trip em { position: absolute; right: -2px; top: -8px; padding: 0 4px; font-size: 11px; background: #ffe27a; color: #3a2414; border-radius: 3px; }
+.trip em { position: absolute; right: -2px; top: -14px; z-index: 1; padding: 0 4px; font-size: 11px; background: #ffe27a; color: #3a2414; border-radius: 3px; }
 .trip[data-plus]:not([data-plus=''])::after { content: attr(data-plus); position: absolute; left: 0; right: 0; top: -24px; background: rgba(26, 14, 9, .88); color: #a9f0a4; font-size: 16px; line-height: 22px; animation: rise .9s; }
 .trip:active { transform: translateY(2px); }
   @keyframes need { 50% { border-color: #ffe27a; box-shadow: 0 0 8px #ffb84a; }
@@ -470,6 +471,19 @@ dd { margin: 0; text-align: right; }
 }
 .mb:has(.trips.out) .chips { top: 40px; justify-content: flex-end; }
 .trip { container-type: inline-size; }
+/* 低い縦画面：お題と目標の帯は床に近い所へ出し、家族の顔を隠さない（練習と調達中は上のまま） */
+@media (max-height: 620px) and (orientation: portrait) {
+  .mb:not([data-step], :has(.trips.out)) .chips { top: auto; bottom: 3px; flex-wrap: wrap-reverse; }
+  .mb:not([data-step]) .voice { bottom: 26px; }
+}
+/* 練習のつり：左で釣る女将を隠さないように、説明を右へ寄せる */
+@media (max-height: 620px) and (orientation: portrait), (min-width: 700px) and (orientation: portrait) {
+  [data-step=trip] .coach { left: 38%; }
+}
+/* 言葉の途中で折り返さない（使えないブラウザーでは、これまでと同じ折り返し） */
+.sheet, .dialog, .coach { line-break: strict; word-break: auto-phrase; }
+:is(.sheet, .dialog) :is(p, li, h1, h2, small, em, .stamp span, .prize b), .coach p { text-wrap: pretty; }
+.prize b, .stamp span, .best { text-wrap: balance; }
 .trip b { font-size: clamp(11px, 16cqi, 14px); }
 @media (max-width: 340px) {
   .sheet > header { grid-template-columns: 66px 1fr 34px; }
@@ -603,3 +617,9 @@ html, body { overscroll-behavior: none; }
   .coach b { font-size: 18px; }
 }
 .prize .b.small { min-width: 44px; padding-inline: 2px; }
+
+/* 縦のタブレットのタイトル：記録の黒板は右へ寄せ、左のおやじを見せる */
+@media (min-width: 700px) and (orientation: portrait) {
+  .title .board { align-self: flex-end; margin-right: 24px; }
+  [data-step=trip] .coach { top: 50px; }
+}

@@ -77,6 +77,8 @@ export function buildRoom(art: Art, id: string, width: number): HTMLCanvasElemen
   g.scale(-1, 1);
   g.drawImage(rug, r(x0), r(y0 - WALL_TOP));
   g.restore();
+  // 戸枠の上の樽は、下半分が戸枠で切れて浮いて見えるので、何もない腰板で隠す
+  put(405, 79.5, 21, DOOR.top - 79, width - 28.5, 79.5);
   // 入り口は、じゅうたんより手前の壁
   put(DOOR.x, DOOR.y, 480 - DOOR.x, DOOR.h, width - (480 - DOOR.x), DOOR.top);
   // 戸口から床へ差す光。四角く切れないように、丸くぼかして重ねる（夜は外が暗いので差さない）

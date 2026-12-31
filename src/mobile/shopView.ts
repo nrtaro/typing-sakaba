@@ -5,6 +5,7 @@ import type { FlickMatcher } from '../core/flick';
 import type { IngredientId } from '../core/shopConfig';
 import { TAVERN_SEATS, TAVERN_DOOR } from '../core/tavernNavigation';
 import type { Art } from '../ui/amber/art';
+import { AMBER } from '../ui/amber/layout';
 import { comboFx } from '../ui/comboFx';
 import { C } from '../ui/palette';
 import type { Screen } from '../ui/screen';
@@ -50,8 +51,22 @@ export class MobileShopView extends ShopView {
   protected override drawFx(sc: Screen, shop: Shop) {
     const all = this.pops;
     this.pops = [];
+    const c = this.callout;
+    this.callout = null;
     super.drawFx(sc, shop);
+    this.callout = c;
     this.pops = all;
+    if (c) {
+      // 節目の掛け声（NICE! など）：棚や鍋の柄に紛れないように、暗い下地の上で弾ませる
+      const grow = c.t < 0.12 ? 0.6 + (c.t / 0.12) * 0.6 : 1.2 - Math.min(0.2, (c.t - 0.12) * 0.8);
+      const a = Math.min(1, (1.1 - c.t) * 3);
+      const size = sc.fitSize(c.text, (14 + c.level * 1.2) * grow, 146);
+      const col = c.level >= 10 ? CONFETTI[Math.floor(this.time * 12) % CONFETTI.length] : c.col;
+      const w = sc.W(c.text, size) + 12;
+      const { x, callout: y } = this.notes;
+      sc.panel(x - w / 2, y - size / 2 - 3, w, size + 6, 'rgba(26,14,9,0.86)', col, a);
+      sc.TB(c.text, x, y - size / 2, size, col, 'center', C.ink, a);
+    }
     for (const p of all) if (p.slot === 'combo' && p.count !== undefined) this.drawCombo(sc, p.x, p.y, p.t, p.count, p.col);
     for (const p of all) {
       if (p.slot === 'combo' || p.t < 0) continue;
@@ -94,12 +109,38 @@ export class MobileShopView extends ShopView {
       // ほかの客の注文札の前では、札の後ろを通す（読みを隠さない）
       const behind = shop.seats.some((s, i) => s?.state === 'wait' && Math.abs(TAVERN_SEATS[i].x - e.x) < CARD_W / 2 + 12 && e.y > TAVERN_SEATS[i].ty - 80 && e.y - 45 < TAVERN_SEATS[i].ty - 30);
       if (!behind) this.drawWalker(sc, this.art, e.look, e.x, e.y, e.distance, true);
-      const w = sc.W('プンプン！', 9) + 8;
+      // 札の後ろに隠れている間は、吹き出しの中に顔を出す（だれが怒って帰ったか分かるように）
+      const face = behind ? 17 : 0;
+      const hh = behind ? 18 : 13;
+      const w = sc.W('プンプン！', 9) + 8 + face;
       const x = Math.max(sc.ext.x0 + 2, Math.min(sc.ext.x1 - w - 2, e.x - w / 2));
-      const y = e.y - 56 + Math.sin(this.time * 18) * 0.8;
-      sc.panel(x, y, w, 13, '#fff7ea', '#c5301c');
-      sc.T('プンプン！', x + w / 2, y + 2, 9, '#b0200e', 'center');
+      let y = e.y - 56 - (hh - 13);
+      // ほかの注文札に重なるときは、その札の上へ逃がす
+      for (let i = shop.seats.length - 1; i >= 0; i--) {
+        const c = shop.seats[i]?.state === 'wait' ? this.cardBox(sc, shop, i) : null;
+        if (c && x < c.x + c.w && x + w > c.x && y < c.y + c.h && y + hh > c.y) y = c.y - hh - 1;
+      }
+      y = Math.max(sc.ext.y0 + 2, y) + Math.sin(this.time * 18) * 0.8;
+      sc.panel(x, y, w, hh, '#fff7ea', '#c5301c');
+      const { art } = this;
+      if (behind) sc.clip(x + 1, y + 1, face, hh - 2, () => super.drawWalker(sc, art, e.look, x + 1 + face / 2, y + 2 + AMBER.tavern.walker.h, 0, true, true));
+      sc.T('プンプン！', x + face + (w - face) / 2, y + (hh - 9) / 2, 9, '#b0200e', 'center');
     }
+  }
+
+  /** 注文札の置き場所と、中の字の大きさ */
+  private cardBox(sc: Screen, shop: Shop, i: number) {
+    const seat = TAVERN_SEATS[i];
+    const base = kanaSize(sc);
+    const lines = splitKana(shop.seats[i]!.dish.kana, Math.floor((CARD_W - 6) / base));
+    const kana = fitKana(lines, base, CARD_W - 5);
+    // 料理名・素材の数・印は、小さい画面でも11px相当より小さくしない
+    const small = minSize(sc, 7);
+    const top = small + 4;
+    // 素材の段は、数の字が大きくなる小さい画面では、その分だけ高くする
+    const row = Math.max(13, small + 6);
+    const h = top + row + lines.length * (kana + 1);
+    return { x: seat.x - CARD_W / 2, y: seat.ty - 24 - h, w: CARD_W, h, lines, kana, small, top, row };
   }
 
   protected override drawScene(sc: Screen, shop: Shop, t: number) {
@@ -112,6 +153,7 @@ export class MobileShopView extends ShopView {
     this.notes = low ? { x: 118, callout: top + 14, chain: top + 28, pair: top + 32 } : { x: 88, callout: top + 27, chain: top + 40, pair: top + 62 };
     this.drawAmber(sc, shop, this.art);
     this.drawRunFx(sc, shop);
+    this.drawGuideLight(sc, shop);
     this.drawOrders(sc, shop);
     this.drawFx(sc, shop);
     const left = shop.timeLeft;
@@ -171,19 +213,11 @@ export class MobileShopView extends ShopView {
     const typing = shop.input.typed.length > 0;
     const live = shop.input.active.find((l) => l.target.id === `seat:${i}`);
     const dim = typing && !live && !also;
-    const a = dim ? 0.55 : 1;
-    const base = kanaSize(sc);
-    const lines = splitKana(g.dish.kana, Math.floor((CARD_W - 6) / base));
-    const KANA_SIZE = fitKana(lines, base, CARD_W - 5);
-    const w = CARD_W;
-    // 料理名・素材の数・印は、小さい画面でも11px相当より小さくしない
-    const small = minSize(sc, 7);
-    const top = small + 4;
-    // 素材の段は、数の字が大きくなる小さい画面では、その分だけ高くする
-    const row = Math.max(13, small + 6);
-    const h = top + row + lines.length * (KANA_SIZE + 1);
-    const x = seat.x - w / 2;
-    const y = seat.ty - 24 - h - (live ? 1.5 : 0);
+    // 打っている間のほかの札：透かさずに地を暗くする（次の注文の読みを、先に読めるように）
+    const a = dim ? 0.8 : 1;
+    const box = this.cardBox(sc, shop, i);
+    const { x, w, h, lines, small, top, row, kana: KANA_SIZE } = box;
+    const y = box.y - (live ? 1.5 : 0);
     const ids = Object.keys(g.dish.need) as IngredientId[];
     const short = ids.some((id) => shop.stock[id] < g.dish.need[id]!);
     const p = g.wait / g.maxWait;
@@ -196,14 +230,14 @@ export class MobileShopView extends ShopView {
     if (urgent) sc.glow(x, y, w, h, '#ff4a3a', 0.5 + 0.4 * Math.sin(this.time * 12));
     if (badge && badge.tier >= 2) sc.glow(x, y, w, h, BADGE[badge.tier], 0.4 + 0.2 * Math.sin(this.time * 4));
     // 生成りの木札：縦画面では明るい札に濃い字の方が、屋外でも読める
-    sc.panel(x, y, w, h, live ? '#fff6d8' : short ? '#e9d3b4' : '#f4e2ba', edge, a);
+    sc.panel(x, y, w, h, live ? '#fff6d8' : dim ? '#cdb78e' : short ? '#e9d3b4' : '#f4e2ba', edge);
     sc.PR(x + 1, y + 1, w - 2, 1, edge, a);
     sc.PR(seat.x - 2, y + h, 4, 2, edge, a);
 
     // 料理名と、素材の過不足
-    sc.T(g.dish.text, x + 4, y + 2.6, sc.fitSize(g.dish.text, small, w - 7, 5.5), '#7a5230', 'left', a);
+    sc.T(g.dish.text, x + 4, y + 2.6, sc.fitSize(g.dish.text, small, w - 7, 5.5), dim ? '#4e3018' : '#6e4726', 'left');
 
-    lines.forEach((line, n) => drawKana(sc, line, n ? lines[0].length : 0, live?.matcher as unknown as FlickMatcher | undefined, seat.x, y + top + n * (KANA_SIZE + 1), KANA_SIZE, { alpha: dim ? 0.55 : 1 }));
+    lines.forEach((line, n) => drawKana(sc, line, n ? lines[0].length : 0, live?.matcher as unknown as FlickMatcher | undefined, seat.x, y + top + n * (KANA_SIZE + 1), KANA_SIZE, { alpha: dim ? 0.85 : 1 }));
 
     // 素材：足りないものは赤い地と「×」
     const iy = y + h - row + 0.5;
@@ -236,7 +270,7 @@ export class MobileShopView extends ShopView {
       sc.T(text, tx + 3.5, y - small + 0.4, small, col, 'left', dim ? 0.8 : 1);
     };
     if (big && shop.combo >= 2) tag(`${shop.combo}コンボ`, '#2a1b26', '#ffe27a', '#ffd25c');
-    else if (urgent) tag('いそいで！', '#7a1810', '#ffe3dc', '#ff6a5a');
+    else if (urgent) tag(sc.ext.h < 225 && i < 3 ? '急ぎ！' : 'いそいで！', '#7a1810', '#ffe3dc', '#ff6a5a');
     else if (g.banquet) tag('予約の宴会 2倍', '#7a4a10', '#fff0b0', '#ffe27a');
     else if (also) tag('いっしょに出る', '#1c3a4a', '#d8f4ff', FAMILY_COLOR.chain);
     else if (g.refill) tag('おかわり', '#5a3a10', '#fff0b0', C.gold2);
@@ -254,15 +288,23 @@ export class MobileShopView extends ShopView {
     if (g.extra) right('＋1品', '#3a2a10', C.gold2, off);
   }
 
+  /** いま出せる注文の席（はじめての営業の案内。素材が足りない札を指すと、打っても出せない） */
+  private guideSeat(shop: Shop) {
+    return this.guide !== 'order' || shop.input.typed ? -1 : shop.seats.findIndex((g) => g?.state === 'wait' && !shop.canMake(g.dish).length);
+  }
+
+  /** 案内の光は札の後ろに敷く（札の字を白く飛ばさない） */
+  private drawGuideLight(sc: Screen, shop: Shop) {
+    const s = TAVERN_SEATS[this.guideSeat(shop)];
+    if (s) sc.radialGlow(s.x, s.ty - 46, 54, C.gold3, 0.45 + 0.2 * Math.sin(this.time * 5));
+  }
+
   /** はじめての営業：出してほしい注文札を光らせ、下から矢印で指す（やり方の文は、キーのすぐ上の欄に出す） */
   protected override drawGuide(sc: Screen, shop: Shop) {
-    if (this.guide !== 'order' || shop.input.typed) return;
-    // いま出せる注文だけを指す（素材が足りない札を指すと、打っても出せない）
-    const i = shop.seats.findIndex((g) => g?.state === 'wait' && !shop.canMake(g.dish).length);
+    const i = this.guideSeat(shop);
     if (i < 0) return;
     const s = TAVERN_SEATS[i];
     const y = s.ty - 21 + Math.sin(this.time * 5) * 1.5;
-    sc.radialGlow(s.x, s.ty - 46, 48, C.gold3, 0.3 + 0.15 * Math.sin(this.time * 5));
     for (const side of [-1, 1]) {
       const x = s.x + side * 27;
       for (let r = 0; r < 6; r++) sc.PR(x - r - 1, y + r - 1, r * 2 + 2, 1.2, C.ink);

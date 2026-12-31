@@ -22,6 +22,8 @@ function put(e: HTMLElement, html: string) {
 function cls(e: HTMLElement, name: string, on: boolean) {
   if (e.classList.contains(name) !== on) e.classList.toggle(name, on);
 }
+/** 【次のランクを見せ始める残り時間】自己ベストとの差から切り替える（秒） */
+const RANK_GOAL_LEFT = 60;
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 export class Hud {
@@ -84,7 +86,10 @@ export class Hud {
     cls(this.time, 'beat', left <= 10 && left > 0);
     const pace = g.view.run ? null : g.view.pace;
     const st = pace === null ? 'even' : paceState(pace, g.view.paceBest);
-    put(this.yen, `${shop.score.toLocaleString()}<small>円</small>${pace !== null && st !== 'even' ? `<em class="${st}">ベスト${st === 'ahead' ? '+' : '−'}${Math.round(Math.abs(pace)).toLocaleString()}</em>` : ''}`);
+    // ベストとの差がない日と、残り60秒からは、次のランクまでの金額を出す
+    const goal = g.rankGoal;
+    const showGoal = !!goal && (pace === null || !g.view.paceBest || left <= RANK_GOAL_LEFT);
+    put(this.yen, `${shop.score.toLocaleString()}<small>円</small>${showGoal ? `<em class="goal-rank">${goal.name}まで${goal.need.toLocaleString()}円</em>` : pace !== null && st !== 'even' ? `<em class="${st}">ベスト${st === 'ahead' ? '+' : '−'}${Math.round(Math.abs(pace)).toLocaleString()}</em>` : ''}`);
     const allow = shop.comboMissAllowance;
     put(this.combo, shop.combo > 1
       ? `<b>${shop.combo}</b>コンボ${shop.multiplier > 1 ? `<em>×${shop.multiplier.toFixed(1)}</em>` : ''}<span class="life" aria-label="ミス猶予あと${shop.comboMissesLeft}回">${allow <= 6 ? Array.from({ length: allow }, (_, i) => `<i class="${i < shop.comboMissesLeft ? 'on' : ''}"></i>`).join('') : ''}</span>`

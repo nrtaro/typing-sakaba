@@ -2,7 +2,7 @@
 import { FlickMatcher, firstStroke, MOD, strokesFor } from './flick';
 // 注意：ここから run.ts や build.ts を読み込まない（席の数を入れた説明文が、切り替え前の8席で作られてしまう）
 import { RUN_TUNE, setInputStyle, type InputStyle } from './inputStyle';
-import { DIFFICULTIES, SHOP, type Difficulty, type DifficultyId } from './shopConfig';
+import { DIFFICULTIES, RANKS, SHOP, rankMin, type Difficulty, type DifficultyId } from './shopConfig';
 import { CREW_HOME } from './crew';
 import { setTavernLayout } from './tavernNavigation';
 
@@ -43,9 +43,25 @@ export const FLICK_CREW_HOME = { wife: { x: 160, y: 137 }, daughter: { x: 180, y
  */
 export const FLICK_DIFFICULTY: Record<DifficultyId, Partial<Difficulty>> = {
   easy: { everyMult: 2.1, waitMult: 1.5, preyMult: 0.4, rivalMult: 0.3, rankMult: 0.42, rankMins: { S: 5800, SS: 8500, SSS: 12500 } },
-  normal: { everyMult: 1.5, waitMult: 1.05, preyMult: 0.72, rivalMult: 0.6, hookMult: 2, sproutLifeMult: 1.6, rankMult: 0.85, rankMins: { SS: 13500, SSS: 17500 } },
-  hard: { everyMult: 1.05, waitMult: 0.78, preyMult: 0.8, rivalMult: 0.8, hookMult: 1.5, sproutLifeMult: 1.35, rankMult: 1, rankMins: { SSS: 20000 } },
+  normal: { everyMult: 1.5, waitMult: 1.05, preyMult: 0.72, rivalMult: 0.6, hookMult: 2, sproutLifeMult: 1.75, rankMult: 0.85, rankMins: { B: 4500, A: 7300, SS: 13500, SSS: 17500 } },
+  hard: { everyMult: 1.05, waitMult: 0.78, preyMult: 0.8, rivalMult: 0.8, hookMult: 1.5, sproutLifeMult: 1.5, rankMult: 1, rankMins: { SSS: 20000 } },
 };
+
+/**
+ * 【ひがわりのランク基準の倍率】お題がきつい日ほど、通常営業より低い売上で同じランクにする（書いていないお題は 1）。
+ * 2つのお題の倍率を掛ける。値は、お題ごとの平均売上÷通常営業の平均売上（docs/mobile/balance.md）から決めた
+ */
+export const DAILY_RANK_MULT: Record<DifficultyId, Record<string, number>> = {
+  easy: { delivery: 0.7, spoil: 0.75, smallStore: 0.9, busyAway: 0.95, noMiss: 0.85, spill: 0.95 },
+  normal: { delivery: 0.5, spoil: 0.68, smallStore: 0.8, busyAway: 0.85, noMiss: 0.7, spill: 0.92 },
+  hard: { delivery: 0.36, spoil: 0.6, smallStore: 0.65, busyAway: 0.75, noMiss: 0.7, spill: 0.92 },
+};
+
+/** その日のお題に合わせたランク基準を持つ難易度（100円きざみ） */
+export function dailyRanks(d: Difficulty, conds: readonly { id: string }[]): Difficulty {
+  const mult = conds.reduce((a, c) => a * (DAILY_RANK_MULT[d.id][c.id] ?? 1), 1);
+  return { ...d, rankMins: Object.fromEntries(RANKS.map((r) => [r.name, Math.round((rankMin(r, d) * mult) / 100) * 100])) };
+}
 
 /** 【繁盛記の倍率】お客の間隔・待ち時間・目標額（日ごと）。PC版が 1。遅い人が1日目で終わらないよう、はじめの2日を軽くする */
 export const FLICK_RUN = { every: 1.25, wait: 1.1, goal: [0.55, 0.7, 0.8, 0.8] };

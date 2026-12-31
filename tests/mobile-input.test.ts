@@ -2,8 +2,8 @@
 // スマホ版の入力と保存の分離。試作（trial.ts）にあった確認の代わりに、完成版の部品と実際の営業で確かめる。
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FlickMatcher, KEYS, MOD } from '../src/core/flick';
-import { withFlick } from '../src/core/flickStyle';
-import { NORMAL_RULES } from '../src/core/daily';
+import { FLICK_DIFFICULTY, dailyRanks, withFlick } from '../src/core/flickStyle';
+import { CONDITIONS, NORMAL_RULES } from '../src/core/daily';
 import { parseRecord, PlaySession } from '../src/core/session';
 import { SaveStore } from '../src/core/save';
 import { DIFFICULTIES, difficultyOf, nextRank, rankFor } from '../src/core/shopConfig';
@@ -140,6 +140,24 @@ describe('版の切り替え', () => {
     document.getElementById('legal-link')!.hidden = false;
     await new Promise((r) => setTimeout(r));
     expect(a.style.display).toBe('');
+  });
+});
+
+describe('ひがわりのランクの基準', () => {
+  it('きついお題ほど低い売上で同じランクになり、段の順は崩れない', () => {
+    withFlick(() => {
+      const d = difficultyOf('normal');
+      expect(rankFor(4400, d).name).toBe('C');
+      expect(rankFor(4400, dailyRanks(d, [{ id: 'delivery' }, { id: 'refill' }])).name).toBe('A');
+      expect(rankFor(4400, dailyRanks(d, [{ id: 'banquet' }, { id: 'hiden' }])).name).toBe('C');
+      const all = Object.keys(CONDITIONS);
+      for (const x of DIFFICULTIES) for (const a of all) for (const b of all) {
+        const m = dailyRanks(x, [{ id: a }, { id: b }]).rankMins!;
+        expect(m.C).toBe(0);
+        expect(['B', 'A', 'S', 'SS', 'SSS'].every((n, i, l) => m[n]! > (i ? m[l[i - 1]]! : 0))).toBe(true);
+      }
+      expect(d.rankMins).toEqual(FLICK_DIFFICULTY.normal.rankMins);
+    });
   });
 });
 

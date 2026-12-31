@@ -88,7 +88,7 @@ try {
       if (c) await p.kana(c); else if (await p.js('!__game.trip&&__game.playing')) await p.js(`(()=>{const s=__game.shop,b=s.seats.find(q=>q&&q.state==='wait'&&s.canMake(q.dish).length);const m={fish:'fishing',meat:'hunting',veg:'gathering',mush:'gathering',ale:'trading',spice:'trading'};__game.tapTrip(b?m[s.canMake(b.dish)[0]]:'fishing')})()`);
       await sleep(c ? 90 : 250);
     }
-    await sleep(700); await p.press('はじめる').catch((e) => say(e.message.slice(0, 200))); await sleep(500); say('練習の後', await p.mode());
+    await sleep(700); await p.press('「やさしい」で開店する').catch((e) => say(e.message.slice(0, 200))); await sleep(500); await snap('練習の後'); say('練習の後', await p.mode(), await p.js('__game.shop?.difficulty.id'));
   } else if (mode === 'fuku') {
     await p.press('ふくびき'); await sleep(400); await snap('前'); await p.press('ひく'); await sleep(900); await snap('回す'); await sleep(1100); await snap('玉'); await sleep(900); await snap('はじける'); await sleep(2500); await snap('景品');
     await p.press('こうかん'); await snap('交換'); await p.press('もどる').catch(() => {}); say(await p.js('JSON.stringify(__game.fukubiki?.last?.items)'));

@@ -91,6 +91,9 @@ export class MobileMinigameView extends MinigameView {
       const cell = GARDEN.cell(e.w);
       // 低い画面では、看板娘の頭が上の帯に隠れないように少し下げる
       this.L.gathering.daughter.y = Math.max(146, e.y0 + 22 + 46);
+      // 札は畑の真上に出るので、看板娘とかごは畑の列の間に立たせる
+      this.L.gathering.daughter.x = CX - cell / 2 - 6;
+      this.L.gathering.basket.x = CX - cell / 2 + 13;
       this.L.gathering.slots.forEach((s, i) => { s.x = CX + ((i % 3) - 1) * cell; });
     }
     if (plain) {

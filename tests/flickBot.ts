@@ -24,11 +24,13 @@ export const PLAYERS: Record<'slow' | 'mid' | 'fast' | 'expert', FlickPlayer> = 
   expert: { sps: 5, miss: 0.03, think: 0.3 },
 };
 
-export function flickPlay(seed: number, diff: DifficultyId, rules: DayRules, p: FlickPlayer, o: { prep?: Record<IngredientId, number> | null; build?: BuildMods | null; onTick?: (s: PlaySession) => void } = {}) {
+export function flickPlay(seed: number, diff: DifficultyId, rules: DayRules, p: FlickPlayer, o: { prep?: Record<IngredientId, number> | null; build?: BuildMods | null; order?: 'urgent' | 'late' | 'random'; onTick?: (s: PlaySession) => void } = {}) {
   const s = new PlaySession(seed, difficultyOf(diff), rules, o.prep ?? null, o.build ?? null);
   const rng = new Rng(seed * 31 + 7);
   let wait = p.think;
   let aim = '';
+  // 出す順：急ぐ順（既定）・余裕のある客から・でたらめ
+  const key = (g: { wait: number }) => (o.order === 'late' ? -g.wait : o.order === 'random' ? rng.next() : g.wait);
   while (!s.finished) {
     s.tick();
     s.drain();
@@ -60,7 +62,7 @@ export function flickPlay(seed: number, diff: DifficultyId, rules: DayRules, p: 
     const shop = s.shop;
     if (shop.input.active[0]) { go(rest(shop.input.active)); continue; }
     const waiting = shop.seats.map((g, i) => ({ g, i })).filter((x) => x.g?.state === 'wait');
-    const ok = waiting.filter((x) => !shop.canMake(x.g!.dish).length).sort((a, b) => a.g!.wait - b.g!.wait)[0];
+    const ok = waiting.filter((x) => !shop.canMake(x.g!.dish).length).map((x) => ({ ...x, k: key(x.g!) })).sort((a, b) => a.k - b.k)[0];
     const blocked = waiting.filter((x) => shop.canMake(x.g!.dish).length);
     // 作れる注文がないか、作れない注文が2つ以上たまったら取りに行く
     const want = ok && blocked.length < 2 ? `seat:${ok.i}` : blocked.length ? `trip:${SOURCE[shop.canMake(blocked[0].g!.dish)[0]]}` : ok ? `seat:${ok.i}` : null;

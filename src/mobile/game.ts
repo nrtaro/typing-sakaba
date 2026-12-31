@@ -1,7 +1,8 @@
 // スマホ版の進行。営業・調達・記録・モードの規則は PC版の Game をそのまま使い、
 // 画面と操作（フリックキー・タップ）だけを差し替える。
-import type { TripId } from '../core/shopConfig';
-import { FAMILY_NAME, INGREDIENT_NAME } from '../core/shopConfig';
+import type { Difficulty, TripId } from '../core/shopConfig';
+import { FAMILY_NAME, INGREDIENT_NAME, RANKS, nextRank, rankFor } from '../core/shopConfig';
+import { dailyRanks } from '../core/flickStyle';
 import { SaveStore } from '../core/save';
 import { MOD, firstStroke } from '../core/flick';
 import { GatheringGame } from '../core/minigames';
@@ -113,8 +114,49 @@ export class MobileGame extends Game {
     const d = this.session!.shop.difficulty.id;
     this.firstRecord = !(this.daily ? this.store.loadDailyBest(this.daily.date, d) : this.store.loadBest(d));
     super.finish();
+    // ひがわりは、お題のきつさに合わせた基準でランクを付ける
+    if (this.result?.daily) {
+      const r = rankFor(this.result.score, this.rankDiff!);
+      Object.assign(this.result, { rank: r.name, title: r.title });
+    }
     // 1円も売れていない日は、更新として祝わない
     if (this.result && this.result.score <= 0) this.result.best = false;
+  }
+
+  private ranksOf: { key: unknown; diff: Difficulty } | null = null;
+  /** いまの営業のランク基準（繁盛記と練習にはない） */
+  get rankDiff(): Difficulty | null {
+    const s = this.session;
+    if (!s || this.runUI.inRun || this.tutorial) return null;
+    if (this.ranksOf?.key !== s) this.ranksOf = { key: s, diff: this.daily ? dailyRanks(s.shop.difficulty, this.daily.conds) : s.shop.difficulty };
+    return this.ranksOf.diff;
+  }
+
+  /** 営業中に見せる、次のランクまでの金額 */
+  get rankGoal() {
+    const d = this.rankDiff;
+    return d ? nextRank(this.shop!.score, d) : null;
+  }
+
+  private rankSeen: { key: unknown; at: number } = { key: null, at: 0 };
+  /** ランクの基準を越えた瞬間を祝う */
+  private cheerRank() {
+    const d = this.rankDiff;
+    if (!d || !this.playing) return;
+    const rank = rankFor(this.shop!.score, d);
+    const at = RANKS.length - RANKS.indexOf(rank);
+    if (this.rankSeen.key !== this.session) this.rankSeen = { key: this.session, at };
+    if (at <= this.rankSeen.at) return;
+    this.rankSeen.at = at;
+    this.sound.sparkle();
+    this.view.say({ text: `ランク${rank.name}に届いた！`, t: 1.6, col: C.gold3 });
+  }
+
+  /** 練習のあと、そのまま「やさしい」の通常営業を始める */
+  startFirst() {
+    this.leavePlay();
+    this.pickMode('normal');
+    this.start('easy');
   }
 
   /** 調達の札を押して出発する */
@@ -143,6 +185,7 @@ export class MobileGame extends Game {
       return;
     }
     if (this.mode === 'play' && this.shop) {
+      this.cheerRank();
       if (this.trip?.phase === 'game' || this.trip?.phase === 'outro') {
         this.tripView.draw(sc, this.trip.game, this.shop, this.t, this.trip.phase === 'game');
       } else this.view.draw(sc, this.shop, this.t, false);

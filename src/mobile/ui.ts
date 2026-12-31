@@ -1,4 +1,5 @@
 // 画面全体の組み立て。営業中は「帯・店内・調達・打ちかけ・キー」、ほかは店を背景にした1枚の画面を重ねる。
+import { DIFFICULTIES } from '../core/shopConfig';
 import { tutorialText } from './tutorial';
 import { Hud } from './hud';
 import { Icons, Sheet, esc } from './dom';
@@ -119,7 +120,7 @@ export class MobileUI {
   private updateCoach() {
     const g = this.g;
     const t = g.tutorial;
-    const on = !!t && t.step !== 'done' && !g.paused;
+    const on = !!t && t.step !== 'done' && !g.paused && g.trip?.phase !== 'intro'; // 出発の知らせには重ねない
     this.coach.hidden = !on;
     if (!on) return;
     const { title, text } = tutorialText(t);
@@ -145,7 +146,9 @@ export class MobileUI {
     if (g.paused || g.tutorial?.step === 'done') {
       const done = !g.paused;
       const items = g.menuItems();
-      const note = done ? '本番は3分間。調達に出ている間も、店の時計はゆっくり進みます（最後までいて約10秒ぶん）。素材が尽きる前に取りに行くのがコツです。'
+      // はじめての人は、選ぶ画面をはさまず、そのまま「やさしい」の営業へ進める
+      if (done && !DIFFICULTIES.some((d) => g.store.loadBest(d.id))) items.splice(0, 1, { text: '「やさしい」で開店する', kana: '', act: () => g.startFirst() }, { ...items[0], text: '営業をえらぶ', kana: '' });
+      const note = done ? '本番は3分間。調達に出ている間も、店の時計はゆっくり進みます（最後までいて約10秒ぶん）。手が空いたら、少ない素材を先に取りに行くのがコツです。'
         : g.runUI.inRun ? `中断すると、${(g.runUI.run?.day ?? 0) + 1}日目は開店からやり直しになります。` : '';
       this.dialog.show(done ? 'done' : 'pause', [items.map((i) => i.text), done], (u) => `<div class="box"><h2>${done ? '練習はおしまい！' : '一時停止中'}</h2>${note ? `<p>${note}</p>` : ''}<div class="stack">${items.map((it, i) => u.btn(esc(MENU_NAME[it.kana] ?? it.text), () => {
         g.sound.select();
