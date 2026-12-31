@@ -1,60 +1,87 @@
-/* 最初のロード画面（door.ts）。--u がドット1つぶんの大きさ */
-.door { --u: 2px; --lamp: 44px; position: fixed; inset: 0; z-index: 20; display: grid; grid-template-rows: minmax(24px, 1fr) auto auto minmax(0, 3.4fr) minmax(20px, .5fr); overflow: hidden; background: #160d14; }
-.door-sky {
-  background:
-    radial-gradient(#fff6dc 0 1px, #0000 1.5px) 18px 14px / 97px 61px, radial-gradient(#ffe2a066 0 1px, #0000 1.5px) 60px 40px / 71px 83px,
-    linear-gradient(#141128, #2a1a38 60%, #4a2638);
+/* 最初のロード画面（door.ts）。--s は、本編の絵の1単位（絵の幅の1/480）の大きさ */
+.door {
+  --top: 132px; --foot: 92px; /* 【天井と、下のカウンターの高さ】 */
+  --s: max(100vw / 150, (100vh - var(--top) - var(--foot)) / 213);
+  --s: max(100vw / 150, (100dvh - var(--top) - var(--foot)) / 213);
+  position: fixed; inset: 0; z-index: 20; display: grid; grid-template-rows: var(--top) minmax(0, 1fr) var(--foot); overflow: hidden; background: #1a0f0a;
 }
-/* 軒：瓦と、ちょうちんを吊るす梁 */
-.door-eave { height: 34px; background: linear-gradient(#0000 22px, #b98048 22px 24px, #7a4a24 24px 31px, #2a140a 31px), radial-gradient(circle at 50% 0, #4a3a4a 0 8px, #2a1e2c 8px 11px, #0000 11.5px) 0 9px / 22px 13px repeat-x, repeating-linear-gradient(90deg, #35283a 0 20px, #1c1420 20px 22px); }
-.door-lamps { position: relative; z-index: 3; display: flex; justify-content: center; gap: 4px; padding-top: 11px; background: linear-gradient(#1c0f0a, #0000 14px), repeating-linear-gradient(90deg, #0004 0 2px, #0000 2px 40px), #3a2414; white-space: nowrap; }
-/* 7文字は必ず1行 */
-.door-lamps i {
-  position: relative; flex: none; box-sizing: border-box; display: grid; place-items: center; width: var(--lamp); height: calc(var(--lamp) * 1.3); border-radius: 30% / 24%; color: #8d6a58;
-  background: linear-gradient(#1c0d08 0 5px, #0000 5px calc(100% - 5px), #1c0d08 0) 50% / 56% 100% no-repeat, repeating-linear-gradient(#0000 0 6px, #0003 6px 8px), #43211c; box-shadow: inset 0 0 0 2px #1c0d08;
+.door > * { grid-column: 1; min-width: 0; }
+.door svg { display: block; flex: none; fill: currentColor; }
+/* タイトルの書体と同じ太さに見えるよう、なめらかに描く */
+.door svg { shape-rendering: geometricPrecision; }
+
+/* 店内 */
+.door-room { position: relative; grid-row: 2; overflow: hidden; background: #1c110b; }
+.door-room > *, .door-lit > * { position: absolute; }
+.door-dark, .door-full, .door-lit, .door-lit > * { inset: 0; }
+.door-dark, .door-full, .door-lit > i { background: var(--room) 0 calc(-17 * var(--s)) / calc(480 * var(--s)) auto no-repeat; }
+.door-dark { opacity: 0; filter: brightness(calc(.3 + .3 * var(--p, 0))) saturate(.85) hue-rotate(-14deg); transition: opacity .35s, filter .5s; }
+.has-room .door-dark { opacity: 1; }
+.door-lit, .door-full { opacity: 0; transition: opacity .55s ease-out; }
+.has-room .door-lit.on { opacity: 1; }
+.door-lit > b { mix-blend-mode: screen; animation: door-flame 1.7s ease-in-out infinite alternate; }
+.door-lit:nth-child(odd) > b { animation-duration: 2.3s; animation-delay: -.8s; }
+@keyframes door-flame { 0% { opacity: .65; } 35% { opacity: .95; } 60% { opacity: .75; } 100% { opacity: 1; } }
+
+/* 暖炉の火と家族（1コマ168px＝48.25単位） */
+.door-crew { position: absolute; width: calc(48.25 * var(--s)); height: calc(48.25 * var(--s)); left: calc((var(--x) - 24.1) * var(--s)); top: calc((var(--y) - 64.1) * var(--s)); background: var(--crew) 0 0 / 400% 500% no-repeat; opacity: 0; filter: brightness(calc(.5 + .5 * var(--p, 0))) saturate(calc(.8 + .2 * var(--p, 0))); transition: opacity .4s, filter .5s; }
+.has-crew.has-room .door-crew { opacity: 1; }
+.door-crew.fire, .has-crew.has-room .door-crew.fire { background-position-y: 75%; filter: none; opacity: 0; animation: door-step .67s steps(4, jump-none) infinite; }
+.has-crew.has-room.fired .door-crew.fire { opacity: 1; }
+/* 手前の席：床が広く見える縦長の画面だけに置く */
+.door-crew.seat { background-position-y: 100%; }
+@media (max-height: 700px), (orientation: landscape) { .door-crew.seat { display: none; } }
+/* おやじの腰から下は、カウンターの奥 */
+.door-crew.master { clip-path: inset(0 0 41.8% 0); }
+.door-walk { left: 0; top: 0; }
+.door-walk > .door-crew { animation: door-step .67s steps(4, jump-none) infinite; }
+.door-walk.wife > .door-crew { background-position-y: 25%; transform: scaleX(-1); }
+.door-walk.daughter > .door-crew { background-position-y: 50%; }
+.door-walk.wife { animation: door-left 7s linear -2.4s infinite; }
+.door-walk.daughter { animation: door-right 5.6s linear -1.6s infinite; }
+@keyframes door-step { from { background-position-x: 0; } to { background-position-x: 100%; } }
+@keyframes door-right { from { transform: translateX(calc(-26 * var(--s))); } to { transform: translateX(calc(100vw + 26 * var(--s))); } }
+@keyframes door-left { from { transform: translateX(calc(100vw + 26 * var(--s))); } to { transform: translateX(calc(-26 * var(--s))); } }
+
+/* 天井と看板：タイトルの看板と同じ大きさ・同じ位置 */
+.door-top { position: relative; z-index: 1; grid-row: 1; display: flex; justify-content: center; align-items: flex-start; box-sizing: border-box; padding: 26px 12px 0; background: linear-gradient(#0000 calc(100% - 12px), #1a0d06 0 calc(100% - 10px), #7a4a24 0 calc(100% - 8px), #4a2a14 0 calc(100% - 2px), #1a0d06 0), repeating-linear-gradient(#0000 0 22px, #1a0f08 22px 24px), #261710; }
+.door-sign { position: relative; box-sizing: border-box; width: min(100%, 390px); padding: 15px 14px 13px; border: 2px solid #2e1a0c; border-radius: 3px; background: linear-gradient(#d8b06a 0 0) 11px 11px / 4px 4px no-repeat, linear-gradient(#d8b06a 0 0) 11px calc(100% - 11px) / 4px 4px no-repeat, linear-gradient(#d8b06a 0 0) calc(100% - 11px) 11px / 4px 4px no-repeat, linear-gradient(#d8b06a 0 0) calc(100% - 11px) calc(100% - 11px) / 4px 4px no-repeat, repeating-linear-gradient(#0000 0 22px, #4f3117 22px 24px), #5e3b1d; box-shadow: inset 0 2px 0 #a8743f, inset 0 -2px 0 #3c220f, inset 0 0 0 5px #6b4422, inset 0 0 0 7px #c79a52, 0 6px 0 #0c060499; }
+.door-sign::before, .door-sign::after { content: ''; position: absolute; bottom: calc(100% + 2px); width: 6px; height: 40px; background: linear-gradient(#5a4128 0 0) 50% 0 / 2px 100% no-repeat, repeating-linear-gradient(#8a6a44 0 5px, #0000 5px 8px); }
+.door-sign::before { left: 14%; }
+.door-sign::after { right: 14%; }
+/* 題名は必ず1行 */
+.door-logo, .door-sub, .door-word { display: flex; justify-content: center; white-space: nowrap; }
+.door-logo { --f: clamp(27px, 10.6vw, 45px); height: calc(var(--f) * 1.1); align-items: center; color: #ffdf9a; filter: drop-shadow(0 2px 0 #8a5a24) drop-shadow(0 2px 0 #2a1206); }
+.door-logo svg { width: var(--f); height: var(--f); }
+.door-sub { margin-top: 4px; height: 19px; align-items: center; color: #f3dcb0; }
+.door-sub svg { width: 13px; height: 13px; }
+
+/* 手前のカウンター */
+.door-foot { position: relative; z-index: 1; grid-row: 3; display: grid; align-content: center; justify-items: center; gap: 11px; padding-bottom: env(safe-area-inset-bottom); background: linear-gradient(#1a0d06 0 2px, #a8743f 2px 5px, #6b4422 5px 11px, #2e1a0c 11px 13px, #0000 13px), repeating-linear-gradient(#0000 0 22px, #21130a 22px 24px), #2a1a10; }
+.door-word { margin-top: 10px; gap: 2px; color: #ffe2a6; }
+.door-word svg { width: 18px; height: 18px; }
+.door-gauge { box-sizing: border-box; width: min(72vw, 380px); height: 16px; padding: 3px; border: 2px solid #c79a52; border-radius: 3px; background: #140b07; box-shadow: 0 0 0 2px #2e1a0c, 0 3px 0 2px #0c060499; }
+.door-gauge i { display: block; height: 100%; width: calc(100% * var(--p, 0)); background: linear-gradient(#fff0b0 0 2px, #ffc24a 2px 5px, #e8801f 5px); box-shadow: 0 0 8px 1px #ff9a2e88; transition: width .4s ease-out; }
+
+/* 全部ともる → タイトルへ */
+.door.open { pointer-events: none; animation: door-out .6s ease-in forwards; }
+.door.open .door-full { opacity: 1; transition-duration: .2s; }
+@keyframes door-out { 0%, 40% { opacity: 1; } 100% { opacity: 0; } }
+
+@media (max-height: 620px) and (orientation: portrait) { .door { --top: 104px; --foot: 78px; } .door-top { padding-top: 12px; } .door-sign { padding-block: 11px 9px; } }
+@media (min-width: 600px) and (orientation: portrait) {
+  .door { --foot: 120px; --s: max(100vw / 230, (100vh - var(--top) - var(--foot)) / 213); --s: max(100vw / 230, (100dvh - var(--top) - var(--foot)) / 213); }
+  .door-word svg { width: 24px; height: 24px; }
 }
-.door-lamps i::before { content: ''; position: absolute; left: calc(50% - 1px); top: -11px; width: 3px; height: 11px; background: repeating-linear-gradient(#f0cc74 0 2px, #7a5420 2px 4px); }
-.door svg { display: block; fill: currentColor; }
-.door-lamps svg { width: calc(16 * var(--u)); height: calc(16 * var(--u)); }
-.door-lamps .lit { color: #4a1006; background: linear-gradient(#2a140a 0 5px, #0000 5px calc(100% - 5px), #2a140a 0) 50% / 56% 100% no-repeat, repeating-linear-gradient(#0000 0 6px, #7a1c0a22 6px 8px), radial-gradient(#fff0b0, #ffb648 55%, #e8601f); box-shadow: inset 0 0 0 2px #2a140a, 0 0 18px 5px #ff9a2e88; animation: door-lit .3s ease-out; }
-.door-lamps .next { animation: door-wait 1s infinite alternate; }
-@keyframes door-lit { from { transform: scale(1.14); filter: brightness(1.7); } }
-@keyframes door-wait { from { background-color: #43211c; color: #8d6a58; } to { background-color: #8a3a20; color: #ffd9a0; } }
-
-/* 店の正面 */
-.door-front { position: relative; display: grid; justify-items: center; align-items: end; min-height: 0; background: radial-gradient(ellipse at 50% 0, #ffb04866, #0000 70%) 0 0 / 100% 100%, repeating-linear-gradient(90deg, #0004 0 2px, #0000 2px 40px), #3a2414; }
-.door-front::before { content: ''; position: absolute; inset: 0; background: #160a0a; opacity: calc(.5 - .5 * var(--p, 0)); }
-.door-way { position: relative; width: min(76vw, 320px); height: calc(100% - 26px); max-height: 460px; display: grid; grid-template-columns: 1fr 1fr; box-sizing: border-box; border: 8px solid #6b3f1e; border-bottom: 0; outline: 2px solid #1c0d08; box-shadow: inset 0 0 0 2px #1c0d08; overflow: hidden; }
-.door-in { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 60%, #fff0b8, #ffb648 50%, #b8541c); }
-/* 障子の戸：灯りが増えるほど、内から明るくなる */
-.door-way b {
-  position: relative; background:
-    linear-gradient(#0000 78%, #5a3418 78% 79%, #7a4a24 79%), repeating-linear-gradient(90deg, #5a3418 0 4px, #0000 4px 33.4%), repeating-linear-gradient(#5a3418 0 4px, #0000 4px 40px),
-    linear-gradient(rgb(255 190 92 / calc(.12 + .8 * var(--p, 0))) 0 0), #6e4a34;
-  box-shadow: inset 0 0 0 5px #7a4a24, inset 0 0 0 7px #2a140a; transition: transform .38s cubic-bezier(.5, 0, .8, .6);
+/* 横向き：店内を端から端まで見せ、看板は店内に吊るす */
+@media (orientation: landscape) {
+  .door { --top: 0px; --foot: 72px; --s: max(100vw / 480, (100vh - 72px) / 213); --s: max(100vw / 480, (100dvh - 72px) / 213); }
+  .door-room { grid-row: 1 / 3; }
+  .door-top { grid-row: 1; height: max-content; padding-top: 18px; background: none; }
+  .door-sign { width: max-content; padding: 12px 22px 10px; }
+  .door-logo { --f: clamp(26px, 4.6vw, 45px); }
+  .door-foot { gap: 7px; }
+  .door-word svg { width: 16px; height: 16px; }
+  .door-gauge { height: 14px; padding: 2px; }
 }
-.door-noren { position: absolute; z-index: 1; left: 0; right: 0; top: 0; height: clamp(34px, 26%, 92px); display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; padding: 0 5px; border-top: 6px solid #c79a52; }
-.door-noren i { background: linear-gradient(90deg, #0002 0 12%, #0000 12% 82%, #0003 82%), linear-gradient(#c43f28, #8a2016); border-bottom: 3px solid #f0c06a; transform-origin: top; animation: door-sway 2.6s ease-in-out infinite alternate; }
-.door-noren i:nth-child(2) { animation-delay: -.6s; } .door-noren i:nth-child(3) { animation-delay: -1.2s; } .door-noren i:nth-child(4) { animation-delay: -1.8s; }
-@keyframes door-sway { from { transform: skewX(-1.5deg); } to { transform: skewX(1.5deg); } }
-/* 戸に掛けた札 */
-.door-tag { position: absolute; z-index: 2; left: 50%; top: 46%; width: max-content; margin-left: calc(-24 * var(--u) - 12px); padding: 8px 12px; color: #fff3cf; background: repeating-linear-gradient(#0000 0 12px, #5a341855 12px 14px), #83502a; border-radius: 2px; box-shadow: inset 0 0 0 2px #2a140a, inset 0 5px 0 -2px #b98048, 0 4px 0 #1c0e0799; }
-.door-tag::before { content: ''; position: absolute; left: 50%; top: -11px; width: 22px; height: 22px; margin-left: -11px; box-sizing: border-box; border: 2px solid #f0cc74; border-right: 0; border-bottom: 0; transform: rotate(45deg); clip-path: polygon(0 0, 100% 0, 0 100%); }
-.door-tag span { display: flex; }
-.door-tag svg { width: calc(16 * var(--u)); height: calc(16 * var(--u)); }
-.door-tag span + span { display: none; color: #ffe27a; }
-.door-floor { background: linear-gradient(#0c0709 0 3px, #0000 3px), radial-gradient(ellipse at 50% 0, rgb(255 176 72 / calc(.5 * var(--p, 0))), #0000 60%), repeating-linear-gradient(90deg, #0d090c 0 2px, #0000 2px 58px), linear-gradient(#3b3036, #241c22); }
-
-.door.open { pointer-events: none; animation: door-out .52s ease-in forwards; }
-@keyframes door-out { 0%, 45% { opacity: 1; transform: none; } 100% { opacity: 0; transform: scale(1.18); } }
-.door { transform-origin: 50% 68%; }
-.door.open .door-way b:nth-of-type(1) { transform: translateX(-88%); }
-.door.open .door-way b:nth-of-type(2) { transform: translateX(88%); }
-.door.open .door-tag span { display: none; }
-.door.open .door-tag span + span { display: flex; }
-
-@media (max-width: 349px) { .door { --lamp: 40px; } .door-lamps { gap: 3px; } }
-@media (min-width: 420px) { .door { --lamp: 50px; } }
-@media (min-width: 700px) and (min-height: 600px) { .door { --u: 4px; --lamp: 88px; } .door-lamps { gap: 10px; } .door-way { width: 460px; max-height: 620px; } }
-@media (orientation: landscape) and (max-height: 500px) { .door { grid-template-rows: minmax(0, .3fr) auto auto minmax(0, 3.4fr) 22px; } .door-way { height: calc(100% - 14px); } }
-@media (prefers-reduced-motion: reduce) { .door * { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .door-walk, .door-crew, .door-lit > b { animation-play-state: paused !important; } }
