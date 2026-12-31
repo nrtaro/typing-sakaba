@@ -1,6 +1,6 @@
 # スマホ版の進み具合（再開用）
 
-作業場所：`typing-sakaba-mobile`（ブランチ `mobile-flick`）。push・main統合・公開・本番DBの変更はしない。
+作業場所：`typing-sakaba-mobile`（ブランチ `mobile-flick`）。2027-01-01 にユーザーの承認で、本番の表の追加・main への統合・公開をした。次の公開も、そのつど承認を得る。
 文書：[PC版の一覧](mobile/pc-inventory.md)・[設計書](mobile/design.md)・[計画](mobile/plan.md)・[採点表](mobile/scorecard.md)・[バランス](mobile/balance.md)・[ランキング](mobile/ranking.md)・[採点者の手引き](mobile-review-guide.md)
 
 ## 状態：未完成（採点と修正の繰り返し中）

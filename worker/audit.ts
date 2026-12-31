@@ -33,8 +33,8 @@ export type AuditResult = { id: number; name: string; score: number; status: 'ok
  * 公開のあとに届く古い版の送信は、送信の受け付け（validation.ts の ruleset）ではじいている
  */
 export const RULESET_SINCE: number | null = 1796125035;
-/** スマホ版の今のルールの版（FLICK_RULESET）を公開した時刻。公開前なので null */
-export const FLICK_RULESET_SINCE: number | null = null;
+/** スマホ版の今のルールの版（FLICK_RULESET）を公開した時刻（2027-01-01） */
+export const FLICK_RULESET_SINCE: number | null = 1798734671;
 
 function readPrep(text: string | null): Record<IngredientId, number> | null | undefined {
   if (text === null) return null;
