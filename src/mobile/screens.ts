@@ -51,13 +51,16 @@ export const tap = (g: G, f: () => void) => () => { g.sound.select(); f(); };
 
 // ---------- はじめの案内 ----------
 
+/** 改行の位置を決めた文。「/」で必ず改行し、狭いときは「|」の所だけで折り返す（文節での自動改行を使えない端末でも、言葉の途中で切れない） */
+const phrases = (t: string) => t.split('/').map((l) => `<p>${l.split('|').map((w) => `<span class="ph">${w}</span>`).join('')}</p>`).join('');
+
 function intro({ g, sheet, icons }: MobileUI) {
   const s = g.intro;
   if (!s) return;
   const say = [
-    ['いらっしゃいませ！', 'ここは、文字を打って切り盛りする酒場です。まずはお返事を！'],
-    ['お客さんが来ました！', '注文の札の読みを打つと、料理を出せます。'],
-    ['その調子！', '足りない素材は、家族が取りに行きます。'],
+    ['いらっしゃいませ！', 'ここは、|文字を打って|切り盛りする|酒場です。/まずは|お返事を！'],
+    ['お客さんが来ました！', '注文の札の|読みを打つと、|料理を|出せます。'],
+    ['その調子！', '足りない素材は、|家族が|取りに行きます。'],
   ][s.step];
   const item = g.menuItems()[0];
   const word = ['はい', 'えーる', 'はじめる'][s.step];
@@ -65,7 +68,7 @@ function intro({ g, sheet, icons }: MobileUI) {
   sheet.show(`intro${s.step}`, [g.menu.typed, !!item, tryMissed(g)], (u) => `
     <div class="intro">
       <div class="top"><span class="steps" aria-label="${total}段のうち${s.step + 1}段め">${Array.from({ length: total }, (_, i) => `<i class="${i <= s.step ? 'on' : ''}"></i>`).join('')}${s.step + 1}/${total}</span>${u.btn('とばす ›', tap(g, () => finishIntro(g)), { cls: 'skip' })}</div>
-      <div class="talk">${icons.img('family-daughter', 0, 'who')}<div class="say"><b>${say[0]}</b><p>${say[1]}</p></div></div>
+      <div class="talk">${icons.img('family-daughter', 0, 'who')}<div class="say"><b>${say[0]}</b>${phrases(say[1])}</div></div>
       ${tryBox(g, item ? word : null, s.step === 1 ? '注文が入った！' : '打ってみよう', s.step === 1 ? 'エールを出した！' : '♪ そのとおり！')}
       ${s.step === 1 ? introGuest(g, icons, !item) : ''}
     </div>`);

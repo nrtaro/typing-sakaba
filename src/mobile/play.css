@@ -170,3 +170,5 @@
 @keyframes ember { from { opacity: .25; } to { opacity: .8; } }
 /* 濁点・半濁点は字の枠の左上に寄るので、キーの中央へ戻す */
 .pad .key.mod.call .dm { display: inline-block; transform: translate(.3em, .28em); }
+
+.ph { display: inline-block; }

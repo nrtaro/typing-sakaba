@@ -7,5 +7,7 @@ import { useFlick } from './core/flickStyle';
 if (inputMode(location.search, isTouchOnly(), savedInput()) === 'flick') {
   // 本体を読み込む前に切り替える。本番ビルドでは部品の実行順が変わるため、読み込みの順番に頼らない
   useFlick();
-  void import('./mobile/main').then((m) => m.startMobile());
+  // ロード画面だけは、本体より先に読んで出す
+  void import('./mobile/door').then((m) => m.showDoor()).catch(() => undefined).then(() => import('./mobile/main')).then((m) => m.startMobile());
+  void import('./mobile/main');
 } else void import('./desktop');

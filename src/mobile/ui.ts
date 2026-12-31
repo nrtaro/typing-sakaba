@@ -1,6 +1,7 @@
 // 画面全体の組み立て。営業中は「帯・店内・調達・打ちかけ・キー」、ほかは店を背景にした1枚の画面を重ねる。
 import { DIFFICULTIES } from '../core/shopConfig';
 import { tutorialText } from './tutorial';
+import { doorProgress, openDoor } from './door';
 import { Hud } from './hud';
 import { Icons, Sheet, esc } from './dom';
 import { pixel, type PixelName } from './pixels';
@@ -93,10 +94,10 @@ export class MobileUI {
       g.pad.guide(null);
     }
     if (loading) {
-      const p = Math.round(g.artProgress * 100);
-      this.sheet.show('load', p, () => `<div class="body load front-door"><h1 class="logo">タイピング酒場</h1><p>お店の準備中… ${p}%</p><div class="gauge"><i style="width:${p}%"></i></div></div>`);
+      doorProgress(g.artProgress);
       return;
     }
+    openDoor();
     if (play) {
       (g.sc as PortraitScreen).setUnder(0);
       this.sheet.hide();
