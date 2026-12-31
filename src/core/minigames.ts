@@ -419,7 +419,8 @@ export class HuntingGame extends Minigame<Prey> {
     p.hp--;
     p.flash = 0.25;
     if (p.hp <= 0) {
-      this.add('meat', procurementReward('hunting', p.rewardKeys, p.kind === 'deer', this.difficulty.id), p.x, p.lane, p.kind === 'deer');
+      const meat = procurementReward('hunting', p.rewardKeys, p.kind === 'deer', this.difficulty.id);
+      this.add('meat', Math.max(1, Math.round(meat * (this.difficulty.meatMult ?? 1))), p.x, p.lane, p.kind === 'deer');
       if (p.kind === 'deer') this.feats.deer++;
       this.prey = this.prey.filter((q) => q !== p);
     } else {

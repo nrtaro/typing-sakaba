@@ -246,6 +246,12 @@ export interface Difficulty {
   rankMult: number;
   /** ランクの基準額（円）をこの難易度だけ直接決めるとき（スマホ版で使う。無ければ 基準×rankMult） */
   rankMins?: Partial<Record<string, number>>;
+  /** 夜の待ち時間に、さらに掛ける倍率（スマホ版で使う。無ければ 1） */
+  nightWaitMult?: number;
+  /** 朝、手すきで呼ぶ客の間隔に、さらに掛ける倍率（スマホ版で使う。無ければ 1） */
+  morningCallMult?: number;
+  /** 狩りで取れる肉の数の倍率（スマホ版で使う。無ければ 1） */
+  meatMult?: number;
 }
 
 export const DIFFICULTIES: Difficulty[] = [

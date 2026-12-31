@@ -33,7 +33,7 @@ export class MobileUI {
     this.coach.className = 'coach';
     this.coach.hidden = true;
     this.turn.className = 'turn';
-    this.turn.innerHTML = '<p>画面を縦にすると遊べます</p>';
+    this.turn.innerHTML = '<div class="sign"><i class="phone"></i><p>画面を縦にすると遊べます</p></div>';
     stage.append(this.hud.chips, this.hud.voice, this.coach);
     root.prepend(this.hud.bar);
     root.append(this.hud.orders, this.hud.trips, this.hud.typed, g.pad.el, this.sheet.el, this.dialog.el, this.turn);
@@ -93,7 +93,7 @@ export class MobileUI {
     }
     if (loading) {
       const p = Math.round(g.artProgress * 100);
-      this.sheet.show('load', p, () => `<div class="body load"><h1 class="logo">タイピング酒場</h1><p>お店の準備中… ${p}%</p><div class="gauge"><i style="width:${p}%"></i></div></div>`);
+      this.sheet.show('load', p, () => `<div class="body load front-door"><h1 class="logo">タイピング酒場</h1><p>お店の準備中… ${p}%</p><div class="gauge"><i style="width:${p}%"></i></div></div>`);
       return;
     }
     if (play) {

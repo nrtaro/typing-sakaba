@@ -41,6 +41,7 @@ export function buildFukubiki({ g, sheet }: MobileUI) {
       <div class="stage-f ${step} star${star}" style="background-image:url(${fukubikiUrl('bg')})">
         <img class="girl" src="${fukubikiUrl('girl-0')}" alt=""><img class="drum" src="${fukubikiUrl('drum-0')}" alt="">
         ${last && ['roll', 'rise', 'burst'].includes(step) ? `<img class="ball" src="${fukubikiUrl(`ball-${star}`)}" alt="">` : ''}
+        ${step === 'burst' || (step === 'cards' && run) ? `<i class="flash${g.settings.fxLevel === 0 ? ' calm' : ''}" style="--star:${STAR_COLOR[star]}"></i>` : ''}
         ${step === 'cards' ? `<div class="prizes">${prizes}</div>` : ''}
       </div>
       ${f.message ? `<p class="lead warn">${esc(f.message)}</p>` : ''}

@@ -1,5 +1,5 @@
 // あそびかた：試し打ち・調達のしかた・営業の種類・繁盛記
-import { FAMILY_NAME, INGREDIENT_NAME, TRIPS } from '../core/shopConfig';
+import { DIFFICULTIES, FAMILY_NAME, INGREDIENT_NAME, RANKS, TRIPS, rankMin } from '../core/shopConfig';
 import { dailyConditions, jstDate } from '../core/daily';
 import { RUN_DAYS, RUN_NAME } from '../core/run';
 import type { FlickMatcher } from '../core/flick';
@@ -72,6 +72,7 @@ export function buildHelp(ui: MobileUI) {
         + '<p class="note">調達に出ている間、店の時計はゆっくり進み、最後までいて約10秒ぶんです。</p><p class="note">長い言葉ほど多く取れます。「店に戻る」でいつでも切り上げられます</p>';
     } else if (page === 2) {
       body = `<div class="panel"><b>通常営業</b><ul><li>3分間で、売上の自己ベストに挑戦</li><li>お客の来かたは、遊ぶたびに変わる</li><li>売上でランクが決まる（C・B・A・S・SS・SSS）</li><li>手が空いたら、少ない素材を先に取りに行くと伸びる</li><li>自己ベストは難易度ごとに残る</li></ul></div>
+        <div class="panel"><b>ランクに届く売上（通常営業）</b><table class="ranks"><tr><th></th>${DIFFICULTIES.map((d) => `<th>${d.name}</th>`).join('')}</tr>${RANKS.filter((r) => r.name !== 'C').reverse().map((r) => `<tr><th>${r.name}</th>${DIFFICULTIES.map((d) => `<td>${rankMin(r, d).toLocaleString()}</td>`).join('')}</tr>`).join('')}</table></div>
         <div class="panel"><b>ひがわり営業</b><ul><li>毎日変わる「お題」つきの営業</li><li>お題は毎日0時（日本時間）に変わる</li><li>難易度でお題の強さが変わり、ランクの基準もお題に合わせて変わる</li><li>何度でも挑戦でき、いちばん良い記録が残る</li></ul></div>
         <h3>今日のお題</h3>${dailyConditions(jstDate()).map((c) => condCard(c, g.settings.difficulty, jstDate())).join('')}`;
     } else {

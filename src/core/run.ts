@@ -732,7 +732,8 @@ export const firstClearGift = (loop: number) => GIFT_PER_LOOP * Math.max(1, Math
  */
 export function coinsFor(s: RunSummary) {
   const days = s.days.filter((d) => d.sales >= d.goal).length;
-  return days * 3000 + (s.cleared ? 8000 : 0) + (s.first ? firstClearGift(s.loop) : 0);
+  const near = s.days.filter((d) => d.sales < d.goal).reduce((a, d) => a + Math.floor((d.sales / d.goal) * RUN_TUNE.consolation / 100) * 100, 0);
+  return days * 3000 + (s.cleared ? 8000 : 0) + (s.first ? firstClearGift(s.loop) : 0) + near;
 }
 
 // ---------- のれんの格（クリアしたいちばん上の枚数で、店ののれんの色が変わる） ----------

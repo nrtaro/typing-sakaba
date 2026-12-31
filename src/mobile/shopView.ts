@@ -94,6 +94,7 @@ export class MobileShopView extends ShopView {
     const n = sc.W(String(count), size);
     const w = n + 4 + sc.W(word, 8);
     const foot = y + 23; // 数字と COMBO の字の下をそろえる
+    sc.PR(x - w / 2 - 4, foot - size - 1, w + 8, size + 3, '#1a0e09', 0.6 * a);
     sc.TB(String(count), x - w / 2, foot - size, size, col, 'left', C.ink, a);
     sc.TB(word, x - w / 2 + n + 4, foot - 9, 8, col, 'left', C.ink, a);
   }

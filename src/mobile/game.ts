@@ -8,6 +8,7 @@ import { MOD, firstStroke } from '../core/flick';
 import { GatheringGame } from '../core/minigames';
 import { Game, localStore } from '../ui/game';
 import { C } from '../ui/palette';
+import { lossCauseOf, type LossCause } from '../ui/runMode';
 import { drawCheers } from '../ui/screens/title';
 import type { ShopView } from '../ui/shopView';
 import { PortraitScreen, MW } from './screen';
@@ -109,10 +110,13 @@ export class MobileGame extends Game {
 
   /** この営業の前に、同じ難易度の記録がなかった */
   firstRecord = false;
+  /** 閉店したときの、素材切れ・怒り・ミスの大きさ（Cのときの助言に使う） */
+  cause: LossCause | null = null;
 
   override finish() {
     const d = this.session!.shop.difficulty.id;
     this.firstRecord = !(this.daily ? this.store.loadDailyBest(this.daily.date, d) : this.store.loadBest(d));
+    this.cause = lossCauseOf(this.session!.shop.stats);
     super.finish();
     // ひがわりは、お題のきつさに合わせた基準でランクを付ける
     if (this.result?.daily) {

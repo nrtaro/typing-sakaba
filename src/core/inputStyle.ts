@@ -45,4 +45,8 @@ export function setInputStyle(s: InputStyle): InputStyle {
 }
 
 /** 【繁盛記の入力方式ごとの倍率】PC版は 1。スマホ版は flickStyle.ts が起動時に入れ替える */
-export const RUN_TUNE = { every: 1, wait: 1, goal: [1, 1, 1, 1] };
+export const RUN_TUNE = {
+  every: 1, wait: 1, goal: [1, 1, 1, 1],
+  /** 【届かなかった日のご祝儀】目標にぴったり届く手前での額（円）。達成率を掛けて100円きざみにする */
+  consolation: 0,
+};

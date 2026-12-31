@@ -14,7 +14,7 @@ export function drawKana(sc: Screen, line: string, from: number, m: FlickMatcher
     if (m && i === at) {
       sc.PR(x - 0.4, y - 0.6, w + 0.8, size + 1.2, m.needsMod ? '#c5402a' : '#b4502c', o.alpha ?? 1);
       sc.T(ch, x, y, size, '#ffffff', 'left', o.alpha ?? 1);
-    } else sc.T(ch, x, y, size, m && i < at ? o.done ?? '#a08a62' : o.ink ?? '#2f1c10', 'left', o.alpha ?? 1);
+    } else sc.T(ch, x, y, size, m && i < at ? o.done ?? '#7d6843' : o.ink ?? '#2f1c10', 'left', o.alpha ?? 1);
     x += w;
   });
 }

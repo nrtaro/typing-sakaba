@@ -18,6 +18,7 @@ import { switchInput } from './inputMode';
 import { MENU_NAME, type MobileUI } from './ui';
 import { buildHelp, tryBox, tryMissed } from './screensHelp';
 import { buildRecords } from './screensRecords';
+import { ANGRY_HINT, MISS_HINT, STUCK_HINT, type LossCause } from '../ui/runMode';
 import { FUKU_ART, buildFukubiki } from './screensFukubiki';
 import { buildRun } from './screensRun';
 
@@ -137,7 +138,7 @@ function modeSelect({ g, sheet, icons }: MobileUI) {
     ${first ? u.btn(`${icons.img('family-daughter', 0, 'pic', 0.5)}<span><b>れんしゅう</b><small>はじめての人はここから。時計を止めて、ひととおり試せます</small></span>`, tap(g, practice.act), { cls: 'card hot' }) : ''}
     ${u.btn(`${icons.img('family-master', 0, 'pic', 0.5)}<span><b>通常営業</b><small>3分間でどれだけ売り上げられるか</small><em>${d.name}のベスト ${best ? `${yen(best.score)}（${rankFor(best.score, d).name}）${up ? `　${up.name}まで あと${yen(up.need)}` : ''}` : 'まだなし'}</em></span>`, tap(g, normal.act), { cls: 'card' })}
     ${u.btn(`${icons.img('family-wife', 0, 'pic', 0.5)}<span><b>ひがわり営業</b><small>毎日変わるお題で、今日の一番を競う</small><em>${dateLabel(date)}：${conds.map((c) => esc(c.title(d.id))).join('／')}</em></span>`, tap(g, dailyItem.act), { cls: 'card' })}
-    ${u.btn(`${icons.img('icons-dishes', 13, 'pic')}<span><b>繁盛記 <i class="tag">上級向け</i></b><small>四日間、方針を選んで店を育てる</small><em>${m.active ? `<mark>挑戦の途中：のれん${loop}枚目・${m.active.day + 1}日目</mark>` : `のれん${loop}枚目・目標 ${yen(goalFor(0, loop, 'joren'))}から`}　クリア ${m.clears}回</em>${early ? '<em class="bad">目安：「ふつう」でAを取ってから</em>' : ''}</span>`, tap(g, run.act), { cls: 'card' })}
+    ${u.btn(`${icons.img('icons-dishes', 13, 'pic')}<span><b>繁盛記 <i class="tag">中〜上級者向け</i></b><small>四日間、方針を選んで店を育てる</small><em>${m.active ? `<mark>挑戦の途中：のれん${loop}枚目・${m.active.day + 1}日目</mark>` : `のれん${loop}枚目・目標 ${yen(goalFor(0, loop, 'joren'))}から`}　クリア ${m.clears}回</em>${early ? '<em class="bad">目安：「ふつう」でAを取ってから</em>' : ''}</span>`, tap(g, run.act), { cls: 'card' })}
     ${first ? '' : u.btn('<span><b>れんしゅう</b><small>時計を止めて、ひととおり試す</small></span>', tap(g, practice.act), { cls: 'card thin' })}`));
 }
 
@@ -150,7 +151,7 @@ function difficulty({ g, sheet }: MobileUI) {
   const text: Record<DifficultyId, string> = {
     easy: 'お客はのんびり。「゛」や「小さい字」のキーを省ける',
     normal: '標準の忙しさ。慣れたフリックで、ちょうどよい',
-    hard: 'お客が次々来て、待ってくれない。速く打てる人に',
+    hard: 'お客が次々来て、夜は待ってくれない。ミス2回でコンボが切れる',
   };
   // まだ記録のない人には「やさしい」を目立たせる
   const fresh = !DIFFICULTIES.some((d) => g.store.loadBest(d.id));
@@ -217,6 +218,16 @@ function prep({ g, sheet, icons }: MobileUI) {
 
 // ---------- 結果 ----------
 
+/** Cのとき、いちばん大きな原因を1つだけ伝える */
+function rankTip(c: LossCause) {
+  const over = [
+    { k: c.stuck / STUCK_HINT, t: `素材切れで${c.stuck}秒止まった。残りが2〜3個になったら調達へ` },
+    { k: c.angry / ANGRY_HINT, t: `お客が${c.angry}人、怒って帰った。「いそいで！」の札から先に出そう` },
+    { k: c.missRate / MISS_HINT, t: `ミスが${Math.round(c.missRate * 100)}%。少しゆっくり正確に打つと、コンボが続いて伸びる` },
+  ].sort((a, b) => b.k - a.k)[0];
+  return `こつ：${over.k >= 1 ? over.t : 'たくさん出すほど伸びる。打つ前に、次の札の読みも見ておこう'}`;
+}
+
 function result({ g, sheet, icons }: MobileUI) {
   const r = g.result;
   if (!r) return;
@@ -231,7 +242,8 @@ function result({ g, sheet, icons }: MobileUI) {
   const old = r.daily ? g.store.loadDailyBest(r.daily.date, r.difficultyId) : g.store.loadBest(r.difficultyId);
   // Cなら1段やさしい営業へ、SS以上なら1段むずかしい営業への近道を出す（下げるのを、負けと感じさせない言い方で）
   const tier = DIFFICULTIES.findIndex((x) => x.id === r.difficultyId);
-  const jump = r.daily || !ready ? null : r.rank === 'C' ? DIFFICULTIES[tier - 1] : r.rank.startsWith('SS') ? DIFFICULTIES[tier + 1] : null;
+  const jump = !ready ? null : r.rank === 'C' ? DIFFICULTIES[tier - 1] : r.rank.startsWith('SS') ? DIFFICULTIES[tier + 1] : null;
+  const drill = ready && r.rank === 'C' && tier === 0;
   const step = age > 2.6 ? 3 : age > 2 ? 2 : age > 1.65 ? 1 : 0;
   sheet.show('result', [r.finishedAt, step, s.state, s.message, s.receipt, items.map((i) => i.text), boards?.total], (u) => {
     const main = items[0];
@@ -244,6 +256,7 @@ function result({ g, sheet, icons }: MobileUI) {
       <div class="sum"><b id="count">0</b><small>円</small></div>
       <div class="stamp"><b>${r.rank}</b><span><small>${r.difficulty}</small>${esc(r.title)}<em>${up ? `${up.name}まで あと${yen(up.need)}` : 'いちばん上のランク！'}</em></span></div>
       <p class="best ${r.best ? 'new' : ''}">${r.best ? (g.firstRecord ? `<span>はじめての記録！</span>${up ? `<span>つぎは${up.name}をめざそう</span>` : ''}` : r.daily ? '今日のベスト更新！' : '自己ベスト更新！') : old && r.score < old.score ? `${r.daily ? '今日のベスト' : '自己ベスト'} ${yen(old.score)}まで あと${yen(old.score - r.score)}` : ''}</p>
+      ${r.rank === 'C' && g.cause ? `<p class="note tip">${rankTip(g.cause)}</p>` : ''}
       <div class="stats">${[[`${r.served}皿`, '出した料理'], [r.maxCombo, '最大コンボ'], [`${r.angry}人`, '怒って帰った'], [r.kps.toFixed(2), '入力/秒'], [`${(r.accuracy * 100).toFixed(1)}%`, '正確さ'], [`${r.trips}回`, '調達']].map(([v, l]) => `<div><b>${v}</b><small>${l}</small></div>`).join('')}</div>
       <div class="family">${icons.img('family-master', 0)}${icons.img('family-wife', 0)}${icons.img('family-daughter', 0)}</div>
       ${first ? `<div class="unlock"><span>${mark('medal')} 実績が開いた！</span> <span>「${esc(first.title)}」</span>${r.unlocked.length > 1 ? `<span>ほか${r.unlocked.length - 1}件</span>` : ''}<small>タイトルの「きろく」で会話が読めます</small></div>` : ''}
@@ -251,7 +264,8 @@ function result({ g, sheet, icons }: MobileUI) {
       ${r.daily ? `<p class="send ${s.state}">${s.receipt ? `今日${s.receipt.rank}位 ／ ${s.receipt.total}人中` : s.state === 'sending' ? 'ランキングに送信中…' : s.state === 'error' ? `${esc(s.message)}（端末の記録は保存済み）` : 'この結果を今日のランキングに載せられます'}</p>${boards?.top.length ? `<ol class="rank">${rows(boards.top.slice(0, 5), boards.me)}</ol>` : ''}` : ''}
     </div>
     <footer class="acts">${main ? u.btn(main.kana === 'のせる' ? `ランキングに${esc(main.text)}` : esc(MENU_NAME[main.kana] ?? main.text), tap(g, main.act), { cls: 'b main big' }) : u.btn('結果を見る', () => { if (g.t - g.resultAt > 0.5) g.resultAt = g.t - RESULT_READY; }, { cls: 'b' })}
-      ${jump ? u.btn(r.rank === 'C' ? `「${jump.name}」でゆっくり営業する` : `つぎは「${jump.name}」に挑戦`, tap(g, () => g.start(jump.id)), { cls: 'b small wide' }) : ''}
+      ${jump ? u.btn(r.rank === 'C' ? `「${jump.name}」でゆっくり営業する` : `つぎは「${jump.name}」に挑戦`, tap(g, () => (r.daily ? g.openDaily(jump.id) : g.start(jump.id))), { cls: 'b small wide' }) : ''}
+      ${drill ? u.btn('れんしゅうで指を慣らす', tap(g, () => g.startTutorial()), { cls: 'b small wide' }) : ''}
       ${rest.length ? `<div class="grid${rest.length === 4 ? 2 : Math.min(3, rest.length)}">${rest.map((it) => u.btn(esc(MENU_NAME[it.kana] ?? it.text), tap(g, it.act))).join('')}</div>` : ''}</footer>`;
   });
   const c = document.getElementById('count');

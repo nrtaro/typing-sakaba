@@ -81,6 +81,9 @@ export function buildRoom(art: Art, id: string, width: number): HTMLCanvasElemen
   put(405, 79.5, 21, DOOR.top - 79, width - 28.5, 79.5);
   // 入り口は、じゅうたんより手前の壁
   put(DOOR.x, DOOR.y, 480 - DOOR.x, DOOR.h, width - (480 - DOOR.x), DOOR.top);
+  // 戸枠の左の縁に残る植木の葉を、縁の板の色（すぐ右の列）で塗り直す
+  const jamb = width - (480 - DOOR.x);
+  g.drawImage(img, r(DOOR.x + 3), r(DOOR.y + 8), r(1), r(DOOR.h - 8), r(jamb), r(DOOR.top + 8 - WALL_TOP), r(2.6), r(DOOR.h - 8));
   // 戸口から床へ差す光。四角く切れないように、丸くぼかして重ねる（夜は外が暗いので差さない）
   if (!id.includes('night')) {
     g.save();

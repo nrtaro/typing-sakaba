@@ -6,10 +6,11 @@ import {
 } from '../core/build';
 import {
   AIDS, PERKS, RUN_ACHIEVEMENTS, RUN_DAYS, RUN_NAME, TRIALS, aidFor, availablePolicies, bestCleared, estimateFor, firstClearGift, goalFor, loopGoalMult, nextNorenRank, norenRank, roadOf, roadOffers, runTotal, trialsFor,
+  type RunMeta,
 } from '../core/run';
 import { MULT_CAP } from '../core/dishPrice';
 import { achievementItem } from '../core/collection';
-import { BOOK_TABS, RUN_KIND_NAME, helpLine, lossHint } from '../ui/runMode';
+import { BOOK_TABS, RUN_KIND_NAME, helpLine, lossHint, type LossCause } from '../ui/runMode';
 import { esc, mark, yen, type Sheet } from './dom';
 import type { MobileUI } from './ui';
 import { flickWords, tap } from './screens';
@@ -147,11 +148,11 @@ export function buildRun(ui: MobileUI) {
 
   if (r.screen === 'lost' && r.lost && run) {
     const l = r.lost;
-    const hint = lossHint(false, run.owned, r.cause, availablePolicies(m));
+    const hint = runHint(false, run.owned, r.cause, m);
     sheet.show('lost', [run.day, ready], (u) => `<div class="body result s2"><h1>${run.day + 1}日目　目標に届かなかった…</h1><div class="sum"><b>${Math.floor(l.facts.sales).toLocaleString()}</b><small>円</small></div>
       <div class="meter"><i style="width:${Math.min(100, (l.facts.sales / Math.max(1, l.goal)) * 100)}%"></i><span>目標 ${yen(l.goal)}</span><span>あと${yen(l.goal - Math.floor(l.facts.sales))}</span></div>
       <div class="panel"><b>この日をやり直す</b><p>朝に選んだ方針はそのままで、${run.day + 1}日目の開店からもう一度（この挑戦で あと${run.retry}回）。昼・夜の方針と今日の売上は消えます</p></div>
-      <div class="panel"><b>店じまい</b><p>ここで挑戦を終えて、最終結果へ。越えた日の分のごほうびは貯金箱に入ります</p></div>${hint ? `<p class="ok">${T(hint)}</p>` : ''}</div>
+      <div class="panel"><b>店じまい</b><p>ここで挑戦を終えて、最終結果へ。越えた日の分と、今日の進み具合に応じたごほうびが貯金箱に入ります</p></div>${hint ? `<p class="ok">${T(hint)}</p>` : ''}</div>
       <footer class="acts">${ready ? `<div class="grid2">${u.btn('店じまい', tap(g, () => ui.ask('店じまいにする？', `この挑戦を終えます。やり直しは あと${run.retry}回 残っています。`, '店じまい', act('みせじまい'))))}${u.btn('この日をやり直す', tap(g, act('やりなおす')), { cls: 'b main' })}</div>` : ''}</footer>`);
     return;
   }
@@ -178,7 +179,7 @@ export function buildRun(ui: MobileUI) {
     const last = s.days[s.days.length - 1];
     const fresh = TRIALS.filter((t) => t.from === s.loop + 1).map((t) => t.name);
     const aided = s.loop === m.loop && aidFor(m.losses) > 0;
-    const hint = lossHint(s.cleared, s.owned, r.cause, availablePolicies(m)) ?? r.hint(s.cleared, s.owned, s.pairs);
+    const hint = runHint(s.cleared, s.owned, r.cause, m) ?? r.hint(s.cleared, s.owned, s.pairs);
     sheet.show('end', [s.at, ready], (u) => `<div class="body result s2">
       ${s.cleared ? `<div class="noren drop" style="--cloth:${rank.cloth};--dark:${rank.dark};--mark:${rank.mark}"><i>繁</i><i>盛</i><i>記</i></div>` : ''}
       <h1>${s.cleared ? `のれん${s.loop}枚目　${s.first ? '初めて' : '四日間を'}走りきった！` : `${s.day + 1}日目で店じまい…`}</h1>
@@ -194,6 +195,16 @@ export function buildRun(ui: MobileUI) {
 
   if (r.screen === 'book') { book(ui); return; }
   sheet.show('runwait', 1, () => '<div class="body load"><p>…</p></div>');
+}
+
+/** 負けた日の助言。片方の方針をもう持っているときは、持っていないほうだけをすすめる */
+function runHint(passed: boolean, owned: Owned[], cause: LossCause | null | undefined, m: RunMeta) {
+  const t = lossHint(passed, owned, cause, availablePolicies(m));
+  const has = (id: PolicyId) => owned.some((o) => o.id === id);
+  if (!t || has('yoyaku') === has('matome')) return t;
+  return t.replace('お客を絞る「予約のみ」や、まとめて出す「まとめ出し」が強い', has('yoyaku')
+    ? '「予約のみ」に、まとめて出す「まとめ出し」を合わせると強い'
+    : '「まとめ出し」に、お客を絞る「予約のみ」を合わせると強い');
 }
 
 function book({ g, sheet }: MobileUI) {
