@@ -53,6 +53,17 @@ export class Icons {
     return url;
   }
 
+  /** 次の画面で使う絵を、手の空いた時に1枚ずつ作っておく（まとめて作ると、最初のタップで画面が固まる） */
+  warm(list: [string, number, number?][]) {
+    const next = () => {
+      const it = list.shift();
+      if (!it) return;
+      this.url(...it);
+      setTimeout(next, 24);
+    };
+    setTimeout(next, 400);
+  }
+
   img(id: string, index: number, cls = '', part = 1, alt = '') {
     const u = this.url(id, index, part);
     return u ? `<img class="ic ${cls}" src="${u}" alt="${esc(alt)}" draggable="false">` : '';

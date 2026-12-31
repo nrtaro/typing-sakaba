@@ -46,7 +46,7 @@ export function buildFukubiki({ g, sheet }: MobileUI) {
         ${step === 'cards' ? `<div class="prizes">${prizes}</div>` : ''}
       </div>
       ${f.message ? `<p class="lead warn">${esc(f.message)}</p>` : ''}`,
-    run ? u.btn('とばす', () => { f.anim = FUKUBIKI_ANIM; }) : `${u.btn('おまけ札で交換', tap(g, () => { f.exchange = { sel: 0 }; f.message = ''; }))}${u.btn(c.freeUsed ? `ひく<small>${PULL_PRICE.toLocaleString()}円</small>` : 'ひく<small>最初の1回は無料！</small>', () => g.pullOnce(), { cls: 'b main big' })}`);
+    run ? u.btn('とばす', () => { f.anim = FUKUBIKI_ANIM; }) : `${u.btn('おまけ札で交換', tap(g, () => { f.exchange = { sel: 0 }; f.message = ''; }))}${u.btn(c.freeUsed ? (g.canPullNow() ? `ひく<small>${PULL_PRICE.toLocaleString()}円</small>` : `ひく<small>あと${yen(PULL_PRICE - c.coins)}</small>`) : 'ひく<small>最初の1回は無料！</small>', () => g.pullOnce(), { cls: g.canPullNow() ? 'b main big' : 'b big' })}`);
   });
   const img = sheet.el.querySelector<HTMLImageElement>('.drum');
   const girl = sheet.el.querySelector<HTMLImageElement>('.girl');

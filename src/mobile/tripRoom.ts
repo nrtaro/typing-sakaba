@@ -39,8 +39,9 @@ export const GARDEN = { rows: [196, 272], cell: (w: number) => Math.min(98, w / 
 
 const cache = new Map<string, HTMLCanvasElement>();
 
-function garden(art: Art, width: number) {
-  const key = `g${Math.ceil(width)}`;
+/** drop：上の帯に隠れる分だけ、奥のガラスと鉢を下げる */
+function garden(art: Art, width: number, drop: number) {
+  const key = `g${Math.ceil(width)}/${drop}`;
   let c = cache.get(key);
   if (c) return c;
   const { img } = art.sheet('bg-gathering');
@@ -84,7 +85,7 @@ function garden(art: Art, width: number) {
   }
   // 奥のガラスと棚と、その足元の土。下のふちをぼかして、手前の土につなぐ
   const sx = Math.max(0, Math.min(480 - width, 268 - width / 2));
-  g.drawImage(blur(width, 121, (tg) => tg.drawImage(img, sx * k, 0, width * k, 121 * k, 0, 0, width * k, 121 * k), 0, 7), 0, 0);
+  g.drawImage(blur(width, 121, (tg) => tg.drawImage(img, sx * k, 0, width * k, 121 * k, 0, 0, width * k, 121 * k), 0, 7), 0, drop * k);
   // 畑：6つを、元の絵から1つずつ写す。まわりの土は、ふちをぼかしてなじませる
   const cell = GARDEN.cell(width);
   const beds = [[[152, 122, 90], [251, 122, 90], [350, 122, 90]], [[142, 176, 94], [249, 176, 94], [358, 176, 96]]];
@@ -113,7 +114,7 @@ function garden(art: Art, width: number) {
 export function drawTripRoom(sc: Screen, art: Art, kind: TripId) {
   const e = sc.ext;
   if (kind === 'gathering') {
-    const c = garden(art, e.w);
+    const c = garden(art, e.w, Math.round(Math.max(0, Math.min(22, e.y0 + 24 - 86))));
     const k = c.width / Math.ceil(e.w);
     const y0 = Math.max(0, e.y0);
     if (e.y0 < 0) sc.PR(e.x0, e.y0, e.w, 1 - e.y0, '#cfe0b4');

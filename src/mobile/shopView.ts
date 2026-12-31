@@ -90,17 +90,21 @@ export class MobileShopView extends ShopView {
     const a = Math.min(1, (1.3 - t) * 4);
     const punch = 1 + Math.max(0, 0.18 - t) * (3 + fx.level * 0.4);
     const col = fx.max ? CONFETTI[Math.floor((this.time + t) * 12) % CONFETTI.length] : plain;
-    const size = Math.min(22, fx.numberSize) * punch;
+    const base = Math.min(22, fx.numberSize);
+    const size = base * punch;
     const word = fx.max ? 'FEVER' : `COMBO${fx.level >= 6 ? '!!' : fx.level ? '!' : ''}`;
     const n = sc.W(String(count), size);
     const w = n + 4 + sc.W(word, 8);
     const foot = y + 23; // 数字と COMBO の字の下をそろえる
-    sc.PR(x - w / 2 - 4, foot - size - 1, w + 8, size + 3, '#1a0e09', 0.6 * a);
+    // 下地は弾む前の大きさ（数字と一緒に広げると、おやじの顔を覆う）
+    const plate = sc.W(String(count), base) + 4 + sc.W(word, 8);
+    sc.PR(x - plate / 2 - 4, foot - base - 1, plate + 8, base + 3, '#1a0e09', 0.6 * a);
     sc.TB(String(count), x - w / 2, foot - size, size, col, 'left', C.ink, a);
     sc.TB(word, x - w / 2 + n + 4, foot - 9, 8, col, 'left', C.ink, a);
   }
 
   protected override drawOrders(sc: Screen, shop: Shop) {
+    this.madBoxes = [];
     // 席を立ったばかりの客のうち、怒った席から出た客に印を付ける
     for (const e of this.exits) {
       // コマ落ちで少し歩いたあとでも見つけられるよう、立ってからの時間の分だけ広く探す
@@ -113,15 +117,21 @@ export class MobileShopView extends ShopView {
     super.drawOrders(sc, shop);
   }
 
-  /** 怒って帰る客の「プンプン」。札と重ならない所（頭の上 → 左右の横 → 足元）に出し、どこも空いていなければ出さない */
+  /** この1コマで、もう置いた「プンプン」 */
+  private madBoxes: { x: number; y: number; w: number; h: number }[] = [];
+
+  /** 怒って帰る客の「プンプン」。札・座っている客の顔・ほかの「プンプン」と重ならない所（頭の上 → 左右の横 → 足元）に出し、どこも空いていなければ出さない */
   private drawMad(sc: Screen, shop: Shop, e: { x: number; y: number }) {
     const size = Math.max(10, minSize(sc, 7, 13));
     const w = sc.W('プンプン', size) + 3;
     const cards = shop.seats.flatMap((s, i) => (s?.state === 'wait' ? [this.cardBox(sc, shop, i)] : []));
+    const faces = shop.seats.flatMap((s, i) => (s ? [{ x: TAVERN_SEATS[i].x - 12, y: TAVERN_SEATS[i].ty - 26, w: 24, h: 24 }] : []));
     const { x0, x1 } = sc.ext;
     const spots = [[e.x - w / 2, e.y - 40 - size], [e.x - w - 9, e.y - 30], [e.x + 10, e.y - 30], [e.x - w / 2, e.y + 2]].map(([x, y]) => [Math.max(x0 + 2, Math.min(x1 - w - 2, x)), y]);
     // 肩の印の分だけ、札の上も空ける
-    const at = spots.find(([x, y]) => cards.every((c) => x + w < c.x || x > c.x + c.w || y + size + 2 < c.y - 12 || y > c.y + c.h + 3));
+    const at = spots.find(([x, y]) => cards.every((c) => x + w < c.x || x > c.x + c.w || y + size + 2 < c.y - 12 || y > c.y + c.h + 3)
+      && [...faces, ...this.madBoxes].every((c) => x + w < c.x || x > c.x + c.w || y + size < c.y || y > c.y + c.h));
+    if (at) this.madBoxes.push({ x: at[0], y: at[1], w, h: size + 2 });
     if (at) sc.TB('プンプン', at[0] + w / 2, at[1] + Math.sin(this.time * 18) * 0.8, size, '#ffe48a', 'center', '#5a0e08');
   }
 

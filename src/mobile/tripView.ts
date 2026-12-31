@@ -53,7 +53,7 @@ export class MobileMinigameView extends MinigameView {
     const p = super.anchor(game, ev);
     // さいしゅ：摘んだ畑の土の上（次に生えた札の読みに重ねない）
     const slot = game instanceof GatheringGame ? this.L.gathering.slots[ev.x] : null;
-    return slot ? { x: slot.x, y: slot.y + 4 } : p;
+    return slot ? { x: slot.x, y: slot.y + (ev.x < 3 ? -8 : 4) } : p;
   }
 
   /** 同時に減った分は1つの数字にまとめる（「-1」が重なって、1つしか減っていないように見えるのを防ぐ） */
@@ -325,8 +325,10 @@ export class MobileMinigameView extends MinigameView {
       // 取れる数（毒は注意）は、札の右肩に付ける
       const head = bad ? '毒！打たない' : `×${procurementReward('gathering', rewardKeys(s.word.kana), false, game.difficulty.id)}`;
       const hw = sc.W(head, 8) + 7;
-      drawSeal(sc, x + W - hw - 1, y - 9, hw, 12, bad ? '#4a1f6a' : '#24482a', bad ? '#d8a8ff' : '#8fd08a');
-      sc.T(head, x + W - hw / 2 - 1, y - 7, 8, '#ffffff', 'center');
+      // 左上の畑の右肩の先には看板娘が立つので、長い毒の印は左肩に付ける
+      const sx = bad && s.slot === 0 ? x + 1 : x + W - hw - 1;
+      drawSeal(sc, sx, y - 9, hw, 12, bad ? '#4a1f6a' : '#24482a', bad ? '#d8a8ff' : '#8fd08a');
+      sc.T(head, sx + hw / 2, y - 7, 8, '#ffffff', 'center');
       sc.PR(x + 4, y + h - 4, W - 8, 2, '#b99f70');
       sc.PR(x + 4, y + h - 4, (W - 8) * Math.max(0, s.life / s.maxLife), 2, bad ? '#7a4ab0' : '#3f8a44');
     }

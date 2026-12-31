@@ -68,7 +68,7 @@ export function buildRecords({ g, sheet, icons }: MobileUI) {
     if (p) {
       const key = DECOR_KEYS[p.row];
       const opts = g.decorOptions(p.row);
-      sheet.show(`pick${p.row}`, [e, opts.length], (u) => u.page(`${LABEL[p.row]}をえらぶ`, tap(g, () => { v.picker = null; }), `<div class="opts">${opts.map((id) => {
+      sheet.show(`pick${p.row}`, [e, opts.length], (u) => u.page(`${LABEL[p.row]}をえらぶ`, tap(g, () => { v.picker = null; }), `${opts.filter(Boolean).length ? '' : '<p class="empty">福引や実績で手に入ります</p>'}<div class="opts">${opts.map((id) => {
         const { text, col } = label(p.row, id);
         return u.btn(key === 'plate' && id ? plate(id, text) : `<span style="color:${col}">${esc(text)}</span>`, () => { g.setDecor({ [key]: id } as Partial<Equip>); if (key === 'sound') g.sound.key(3); else g.sound.select(); }, { cls: 'opt', pressed: e[key] === id });
       }).join('')}</div>${key === 'sound' ? '<p class="note">押すと音が鳴って、そのまま付きます</p>' : ''}`));
@@ -82,7 +82,7 @@ export function buildRecords({ g, sheet, icons }: MobileUI) {
         const n = g.decorOptions(row).filter(Boolean).length;
         return u.btn(`<span>${LABEL[row]}<small>${n}個</small></span><b style="color:${col}">${esc(text)}</b><i>›</i>`, tap(g, () => { v.picker = { row, sel: 0 }; }), { cls: 'line-btn' });
       }).join('')}
-      ${u.btn(`<span>名前</span><b>${esc(name || 'まだ決めていません')}</b><i>›</i>`, tap(g, () => g.openProfileName()), { cls: 'line-btn' })}
+      ${u.btn(`<span>名前</span><b>${esc(name || '未設定')}</b><i>›</i>`, tap(g, () => g.openProfileName()), { cls: 'line-btn' })}
       ${g.decorMessage ? `<p class="lead ok">${esc(g.decorMessage)}</p>` : ''}`, u.btn('今日のランキングに反映', () => { void g.applyDecorationToRanking(); }, { cls: 'b main' })));
     return;
   }
@@ -94,7 +94,7 @@ export function buildRecords({ g, sheet, icons }: MobileUI) {
       const got = !!r.unlocked[a.id];
       const p = a.progress?.(r);
       const cur = sel === a.id;
-      return `<div class="ach ${got ? 'got' : ''}">${u.btn(`<i>${String(a.no).padStart(2, '0')}</i><b>${esc(a.title)}${got && !r.read.includes(a.id) ? '<sup>NEW</sup>' : ''}</b><small>${got ? '達成' : p ? `${Math.min(p.now, p.goal).toLocaleString()}/${p.goal.toLocaleString()}` : ''}</small>`, tap(g, () => { sel = cur ? null : a.id; }), { cls: 'head', pressed: cur })}
+      return `<div class="ach ${got ? 'got' : ''}">${u.btn(`<i>${String(a.no).padStart(2, '0')}</i><b>${esc(a.title)}${got && !r.read.includes(a.id) ? '<sup>NEW</sup>' : ''}</b><small>${got ? '達成' : p ? `${Math.min(p.now, p.goal).toLocaleString()}/${p.goal.toLocaleString()}` : '条件しだい'}</small>`, tap(g, () => { sel = cur ? null : a.id; }), { cls: 'head', pressed: cur })}
         ${cur ? `<div class="more"><p>${esc(a.condition)}</p><p class="gift">${esc(rewardText(a.id, got).replace('打鍵音', '入力の音'))}</p>${got ? u.btn('会話を読む', () => { v.sel = i; g.openDialogue(i); }, { cls: 'b main' }) : '<p class="note">達成すると、家族の会話が読めます</p>'}</div>` : ''}</div>`;
     }).join('')}</div>`));
 }

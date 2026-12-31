@@ -1,6 +1,6 @@
 // 営業中の画面のうち、Canvas ではない部分：上の帯、調達の札、打ちかけの文字、お題と繁盛記の札。
 import { FAMILY_COLOR, POLICY_SEAL, policyOf, type PolicyId } from '../core/build';
-import { DAY_LENGTH, DISHES, INGREDIENT_NAME, INGREDIENT_ORDER, PHASES, TRIPS, type IngredientId } from '../core/shopConfig';
+import { DAY_LENGTH, DISHES, INGREDIENT_NAME, INGREDIENT_ORDER, PHASES, RANKS, TRIPS, nextRank, rankMin, type IngredientId } from '../core/shopConfig';
 import type { FlickMatcher } from '../core/flick';
 import { MOD } from '../core/flick';
 import { SKILL_KANA } from '../core/shop';
@@ -88,6 +88,19 @@ export class Hud {
     this.trips.append(this.home);
   }
 
+  /** 売上の看板の下端：次のランクまでの進み（繁盛記・練習では出さない） */
+  private rankBar(score: number) {
+    const d = this.g.rankDiff;
+    if (!d) return '';
+    const up = nextRank(score, d);
+    if (!up) return '<i class="next full"><s style="width:100%"></s><u>SSS</u></i>';
+    const goal = score + up.need;
+    const from = RANKS.map((r) => rankMin(r, d)).filter((n) => n <= score).reduce((a, b) => Math.max(a, b), 0);
+    const p = Math.max(0, Math.min(1, (score - from) / Math.max(1, goal - from)));
+    // 【ランク直前の知らせ】次のランクまで残り1割で光らせる
+    return `<i class="next${p >= 0.9 ? ' near' : ''}" aria-label="つぎのランク${up.name}"><s style="width:${Math.round(p * 50) * 2}%"></s><u>${up.name}</u></i>`;
+  }
+
   miss() {
     this.missAt = this.g.t;
   }
@@ -112,7 +125,7 @@ export class Hud {
     const yen = shop.score.toLocaleString();
     cls(this.yen, 'long', yen.length > 6);
     cls(this.yen, 'lost', g.t - this.lostAt < 0.9);
-    put(this.yen, `<span>${pixel('coin')}<b aria-label="売上 ${yen}円">${yen}</b></span>${pace !== null && st !== 'even' ? `<em class="${st}">ベスト${st === 'ahead' ? '+' : '−'}${Math.round(Math.abs(pace)).toLocaleString()}</em>` : ''}`);
+    put(this.yen, `<span>${pixel('coin')}<b aria-label="売上 ${yen}円">${yen}</b></span>${pace !== null && st !== 'even' ? `<em class="${st}">ベスト${st === 'ahead' ? '+' : '−'}${Math.round(Math.abs(pace)).toLocaleString()}</em>` : ''}${this.rankBar(shop.score)}`);
     const allow = shop.comboMissAllowance;
     put(this.combo, shop.combo > 1
       ? `<b>${shop.combo}</b><em>${shop.multiplier > 1 ? `×${shop.multiplier.toFixed(1)}` : 'コンボ'}</em><span class="life" aria-label="ミス猶予あと${shop.comboMissesLeft}回">${allow <= 6 ? Array.from({ length: allow }, (_, i) => `<i class="${i < shop.comboMissesLeft ? 'on' : ''}"></i>`).join('') : ''}</span>`
@@ -267,7 +280,7 @@ export class Hud {
     const run = g.view.run;
     if (run) {
       const done = shop.score >= run.goal;
-      out.push(`<div class="goal ${done ? 'done' : ''}"><s style="width:${Math.min(100, (shop.score / Math.max(1, run.goal)) * 100)}%"></s><b>${run.day + 1}日目</b>${done ? `目標突破！ +${(shop.score - run.goal).toLocaleString()}` : `<span>目標まで&nbsp;</span><u>あと${(run.goal - shop.score).toLocaleString()}円</u>`}</div>`);
+      out.push(`<div class="goal ${done ? 'done' : ''}"><s style="width:${Math.min(100, (shop.score / Math.max(1, run.goal)) * 100)}%"></s><b>${run.day + 1}日目</b>${done ? `<span class="wide">目標</span>突破！ +${(shop.score - run.goal).toLocaleString()}` : `<span>目標まで&nbsp;</span><u>あと${(run.goal - shop.score).toLocaleString()}円</u>`}</div>`);
       if (run.owned.length) {
         out.push(`<div class="seals">${run.owned.map((o) => {
           const hot = g.view.time - (run.fired[o.id as PolicyId] ?? -10) < 0.5;
@@ -293,7 +306,7 @@ export class Hud {
     if (shop.queue.length) chip(`待ち ${shop.queue.length}人`, shop.queue.length > 1 ? 'wait red' : 'wait');
     if (g.tutorial) chip('練習中', 'gold');
     if (r.storageCap !== null) chip(`倉庫は${r.storageCap}個まで`);
-    if (r.awayWaitRate > 0) chip('調達中もお客が待つ', 'red');
+    if (r.awayWaitRate > 0) chip('調達中も待ち時間が減る', 'red');
     if (r.spillEvery !== null) chip(`こぼすまで あと${r.spillEvery - shop.missSinceSpill}ミス`);
     if (r.deliveryDelay > 0) chip(`素材が届くまで${r.deliveryDelay}秒`);
     if (r.spoilAfter !== null) chip(`素材は${r.spoilAfter}秒で傷む`);

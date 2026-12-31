@@ -69,7 +69,8 @@ export function buildHelp(ui: MobileUI) {
         gathering: ['野菜やきのこの名前を打つ', '急いで摘もう', '紫の毒きのこは打たない'],
         trading: ['品物の名前を、相手より先に打つ', 'ミスなしで1箱おまけ', '先を越されると取れない'],
       };
-      body = TRIPS.map((t) => `<div class="card trip-help ${t.id}"><div class="who">${icons.img(`family-${t.who}`, 0, 'pic', 0.5)}<small>${FAMILY_NAME[t.who]}</small></div><div class="what">
+      body = `<ul class="trip-rules"><li>${pixel('sun')}<span>出かけている間も、店の時計は進む</span></li><li>${pixel('door')}<span>「店に戻る」で、いつでも切り上げられる</span></li></ul>`
+        + TRIPS.map((t) => `<div class="card trip-help ${t.id}"><div class="who">${icons.img(`family-${t.who}`, 0, 'pic', 0.5)}<small>${FAMILY_NAME[t.who]}</small></div><div class="what">
           <h3><ruby>${t.act}<rt>${t.kana}</rt></ruby><span>${t.gives.map((id) => `${icons.img('icons-dishes', ICON_INDEX[id])}${INGREDIENT_NAME[id]}`).join(' ')}</span></h3>
           <p>${how[t.id][0]}</p><em class="good">${how[t.id][1]}</em><em class="bad">${how[t.id][2]}</em></div></div>`).join('')
         + '<p class="note">長い言葉ほど、たくさん取れる</p>';

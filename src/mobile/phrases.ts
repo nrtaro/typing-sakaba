@@ -8,7 +8,7 @@ const POLITE = /[おご]/;
 /** 送りがな1字をはさんだ、ひと続きの言葉（切り盛り・巻き上げ・入れ替え） */
 const JOINT = /[一-龠][りきちみしれけえべせぎ]$/;
 /** かなと漢字が混じっていても、1つの言葉として扱うもの */
-const WORDS = ['おまけ札', 'ひがわり営業', 'やり直し', 'もう一度', 'しめは別腹'];
+const WORDS = ['おまけ札', 'ひがわり営業', 'やり直し', 'やり直す', 'もう一度', 'しめは別腹'];
 const inWord = (t: string, i: number) => WORDS.some((w) => { for (let at = t.indexOf(w); at >= 0; at = t.indexOf(w, at + 1)) if (i > at && i < at + w.length) return true; return false; });
 /** 折り返さないひと続きの最短（これより短い前半は、次の言葉と一緒に送る） */
 const MIN = 3;

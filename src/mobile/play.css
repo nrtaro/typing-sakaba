@@ -189,7 +189,7 @@
 @media (max-height: 530px) and (orientation: portrait) {
   .mb .hud { --bh: 36px; padding-top: calc(11px + var(--st)); padding-bottom: 2px; }
   .mb .trips { padding-block: 4px 2px; }
-  .mb :is(.trip, .trips.out .home) { height: 42px; padding-top: 2px; }
+  .mb :is(.trip, .trips.out .home) { height: 44px; padding-top: 2px; }
   .mb .trip b s { line-height: 16px; }
   .mb .trip > span { line-height: 18px; }
   .mb .typed { height: 32px; }

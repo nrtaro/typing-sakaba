@@ -173,7 +173,7 @@ button.wood:active { transform: translateY(3px); filter: brightness(1.18); }
 .acts-grid { gap: 9px; }
 
 /* キー：かなの3列を中央に置き、両わきは同じ幅 */
-.pad { grid-template-columns: .66fr 1fr 1fr 1fr .66fr; grid-auto-rows: clamp(46px, 6.8dvh, 56px); gap: 6px; padding: 8px max(8px, var(--sr)) calc(12px + var(--sb)) max(8px, var(--sl)); background: repeating-linear-gradient(transparent 0 26px, #1c100a 26px 28px), #2a1a10; border-top: 3px solid #6b4422; }
+.pad { grid-template-columns: minmax(0, .7fr) repeat(3, minmax(0, 1fr)) minmax(0, .7fr); grid-auto-rows: clamp(46px, 6.8dvh, 56px); gap: 6px; padding: 8px max(8px, var(--sr)) calc(12px + var(--sb)) max(8px, var(--sl)); background: repeating-linear-gradient(transparent 0 26px, #1c100a 26px 28px), #2a1a10; border-top: 3px solid #6b4422; }
 .key { border-radius: 5px; box-shadow: inset 0 -3px 0 #cdb58c, 0 2px 0 #0d0709; }
 /* 中央の字と上下の小さい字が、くっつかない大きさにする */
 .key b { font-size: 19px; margin-top: -3px; }
@@ -395,7 +395,7 @@ u.mod { position: relative; background: #ffcf3a !important; color: #5a1408 !impo
 .swipe[hidden] { display: none; }
 .swipe i { font-style: normal; font-size: 17px; }
 .swipe b { font-weight: normal; font-size: 16px; white-space: nowrap; }
-.swipe-tip { position: absolute; left: 50%; top: 27%; z-index: 60; padding: 9px 16px; pointer-events: none; white-space: nowrap; font-size: 15px; color: #3a2010; background: linear-gradient(#ffe3a0, #f0c06a); border: 2px solid #3a2010; border-radius: 6px; box-shadow: 0 4px 12px #000a; transform: translateX(-50%); animation: tip-out 3s forwards; }
+.swipe-tip { position: absolute; left: 50%; top: calc(7px + var(--st)); z-index: 60; padding: 9px 12px; pointer-events: none; white-space: nowrap; font-size: 15px; color: #3a2010; background: linear-gradient(#ffe3a0, #f0c06a); border: 2px solid #3a2010; border-radius: 6px; box-shadow: 0 4px 12px #000a; transform: translateX(-50%); animation: tip-out 3s forwards; }
 @keyframes tip-out { 0% { opacity: 0; } 8%, 85% { opacity: 1; } 100% { opacity: 0; } }
 .swipe.go { color: #3a2010; background: linear-gradient(#ffe3a0, #f0c06a); }
 
@@ -421,7 +421,7 @@ u.mod { position: relative; background: #ffcf3a !important; color: #5a1408 !impo
 .trip-help h3 span { display: flex; align-items: center; gap: 3px; font-size: 13px; color: #f3dcb0; }
 .trip-help h3 .ic { width: 20px; height: 20px; object-fit: contain; }
 .trip-help p { margin: 5px 0; font-size: 15px; line-height: 1.35; color: #fff3d8; }
-.trip-help rt { font-size: 10px; color: #e6cfa4; }
+.trip-help rt { font-size: 11px; color: #e6cfa4; }
 .trip-help em.good, .trip-help em.bad { display: inline-block; margin: 0 5px 3px 0; padding: 1px 7px 2px; font-style: normal; font-size: 12px; line-height: 1.35; white-space: nowrap; border-radius: 3px; }
 .trip-help em.good { color: #dff5c4; background: #35562a; }
 .trip-help em.bad { color: #ffd9cc; background: #7a2a1c; }
@@ -429,7 +429,7 @@ u.mod { position: relative; background: #ffcf3a !important; color: #5a1408 !impo
 .kind .px { flex: none; width: 38px; height: 38px; }
 .kind b { display: block; font-weight: normal; font-size: 17px; color: var(--gold); }
 .kind small { font-size: 13px; line-height: 1.4; }
-.flow { list-style: none; margin: 0; padding: 0; }
+.flow { list-style: none; margin: 0 auto; padding: 0; }
 .flow li { position: relative; display: flex; align-items: center; gap: 14px; margin-bottom: 16px; padding: 10px 14px; background: #2c1b10; border: 2px solid var(--w0); box-shadow: inset 0 0 0 2px #6b4422; border-radius: 4px; }
 .flow li:not(:last-child)::after { content: ''; position: absolute; left: 50%; bottom: -14px; width: 20px; height: 10px; margin-left: -10px; background: #ffd25c; clip-path: polygon(0 0, 100% 0, 50% 100%); }
 .flow .px { flex: none; width: 40px; height: 40px; }
@@ -440,3 +440,22 @@ u.mod { position: relative; background: #ffcf3a !important; color: #5a1408 !impo
 .fold summary::after { content: '＋'; font-size: 18px; }
 .fold[open] summary::after { content: '－'; }
 .fold ul { margin: 6px 0 2px; padding-left: 1.2em; line-height: 1.6; }
+/* 調達の決まり（時計は進む・いつでも戻れる） */
+.trip-rules { list-style: none; display: grid; gap: 5px; margin: 0 auto 10px; padding: 8px 10px; background: #2c1b10; border: 2px solid var(--w0); box-shadow: inset 0 0 0 2px #6b4422; border-radius: 4px; font-size: 14px; line-height: 1.35; color: #ffe7b0; }
+.trip-rules li { display: flex; align-items: center; gap: 9px; }
+.trip-rules .px { flex: none; width: 24px; height: 24px; }
+.line-btn span small, .guest b { white-space: nowrap; }
+/* 縦の低い画面の案内：客を省き、打つ言葉の札に重ねない */
+@media (max-height: 530px) and (orientation: portrait) { .intro .guest { display: none; } }
+/* 横向き：持ち帰りの帯の上の空きを、木の地で埋める */
+@media (orientation: landscape) { .mb[data-view=play] { background: #1d130b; } }
+@media (orientation: landscape) and (max-height: 460px) { footer.acts > .grid2:has(> :nth-child(4)) { grid-template-columns: repeat(4, 1fr); flex: 2.4 1 0; } }
+@media (max-width: 340px) { .goal.done .wide { display: none; } }
+/* 売上の看板の下端：次のランクまでの進み */
+.hud .yen .next { position: absolute; left: 5px; right: 5px; bottom: 3px; height: 4px; background: #2a140a; }
+.hud .yen .next s { display: block; height: 100%; background: #f0b84a; }
+.hud .yen .next u { position: absolute; right: 0; bottom: 5px; font-size: 12px; line-height: 1; color: #ffe9b8; text-shadow: 0 1px 0 #2a140a; }
+.hud .yen .next.near s { background: #fff3b0; box-shadow: 0 0 6px 1px #ffd25c; }
+.slate .up { flex-basis: 100%; text-align: center; font-size: 13px; color: #a9f0c4; }
+/* 低い画面の結果：絵を小さくして、報酬まで送らずに見せる */
+@media (max-height: 620px) and (orientation: portrait) { [data-id=result] .crew { height: 84px; } [data-id=result] .crew > span { height: 64px; } [data-id=result] .crew > .master { height: 70px; } [data-id=result] .unlock { padding: 5px 8px; margin-block: 5px; } }

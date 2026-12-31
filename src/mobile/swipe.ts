@@ -30,7 +30,7 @@ export class SwipeBack {
     root.addEventListener('pointercancel', () => this.end(), true);
     // なで終えた指の下のボタンを押したことにしない
     root.addEventListener('click', (e) => {
-      if ((e.target as HTMLElement).closest('.back, .home:not(:disabled)')) this.tip();
+      if ((e.target as HTMLElement).closest('.back')) this.tip();
       if (!e.detail || performance.now() > this.muteUntil) return;
       e.stopPropagation();
       e.preventDefault();
@@ -86,7 +86,7 @@ export class SwipeBack {
     } catch { return true; }
   }
 
-  /** ボタンで戻った最初の1回だけ、もっと楽な戻り方を知らせる */
+  /** 周辺の画面で、ボタンで戻った最初の1回だけ（営業中は注文に重なるので出さない）、もっと楽な戻り方を知らせる */
   private tip() {
     if (this.learned()) return;
     const el = document.createElement('div');

@@ -21,7 +21,7 @@
 }
 
 /* じゅうたんの上の家族 */
-.crew { position: relative; display: flex; justify-content: center; align-items: flex-end; gap: 2px; height: 128px; margin: 4px 0 8px; padding-bottom: 14px; }
+.crew { position: relative; display: flex; justify-content: center; align-items: flex-end; gap: 2px; height: 128px; margin: 12px auto 8px; padding-bottom: 14px; }
 .crew::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 42px; border: 2px solid #3a0f0c; background: linear-gradient(#e0a848 0 2px, #0000 2px calc(100% - 5px), #e0a848 calc(100% - 5px) calc(100% - 3px), #5e1512 0), repeating-linear-gradient(90deg, #0000 0 14px, #c9803055 14px 18px), #8f2620; clip-path: polygon(5% 0, 95% 0, 100% 100%, 0 100%); }
 .crew::after { content: ''; position: absolute; left: 50%; bottom: 0; width: 330px; height: 150px; transform: translateX(-50%); z-index: -1; background: radial-gradient(ellipse at 50% 90%, #ffc86a88, #0000 68%); }
 .crew > span { position: relative; display: block; height: 104px; filter: drop-shadow(0 3px 0 #0006); }
@@ -78,7 +78,7 @@
 @keyframes seq { from { opacity: 0; transform: translateY(12px); } }
 
 /* 繁盛記の4日間：同じ店が育っていく絵と、4枚の日めくり */
-.growth { margin: 2px -4px 12px; }
+.growth { margin: 2px auto 12px; }
 .growth .room { position: relative; aspect-ratio: 480 / 172; overflow: hidden; border: 3px solid #2e1a0c; box-shadow: 0 0 0 2px #c79a52, 0 4px 0 2px #0c060488; background: #2a1a10; }
 .growth .bg, .growth .deco { position: absolute; left: 0; width: 100%; image-rendering: pixelated; }
 .growth .bg { top: -10.4%; }
@@ -118,6 +118,8 @@
 .tagline { color: #fff0d8; padding: 2px 12px 3px; box-shadow: inset 0 1px 0 #fff3, inset 0 -2px 0 #0004; }
 .policy > .hanko.hanko { color: #fff0d8; background: radial-gradient(circle at 34% 28%, #fff3, #0000 60%), var(--c); border-color: #fff0d8aa; }
 .seals > * { color: #fff0d8; background: var(--c); border-color: #0006; }
+/* 営業中の判子は地の色が明るいので、字は墨色 */
+.seals > span { font-size: 12px; color: #1a1016; }
 
 /* 主ボタン：蜜色の木札（上に光、下に影） */
 .b.main { border-color: #4a2a10; background: linear-gradient(#ffe7b0 0 2px, #0000 2px calc(100% - 4px), #c98f3c calc(100% - 4px)), repeating-linear-gradient(#0000 0 13px, #e6b663 13px 15px), #f3c878; box-shadow: inset 0 0 0 1px #fff0c4, 0 4px 0 #0c0604; }
@@ -172,7 +174,7 @@
   [data-id=fukubiki] .stage-f { --h: min(46vw, calc(100dvh - 176px)); width: 100%; }
 }
 @media (max-height: 620px) and (orientation: portrait) {
-  .crew { height: 112px; margin-top: 0; }
+  .crew { height: 112px; margin-top: 10px; }
   .crew > span { height: 90px; }
   .crew > .master { height: 99px; }
   .result > h1 { margin: 4px auto 6px; padding-block: 6px 7px; }
@@ -199,7 +201,9 @@
 .title .info span { min-width: 0; height: 28px; display: flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; overflow: hidden; }
 .title .info .coin { margin: 0; }
 .title .info { box-sizing: border-box; max-width: 100%; }
-.title .info .first { flex: 0 1 auto; display: block; line-height: 24px; text-overflow: ellipsis; }
+.title .info .first { flex: 0 1 auto; justify-content: flex-start; }
+.title .info .first i { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.title .info .first :not(i) { flex: none; }
 .title .info .purse-s { flex: none; }
 @media (max-width: 340px) { .title .info .first b { display: none; } }
 .title .info b { font-weight: normal; }
@@ -207,8 +211,11 @@
 .item, .links .legal { color: #f3dcb0; }
 .mb button[aria-disabled=true] { opacity: .6; }
 
-.art-warn { position: absolute; z-index: 8; left: 8px; right: 8px; top: calc(6px + var(--st)); display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 4px 4px 12px; color: #fff0d8; background: #7a2418; border: 2px solid #2e0e08; border-radius: 3px; box-shadow: 0 3px 0 #0c060499; }
+.art-warn { position: absolute; z-index: 8; left: 8px; right: 8px; top: calc(72px + var(--st)); display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 4px 4px 12px; color: #fff0d8; background: #7a2418; border: 2px solid #2e0e08; border-radius: 3px; box-shadow: 0 3px 0 #0c060499; }
 .art-warn button { min-width: 96px; min-height: 44px; color: #3a2010; background: #f3c878; border: 2px solid #4a2a10; border-radius: 3px; }
+.art-warn span { flex: 1; }
+.art-warn .x { min-width: 44px; }
+.achs .lead { color: #3a2414; }
 .acts-grid .b { position: relative; }
 .acts-grid sup { position: absolute; right: -4px; top: -9px; padding: 1px 5px 2px; font-size: 11px; line-height: 1.2; color: #fff; background: #2f6f4a; border-radius: 3px; }
 

@@ -57,10 +57,22 @@ export class MobileGame extends Game {
     for (const id of ['fishing', 'hunting', 'gathering', 'trading'] as const) await this.art?.ensureTrip(id).catch(() => {});
   }
 
+  /** 【調達先の絵を待つ秒数】これを過ぎたら、地の色だけの場所で始める（返事のない通信で止まったままにしない） */
+  private static readonly TRIP_WAIT = 6;
+  private tripWait: { trip: unknown; since: number } | null = null;
+  private giveUpArt(now: number) {
+    const trip = this.mode === 'play' && !this.paused ? this.session?.trip : null;
+    const art = this.tripView.art;
+    if (trip?.phase !== 'intro' || !art || art.hasTrip(trip.game.kind)) { this.tripWait = null; return; }
+    if (this.tripWait?.trip !== trip) this.tripWait = { trip, since: now };
+    else if (now - this.tripWait.since > MobileGame.TRIP_WAIT * 1000) this.tripView.art = null;
+  }
+
   private failed = '';
   /** 1コマの描画で失敗しても、次のコマから続ける（画面が止まって再読み込みしかなくなるのを防ぐ） */
   override frame(now: number) {
     if (!this.warmed && this.art && this.mode === 'play') void this.warm();
+    this.giveUpArt(now);
     try { super.frame(now); } catch (e) {
       const name = String(e);
       if (name !== this.failed) { this.failed = name; reportError(e); }

@@ -88,7 +88,7 @@ try {
       if (c) await p.kana(c);
       await sleep(c ? 90 : 250);
     }
-    await sleep(700); await p.press('「やさしい」で開店する').catch((e) => say(e.message.slice(0, 200))); await sleep(500); await snap('練習の後'); say('練習の後', await p.mode(), await p.js('__game.shop?.difficulty.id'));
+    await sleep(700); await p.press('「やさしい」で開店する'); await sleep(500); if (await p.js('!!__game.tutorial||__game.shop?.difficulty.id!=="easy"')) throw new Error('練習のあと「やさしい」が始まらない'); await snap('練習の後'); say('練習の後', await p.mode(), await p.js('__game.shop?.difficulty.id'));
   } else if (mode === 'fuku') {
     await p.press('福引'); await sleep(400); await snap('前'); await p.press('ひく'); await sleep(900); await snap('回す'); await sleep(1100); await snap('玉'); await sleep(900); await snap('はじける'); await sleep(2500); await snap('景品');
     await p.press('おまけ札で交換'); await snap('交換'); await p.press('もどる').catch(() => {}); say(await p.js('JSON.stringify(__game.fukubiki?.last?.items)'));

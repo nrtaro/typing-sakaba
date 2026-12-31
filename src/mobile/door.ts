@@ -86,7 +86,8 @@ export function showDoor() {
       <i class="door-crew seat" style="--x:26;--y:222"></i><i class="door-crew seat" style="--x:108;--y:222"></i><i class="door-crew seat" style="--x:190;--y:222"></i>
     </div>
     <div class="door-top"><div class="door-sign"><div class="door-logo">${word('タイピング酒場')}</div><div class="door-sub">${word('～おやじと女将と看板娘～')}</div></div></div>
-    <div class="door-foot"><div class="door-word">${word('開店準備中')}</div><div class="door-gauge"><i></i></div><p class="door-slow">通信に時間がかかっています</p></div>`;
+    <div class="door-foot"><div class="door-word">${word('開店準備中')}</div><div class="door-gauge"><i></i></div><div class="door-slow"><p>通信に時間がかかっています</p><button type="button">もう一度</button></div></div>`;
+  d.querySelector('.door-slow button')!.addEventListener('click', () => location.reload());
   document.body.append(d);
   // 絵は、届いたものから静かに出す
   for (const [url, cls] of [[roomUrl, 'has-room'], [crewUrl, 'has-crew']]) {

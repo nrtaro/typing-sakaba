@@ -30,7 +30,7 @@ export async function open(url, { width = 375, height = 812, mobile = true, dpr 
     if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
     if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') errors.push(m.params.args.map((a) => a.value ?? a.description).join(' '));
   };
-  const send = (method, params = {}) => new Promise((res, rej) => { const id = ++n; waiting.set(id, [res, rej]); ws.send(JSON.stringify({ id, method, params })); });
+  const send = (method, params = {}) => new Promise((res, rej) => { const id = ++n; const t = setTimeout(() => { waiting.delete(id); rej(new Error(`Chrome が60秒応答しない: ${method}`)); }, 60000); t.unref(); waiting.set(id, [(v) => { clearTimeout(t); res(v); }, (e) => { clearTimeout(t); rej(e); }]); ws.send(JSON.stringify({ id, method, params })); });
   await send('Page.enable');
   await send('Runtime.enable');
   const size = async (w, h, m = mobile) => {

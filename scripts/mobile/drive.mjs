@@ -18,7 +18,9 @@ export async function start(opts = {}) {
   return Object.assign(p, {
     /** 見えているボタンを、書いてある文字で探して指で押す */
     async press(text) {
-      const r = await p.js(`(()=>{const e=[...document.querySelectorAll('.mb button, .mb a, .mb summary')].filter(b=>b.offsetParent&&b.textContent.includes(${JSON.stringify(text)})).at(0);if(!e)return null;e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()`);
+      // 降りてくる札・ふくらむボタンが止まってから、位置を測って押す
+      await p.js(`Promise.race([Promise.all(document.getAnimations().filter(a=>a.playState==='running'&&a.effect?.getComputedTiming().iterations!==Infinity&&a.effect.target?.closest?.('.sheet, .dialog')).map(a=>a.finished.catch(()=>{}))),new Promise(r=>setTimeout(r,1500))]).then(()=>1)`);
+      const r = await p.js(`(()=>{const e=[...document.querySelectorAll('.mb button, .mb a, .mb summary')].filter(b=>b.offsetParent&&b.textContent.replaceAll('\\u2060','').includes(${JSON.stringify(text)})).at(0);if(!e)return null;e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()`);
       if (!r) throw new Error('ボタンがない: ' + text + '／今ある: ' + await p.js(`[...document.querySelectorAll('.mb button')].filter(b=>b.offsetParent).map(b=>b.textContent).join('|')`));
       await sleep(30);
       await p.tap(...r);

@@ -55,7 +55,7 @@ export class MobileUI {
 
   /** 右へなでたときの戻り先。見えている「もどる」「店に戻る」と同じ動きだけをする */
   private swipeTo(at: HTMLElement): BackAct | null {
-    if (at.closest('.pad, input, textarea, a') || !this.dialog.el.hidden) return null;
+    if (at.closest('.pad, .level, input, textarea, a') || !this.dialog.el.hidden) return null;
     if (this.view === 'play') {
       const home = this.hud.homeButton;
       return this.g.trip?.phase === 'game' && !home.disabled ? { label: '店に戻る', act: () => home.click() } : null;
@@ -134,13 +134,16 @@ export class MobileUI {
   }
 
   /** 店の絵を読めなかったとき：遊べるが見た目が欠けるので、読み直すボタンを出す */
+  private artWarned = false;
   private warnArt() {
-    if (this.g.artState !== 'failed' || this.root.querySelector('.art-warn')) return;
+    if (this.artWarned || this.g.artState !== 'failed' || this.root.querySelector('.art-warn')) return;
     const bar = document.createElement('div');
     bar.className = 'art-warn';
     bar.setAttribute('role', 'alert');
-    bar.innerHTML = '<span>絵を読み込めませんでした</span><button type="button">もう一度</button>';
-    bar.querySelector('button')!.addEventListener('click', () => location.reload());
+    bar.innerHTML = '<span>絵を読み込めませんでした</span><button type="button">もう一度</button><button type="button" class="x" aria-label="閉じる">×</button>';
+    const [again, close] = bar.querySelectorAll('button');
+    again.addEventListener('click', () => location.reload());
+    close.addEventListener('click', () => { this.artWarned = true; bar.remove(); });
     this.root.append(bar);
   }
 
@@ -177,7 +180,7 @@ export class MobileUI {
       const items = g.menuItems();
       // はじめての人は、選ぶ画面をはさまず、そのまま「やさしい」の営業へ進める
       if (done && !DIFFICULTIES.some((d) => g.store.loadBest(d.id))) items.splice(0, 1, { text: '「やさしい」で開店する', kana: '', act: () => g.startFirst() }, { ...items[0], text: '営業をえらぶ', kana: '' });
-      const note = done ? '本番は3分間。手が空いたら、少ない素材を取りに行こう。'
+      const note = done ? '本番は3分間。素材を取りに行く間も、時計は進みます。'
         : g.runUI.inRun ? `中断すると、${(g.runUI.run?.day ?? 0) + 1}日目は開店からやり直しです。` : '';
       const run = (it: (typeof items)[number]) => () => {
         g.sound.select();

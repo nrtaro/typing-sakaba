@@ -87,20 +87,22 @@ function introGuest(g: G, icons: MobileUI['icons'], eating: boolean) {
 
 function boardTop(b: DailyBoard | null | undefined) {
   const t = b?.top[0];
-  return t ? `${mark('crown')} ${esc(t.name)} ${yen(t.score)}` : b ? 'まだ1位がいません' : '';
+  return t ? `${mark('crown')} <i>${esc(t.name)}</i>&nbsp;${yen(t.score)}` : b ? 'まだ1位がいません' : '';
 }
 
 /** ふくびきの絵を先に読む（開いた直後に枠が空にならないように） */
 let loaded = false;
-function preload() {
+function preload(icons: MobileUI['icons'], art: MobileUI['g']['art']) {
   if (loaded) return;
   loaded = true;
+  const smile = (n: number) => art?.sheet('guests-seated').asset.animations?.[n]?.states?.smile ?? n * 4;
+  icons.warm([...(['family-wife', 'family-master', 'family-daughter'] as const).flatMap((id): [string, number, number?][] => [[id, 0], [id, 0, 0.5]]), ...[0, 3, 4].map((n): [string, number] => ['guests-seated', smile(n)]), ...INGREDIENT_ORDER.map((id): [string, number] => ['icons-dishes', ICON_INDEX[id]])]);
   setTimeout(() => { for (const f of FUKU_ART) new Image().src = fukubikiUrl(f); }, 1500);
 }
 
-function title({ g, sheet }: MobileUI) {
+function title({ g, sheet, icons }: MobileUI) {
   const [start, help, rank, rec, fuku, conf] = g.menuItems();
-  preload();
+  if (g.art) preload(icons, g.art);
   const best = DIFFICULTIES.map((d) => ({ d, b: g.store.loadBest(d.id) }));
   const top = g.boards?.state === 'ready' ? boardTop(g.boards.value?.[g.settings.difficulty]) : '';
   const state = [best.map((x) => x.b?.score), top, g.coinsNow(), g.unreadRecords(), g.canPullNow(), g.settings.difficulty];
@@ -170,7 +172,7 @@ function difficulty({ g, sheet, icons }: MobileUI) {
     const rd = isDaily ? dailyRanks(d, dailyConditions(jstDate())) : d;
     const guests = [0, 3, 4].slice(0, i + 1).map((n) => icons.img('guests-seated', g.art?.sheet('guests-seated').asset.animations?.[n]?.states?.smile ?? n * 4, 'seat')).join('');
     return u.btn(`${d.id === 'easy' ? '<i class="tag green">はじめての人に</i>' : ''}<span class="head-row"><b>${d.name}</b><span class="lamps" aria-label="忙しさ${i + 1}">${pixel('lamp').repeat(i + 1)}</span><span class="crowd">${guests}</span></span><small>${text[d.id]}</small>
-      <span class="slate row-s">${b ? `<i>${isDaily ? '今日のベスト' : 'ベスト'}</i><strong>${yen(b.score)}　<mark>${rankFor(b.score, rd).name}</mark></strong>` : `<i>めざす売上</i><strong>${rankLine(rd, 'B A')}</strong>`}</span>`, tap(g, items[i].act), { cls: `wood hang level ${d.id}${d.id === pick ? ' cur' : ''}` });
+      <span class="slate row-s">${b ? `<i>${isDaily ? '今日のベスト' : 'ベスト'}</i><strong>${yen(b.score)}　<mark>${rankFor(b.score, rd).name}</mark></strong>${((up) => (up ? `<small class="up">${up.name}まで あと${yen(up.need)}</small>` : ''))(nextRank(b.score, rd))}` : `<i>めざす売上</i><strong>${rankLine(rd, 'B A')}</strong>`}</span>`, tap(g, items[i].act), { cls: `wood hang level ${d.id}${d.id === pick ? ' cur' : ''}` });
   }).join('')));
 }
 
@@ -188,7 +190,7 @@ export function condCard(c: Condition, d: DifficultyId, date: string) {
 
 /** PC版の文のうち、キーボードを前提にした言い方を直す */
 export const flickWords = (s: string) => s.replace(/打鍵/g, '入力').replace(/打ち切/g, '入れき').replace(/打ちまちがい/g, '入れまちがい').replace(/Enter\s*で/g, '「店に戻る」で')
-  .replace(/コンボが切れるまでのミス/g, '許されるミスの追加：').replace(/は今のまま/g, 'なし').replace(/^が\+1回|(?<=：)が\+1回/g, '+1回');
+  .replace(/コンボが切れるまでのミス/g, '許されるミスの追加：').replace(/は今のまま/g, 'なし').replace(/^が\+1回|(?<=[：→])が\+1回/g, '+1回');
 
 export function rows(list: RankedScore[], me?: { rank: number; score: number } | null) {
   return list.map((s) => {
@@ -235,14 +237,15 @@ function prep({ g, sheet, icons }: MobileUI) {
 
 /** 【素材切れを先に伝える秒数】 */
 const STUCK_FIRST = 20;
-/** Cのとき、いちばん大きな原因を1つだけ伝える */
-function rankTip(c: LossCause) {
+/** いちばん大きな原因を1つだけ伝える。Cより上では、はっきりした原因があるときだけ */
+function rankTip(c: LossCause, always: boolean) {
   const over = [
     // 素材切れで長く止まった日は、怒りより先に伝える（怒りは、止まった結果であることが多い）
     { k: c.stuck / STUCK_HINT + (c.stuck >= STUCK_FIRST ? c.angry / ANGRY_HINT : 0), t: `素材切れで${c.stuck}秒止まった。残りが2〜3個になったら調達へ` },
     { k: c.angry / ANGRY_HINT, t: `お客が${c.angry}人、怒って帰った。「いそいで！」の札から先に出そう` },
     { k: c.missRate / MISS_HINT, t: `ミスが${Math.round(c.missRate * 100)}%。少しゆっくり正確に打つと、コンボが続いて伸びる` },
   ].sort((a, b) => b.k - a.k)[0];
+  if (!always && over.k < 1) return '';
   return `こつ：${over.k >= 1 ? over.t : 'たくさん出すほど伸びる。打つ前に、次の札の読みも見ておこう'}`;
 }
 
@@ -271,17 +274,18 @@ function result({ g, sheet, icons }: MobileUI) {
     const rest = items.slice(1);
     const first = ACHIEVEMENTS.find((a) => a.id === r.unlocked?.[0]);
     const short = PULL_PRICE - (r.coins ?? 0);
+    const tip = g.cause && ['C', 'B', 'A'].includes(r.rank) ? rankTip(g.cause, r.rank === 'C') : '';
     return `<div class="body result s${step}" data-rank="${r.rank}">
       ${r.best && step >= 3 ? `<div class="confetti">${Array.from({ length: 28 }, (_, i) => `<i style="left:${(i * 37) % 100}%;animation-delay:${(i % 9) * 0.17}s;background:${['#ffd25c', '#ff7fb0', '#7fc8ff', '#7ff0d8', '#fff7ea'][i % 5]}"></i>`).join('')}</div>` : ''}
       ${r.best && step >= 1 ? '<i class="rays"></i>' : ''}<h1>${r.daily ? `ひがわり営業<small>${dateLabel(r.daily.date)}のお題</small>` : '本日の営業終了'}</h1>${r.daily ? `<p class="themes">${r.daily.conds.map((c) => `<span>${condIcon(c.id)}${esc(condTitle(c, r.difficultyId))}</span>`).join('')}</p>` : ''}
       <div class="sum"><b id="count">0</b><small>円</small></div>
       <div class="stamp">${seal(r.rank, `w${r.rank.length}`)}<span><small>${r.difficulty}</small>${esc(r.title)}<em>${up ? `${up.name}まで あと${yen(up.need)}` : 'いちばん上のランク！'}</em></span></div>
       <p class="best ${r.best ? 'new' : ''}">${r.best ? (g.firstRecord ? `<span>はじめての記録！</span>${up ? `<span>つぎは${up.name}をめざそう</span>` : ''}` : r.daily ? '今日のベスト更新！' : '自己ベスト更新！') : old && r.score < old.score ? `${r.daily ? '今日のベスト' : '自己ベスト'} ${yen(old.score)}まで あと${yen(old.score - r.score)}` : ''}</p>
-      ${crew(icons, step >= 1 && (r.best || r.rank !== 'C'))}
-      ${r.rank === 'C' && g.cause ? `<p class="note tip">${rankTip(g.cause)}</p>` : ''}
-      <div class="stats">${[[`${r.served}皿`, '出した料理'], [r.maxCombo, '最大コンボ'], [`${r.angry}人`, '怒って帰った'], [r.kps.toFixed(2), '入力/秒'], [`${(r.accuracy * 100).toFixed(1)}%`, '正確さ'], [`${r.trips}回`, '調達']].map(([v, l]) => `<div><b>${v}</b><small>${l}</small></div>`).join('')}</div>
       ${first ? `<div class="unlock"><span>${mark('medal')} 実績が開いた！</span> <span>「${esc(first.title)}」</span>${r.unlocked.length > 1 ? `<span>ほか${r.unlocked.length - 1}件</span>` : ''}</div>` : ''}
       ${r.credited ? `<p class="note">貯金箱 +${yen(r.credited)}${r.canPull ? '' : short > 0 ? `（福引まで あと${yen(short)}）` : ''}</p>` : ''}
+      ${crew(icons, step >= 1 && (r.best || r.rank !== 'C'))}
+      ${tip ? `<p class="note tip">${tip}</p>` : ''}
+      <div class="stats">${[[`${r.served}皿`, '出した料理'], [r.maxCombo, '最大コンボ'], [`${r.angry}人`, '怒って帰った'], [r.kps.toFixed(2), '入力/秒'], [`${(r.accuracy * 100).toFixed(1)}%`, '正確さ'], [`${r.trips}回`, '調達']].map(([v, l]) => `<div><b>${v}</b><small>${l}</small></div>`).join('')}</div>
       ${r.daily ? `<p class="send ${s.state}">${s.receipt ? `今日${s.receipt.rank}位 ／ ${s.receipt.total}人中` : s.state === 'sending' ? 'ランキングに送信中…' : s.state === 'error' ? `${esc(s.message)}（端末の記録は保存済み）` : ''}</p>${boards?.top.length ? `<ol class="rank">${rows(boards.top.slice(0, 5), boards.me)}</ol>` : ''}` : ''}
     </div>
     <footer class="acts">${main ? u.btn(main.kana === 'のせる' ? `ランキングに${esc(main.text)}` : esc(MENU_NAME[main.kana] ?? main.text), tap(g, main.act), { cls: 'b main big' }) : u.btn('結果を見る', () => { if (g.t - g.resultAt > 0.5) g.resultAt = g.t - RESULT_READY; }, { cls: 'b' })}

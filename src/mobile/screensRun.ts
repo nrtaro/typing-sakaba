@@ -184,7 +184,7 @@ export function buildRun(ui: MobileUI) {
     const aided = s.loop === m.loop && aidFor(m.losses) > 0;
     const hint = runHint(s.cleared, s.owned, r.cause, m) ?? r.hint(s.cleared, s.owned, s.pairs);
     sheet.show('end', [s.at, ready], (u) => `<div class="body result s2${s.cleared ? ' seq' : ''}">
-      ${s.cleared ? `<i class="rays"></i>${confetti()}${noren(rank, 'big drop')}` : ''}
+      ${s.cleared ? `<i class="rays"></i>${confetti()}${noren(rank, ready ? 'big' : 'big drop')}` : ''}
       <h1><small>のれん${s.loop}枚目${s.cleared && s.first ? '・初めて' : ''}</small>${s.cleared ? '4日間の営業、完走' : `${s.day + 1}日目で店じまい`}</h1>${s.cleared ? '<b class="hail">走りきった！</b>' : ''}
       <div class="sum small"><small>合計</small><b>${s.total.toLocaleString()}</b><small>円</small></div>
       ${crew(ui.icons, s.cleared)}
