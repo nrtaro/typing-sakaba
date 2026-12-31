@@ -60,7 +60,44 @@ describe('フリックキー', () => {
     const [back, clear] = pad.el.querySelectorAll('.cmd');
     back.dispatchEvent(ev('pointerdown', 2, 0, 0));
     clear.dispatchEvent(ev('pointerdown', 3, 0, 0));
+    expect(typed).toEqual(['さ', 'BACK']);
+    clear.dispatchEvent(ev('pointerup', 3, 4, 4));
     expect(typed).toEqual(['さ', 'BACK', 'CLEAR']);
+  });
+
+  it('全消しは、触れたまま離れた所へずらして離すと消えない', () => {
+    const clear = pad.el.querySelector('.cmd.clear')!;
+    clear.dispatchEvent(ev('pointerdown', 3, 0, 0));
+    clear.dispatchEvent(ev('pointerup', 3, 60, 0));
+    expect(typed).toEqual([]);
+  });
+
+  it('短いはじきも、離すときに指が戻ったはじきも、はじいた字になる。戻して止めたときだけ取り消す', () => {
+    let now = 1000;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+    down('か'); send('pointermove', 1, 87, 100); send('pointerup', 1, 87, 100);
+    down('か'); send('pointermove', 1, 70, 100); now += 40; send('pointermove', 1, 92, 100); send('pointerup', 1, 97, 100);
+    down('か'); send('pointermove', 1, 70, 100); now += 300; send('pointermove', 1, 99, 100); send('pointerup', 1, 99, 100);
+    down('か'); send('pointermove', 1, 94, 106); send('pointerup', 1, 94, 106);
+    clock.mockRestore();
+    expect(typed).toEqual(['き', 'き', 'か', 'か']);
+  });
+
+  it('両手打ち：次の指が触れても、前の指のはじきは最後まで待つ。後の指が先に離れても順は変わらない', () => {
+    down('あ', 1); down('か', 2);
+    send('pointermove', 1, 70, 100); send('pointerup', 1, 70, 100); send('pointerup', 2, 100, 100);
+    down('さ', 1); down('た', 2);
+    send('pointermove', 1, 100, 70); send('pointerup', 2, 100, 100); send('pointerup', 1, 100, 70);
+    expect(typed).toEqual(['い', 'か', 'す', 'た']);
+  });
+
+  it('キーの間に触れても近いキーが反応し、かなからはみ出した指は⌫にならない', () => {
+    const box = (e: Element, x: number, y: number, w: number, h: number) => { e.getBoundingClientRect = () => ({ left: x, top: y, right: x + w, bottom: y + h, width: w, height: h }) as DOMRect; };
+    box(pad.el.querySelector('.cmd.del.left')!, 8, 0, 54, 100);
+    box(key('あ'), 68, 0, 77, 48); box(key('か'), 151, 0, 77, 48); box(key('た'), 68, 54, 77, 48);
+    const touch = (x: number, y: number) => { send('pointerdown', 7, x, y); send('pointerup', 7, x, y); };
+    touch(147, 20); touch(149, 20); touch(100, 50); touch(100, 53); touch(59, 20); touch(40, 20);
+    expect(typed).toEqual(['あ', 'か', 'あ', 'た', 'あ', 'BACK']);
   });
 
   it('1文字消すキーを左へはじくと、全部消える（1回だけ）。ほかの向きでは消えない', () => {

@@ -195,7 +195,7 @@
   .mb .typed { height: 32px; }
   .mb .typed:has(> em) { display: flex; }
   .mb .typed em + span { line-height: 28px; }
-  .mb .pad { gap: 4px; padding-block: 4px 4px; }
+  .mb .pad { gap: 4px; padding-block: 4px 4px; grid-auto-rows: 44px; }
 }
 
 /* コンボが始まるまで：火の消えたちょうちん */
