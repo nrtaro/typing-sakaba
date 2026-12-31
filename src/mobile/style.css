@@ -571,6 +571,12 @@ html, body { overscroll-behavior: none; }
   .title .info { font-size: 15px; }
   .title .b { font-size: 18px; }
   .legal { font-size: 14px; }
+  /* 周辺画面と窓は、組み方を変えずにまとめて大きくする */
+  .sheet > .body, .intro, .box { zoom: 1.2; }
+  .sheet h1 { font-size: 23px; }
+  .sheet footer .b { font-size: 18px; }
   .board { font-size: 16px; }
+  .coach { font-size: 17px; padding: 8px 12px; }
+  .coach b { font-size: 18px; }
 }
 .prize .b.small { min-width: 44px; padding-inline: 2px; }

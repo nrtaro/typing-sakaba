@@ -36,7 +36,7 @@ export class MobileShopView extends ShopView {
     super.pop(slot, slot === 'combo' ? { ...p, y: p.y - 25 } : p);
   }
 
-  /** 怒って帰る客。注文札より手前に描き、気持ちの吹き出しを付ける */
+  /** 怒って帰る客。ふだんは手前に描き、気持ちの吹き出しを付ける */
   private readonly mad = new WeakSet<object>();
   private madSeats: number[] = [];
 
@@ -91,7 +91,9 @@ export class MobileShopView extends ShopView {
       const at = this.madSeats.findIndex((i) => Math.abs(TAVERN_SEATS[i].x - e.x) < 5 && Math.abs(TAVERN_SEATS[i].ty - e.y) < 6);
       if (at >= 0) { this.mad.add(e); this.madSeats.splice(at, 1); }
       if (!this.mad.has(e)) continue;
-      this.drawWalker(sc, this.art, e.look, e.x, e.y, e.distance, true);
+      // ほかの客の注文札の前では、札の後ろを通す（読みを隠さない）
+      const behind = shop.seats.some((s, i) => s?.state === 'wait' && Math.abs(TAVERN_SEATS[i].x - e.x) < CARD_W / 2 + 12 && e.y > TAVERN_SEATS[i].ty - 80 && e.y - 45 < TAVERN_SEATS[i].ty - 30);
+      if (!behind) this.drawWalker(sc, this.art, e.look, e.x, e.y, e.distance, true);
       const w = sc.W('プンプン！', 9) + 8;
       const x = Math.max(sc.ext.x0 + 2, Math.min(sc.ext.x1 - w - 2, e.x - w / 2));
       const y = e.y - 56 + Math.sin(this.time * 18) * 0.8;
@@ -104,6 +106,10 @@ export class MobileShopView extends ShopView {
     if (!this.art) return;
     void t;
     this.light = (['morning', 'noon', 'night'] as const)[shop.phaseIndex] ?? 'night';
+    // 掛け声・同時の皿・組の知らせは、上の棚の前に縦に並べる（コンボの数字と注文札に重ねない）
+    const top = sc.ext.y0;
+    const low = sc.ext.h < 225; // 棚が見えない低い画面では、おやじと看板娘の間へ上げる
+    this.notes = low ? { x: 118, callout: top + 14, chain: top + 28, pair: top + 32 } : { x: 88, callout: top + 27, chain: top + 40, pair: top + 62 };
     this.drawAmber(sc, shop, this.art);
     this.drawRunFx(sc, shop);
     this.drawOrders(sc, shop);
