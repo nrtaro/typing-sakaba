@@ -29,8 +29,17 @@ export function buildRoom(art: Art, id: string, width: number): HTMLCanvasElemen
     if (w > 0 && h > 0) g.drawImage(img, r(sx), r(sy), r(w), r(h), r(x), r(y - WALL_TOP), r(w), r(h));
   };
   // 床板を敷き詰める（1段ごとに横へずらして、継ぎ目をそろえない）
+  // 隣どうしは鏡写しにして、つなぎ目で板の明るさと木目が切れないようにする
   for (let row = 0, y = 104; y < ROOM_BOTTOM; row++, y += PLANK.h) {
-    for (let x = -((row * 47) % PLANK.w); x < width; x += PLANK.w) put(PLANK.x, PLANK.y, PLANK.w, PLANK.h, x, y);
+    let flip = row % 2 === 1;
+    for (let x = -((row * 47) % PLANK.w); x < width; x += PLANK.w, flip = !flip) {
+      if (!flip) { put(PLANK.x, PLANK.y, PLANK.w, PLANK.h, x, y); continue; }
+      g.save();
+      g.translate(r(x) + r(PLANK.w), 0);
+      g.scale(-1, 1);
+      g.drawImage(img, r(PLANK.x), r(PLANK.y), r(PLANK.w), r(PLANK.h), 0, r(y - WALL_TOP), r(PLANK.w), r(PLANK.h));
+      g.restore();
+    }
   }
   // 右側：壁と窓
   const rightW = width - KITCHEN_W;

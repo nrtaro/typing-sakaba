@@ -108,7 +108,11 @@ export class MobileUI {
     buildScreen(this);
     const low = this.sheet.el.querySelector<HTMLElement>('.title .counter') ?? (view === 'try' ? g.pad.el : null);
     // 横向きでは札やキーが右に並ぶので、店内は上げない
-    (g.sc as PortraitScreen).setUnder(low && low.offsetWidth > innerWidth * 0.8 ? low.offsetHeight : 0);
+    const sc = g.sc as PortraitScreen;
+    const board = innerWidth > innerHeight ? this.sheet.el.querySelector<HTMLElement>('.title .board') : null;
+    // 横向きのタイトルでは、看板と記録の下におやじの顔が見える所まで、店内を下げる
+    if (board) sc.showBelow(board.getBoundingClientRect().bottom);
+    else sc.setUnder(low && low.offsetWidth > innerWidth * 0.8 ? low.offsetHeight : 0);
   }
 
   /** れんしゅうの手順の札 */

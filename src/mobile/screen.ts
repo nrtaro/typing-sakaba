@@ -7,6 +7,8 @@ export const MW = 240;
 export const MIN_H = 206;
 /** 店内の下端（手前の机の足元の少し下） */
 export const FLOOR_BOTTOM = 290;
+/** おやじの頭の上端 */
+const HEAD_Y = 78;
 /** 横に広げる上限（これより広い枠では、全体を大きくして上を切る） */
 const MAX_W = 420;
 
@@ -20,6 +22,12 @@ export class PortraitScreen extends Screen {
     if (Math.abs(px - this.under) < 1) return;
     this.under = px;
     this.fit();
+  }
+
+  /** 上の px（CSS）が看板で隠れるとき、おやじの頭がその下に出るように店内を下げる */
+  showBelow(px: number) {
+    const s = this.S / Math.min(3, window.devicePixelRatio || 1);
+    this.setUnder(-Math.max(0, FLOOR_BOTTOM - this.vh - (HEAD_Y - px / s)) * s);
   }
 
   /** 測った文字の幅（基準の座標）。同じ札の字を毎コマ測り直さない */

@@ -57,7 +57,7 @@ export function buildHelp(ui: MobileUI) {
         <li>${icons.img('family-master', 0, '', 0.5)}<span><b>3分間でどれだけ売り上げるか</b>待たせすぎると、お客は怒って帰る</span></li></ol>
         ${tryBox(g, cheer ? null : word, '試しに打ってみよう', done)}
         <div class="row">${u.btn('ほかの言葉', () => { tryAt++; g.sound.select(); })}${u.btn('はじめの案内', tap(g, () => startIntro(g, 'help')))}</div>
-        <p class="note"><b class="k">⌫</b> 1文字消す　<b class="k">全消し</b> 打ちかけを全部消す　<b class="k">❚❚</b> 右上のボタンで一時停止</p>
+        <p class="note"><span class="nb"><b class="k">⌫</b> 1文字消す</span>　<span class="nb"><b class="k">全消し</b> 打ちかけを全部消す</span>　<span class="nb"><b class="k">❚❚</b> 右上のボタンで一時停止</span></p>
         <p class="note">「が」は「か」のあとに「小゛゜」。「ぱ」は2回押す。「っ・ゃ」も同じキー</p>`;
     } else if (page === 1) {
       const text: Record<string, string[]> = {

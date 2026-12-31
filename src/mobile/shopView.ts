@@ -12,7 +12,7 @@ import { ShopView, URGENT, CONFETTI, FINAL_SECONDS, cardBadge } from '../ui/shop
 import { FAMILY_COLOR } from '../core/build';
 import { COUNTER, Room, ROOM_H, ROOM_Y } from './room';
 import { MW } from './screen';
-import { drawKana, kanaSize, minSize, splitKana } from './kana';
+import { drawKana, fitKana, kanaSize, minSize, splitKana } from './kana';
 
 const CARD_W = 77;
 const BADGE = { 1: '#dce4ee', 2: '#ffe27a', 3: '#ff9a5a' } as const;
@@ -129,6 +129,8 @@ export class MobileShopView extends ShopView {
     const k = img.width / Math.ceil(e.w);
     const y0 = Math.max(e.y0, ROOM_Y);
     const h = Math.min(e.y1, ROOM_Y + ROOM_H) - y0;
+    // 揺れている間は、ひと回り大きい絵を下に敷く（画面の端に暗い帯を出さない）
+    if (this.shakeT > 0) sc.blit(img, 0, (y0 - ROOM_Y) * k, e.w * k, h * k, e.x0 - 8, y0 - 8, e.w + 16, h + 16);
     sc.blit(img, 0, (y0 - ROOM_Y) * k, e.w * k, h * k, e.x0, y0, e.w, h);
     this.shift = -e.x0;
   }
@@ -170,8 +172,9 @@ export class MobileShopView extends ShopView {
     const live = shop.input.active.find((l) => l.target.id === `seat:${i}`);
     const dim = typing && !live && !also;
     const a = dim ? 0.55 : 1;
-    const KANA_SIZE = kanaSize(sc);
-    const lines = splitKana(g.dish.kana, Math.floor((CARD_W - 6) / KANA_SIZE));
+    const base = kanaSize(sc);
+    const lines = splitKana(g.dish.kana, Math.floor((CARD_W - 6) / base));
+    const KANA_SIZE = fitKana(lines, base, CARD_W - 5);
     const w = CARD_W;
     // 料理名・素材の数・印は、小さい画面でも11px相当より小さくしない
     const small = minSize(sc, 7);
@@ -254,7 +257,8 @@ export class MobileShopView extends ShopView {
   /** はじめての営業：出してほしい注文札を光らせ、下から矢印で指す（やり方の文は、キーのすぐ上の欄に出す） */
   protected override drawGuide(sc: Screen, shop: Shop) {
     if (this.guide !== 'order' || shop.input.typed) return;
-    const i = shop.seats.findIndex((g) => g?.state === 'wait');
+    // いま出せる注文だけを指す（素材が足りない札を指すと、打っても出せない）
+    const i = shop.seats.findIndex((g) => g?.state === 'wait' && !shop.canMake(g.dish).length);
     if (i < 0) return;
     const s = TAVERN_SEATS[i];
     const y = s.ty - 21 + Math.sin(this.time * 5) * 1.5;

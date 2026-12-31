@@ -150,6 +150,8 @@ export class MobileGame extends Game {
       this.drawCountdownSign();
     } else if (this.demo) {
       this.demo.view.drawTavern(sc, this.demo.shop);
+      // 近い席の声が重なって読めなくならないように、先に出た声だけを残す
+      this.cheers = this.cheers.filter((c, i, all) => !all.slice(0, i).some((o) => Math.abs(o.x - c.x) < 46 && Math.abs(o.y - o.t * 14 - (c.y - c.t * 14)) < 13));
       drawCheers(this);
       sc.cover('#170e0a', this.mode === 'title' ? 0.12 : 0.55);
     } else sc.clearScreen();
@@ -172,6 +174,8 @@ export class MobileGame extends Game {
     sc.cover(C.bg, 0.45);
     sc.panel(16, y, MW - 32, 52, 'rgba(42,27,38,0.96)', C.gold);
     if (this.art) this.art.drawHead(sc, `family-${away.who}`, 0, 24, y + 8, 36, 0.5);
+    // 帰りの札の下から、直前の掛け声をはみ出させない
+    if (trip.phase === 'outro') this.tripView.shout = null;
     if (trip.phase === 'intro') {
       sc.TB(`${FAMILY_NAME[away.who]}が${away.place}へ`, 70, y + 9, 13, C.gold3, 'left');
       sc.TB(`${away.act}に出かけた！`, 70, y + 29, 12, C.w, 'left');

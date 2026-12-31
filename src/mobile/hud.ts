@@ -167,9 +167,15 @@ export class Hud {
       g.pad.guide(t && !t.gained ? (t.step === 'lack' && g.shop!.seats.some((x) => x?.state === 'wait') ? 'つ' : g.nextKey()) : t?.step === 'serve2' ? g.nextKey() : null, !!t);
       const s = g.shop!;
       const waiting = s.seats.some((x) => x?.state === 'wait');
-      const first = !inTrip && g.view.guide === 'order' && waiting;
+      // 出せる注文が1つもないときは、打つことではなく調達を案内する
+      const canServe = s.seats.some((x) => x?.state === 'wait' && !s.canMake(x.dish).length);
+      const first = !inTrip && g.view.guide === 'order' && canServe;
+      const idle = t?.step === 'lack' ? '「つり」の札を押すか、「つり」とはじく'
+        : !waiting ? 'お客さんを待っています…'
+          : canServe ? '注文の読みをはじくと、料理が出る'
+            : s.noTrips ? '素材が足りない。出せる注文を待とう' : '素材が足りない。光っている札で調達へ';
       cls(this.typed, 'first', first);
-      put(this.typed, `<small>${inTrip ? '出てきた言葉をはじこう' : first ? '札の読みを、キーではじいて料理を出そう！' : waiting ? '注文の読みをはじくと、料理が出る' : s.away ? '' : 'お客さんを待っています…'}</small>`);
+      put(this.typed, `<small>${inTrip ? '出てきた言葉をはじこう' : first ? '札の読みを、キーではじいて料理を出そう！' : s.away ? '' : idle}</small>`);
       return;
     }
     const m = act[0].matcher as FlickMatcher;

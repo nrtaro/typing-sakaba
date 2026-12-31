@@ -7,6 +7,7 @@ import {
 import {
   AIDS, PERKS, RUN_ACHIEVEMENTS, RUN_DAYS, RUN_NAME, TRIALS, aidFor, availablePolicies, bestCleared, estimateFor, firstClearGift, goalFor, loopGoalMult, nextNorenRank, norenRank, roadOf, roadOffers, runTotal, trialsFor,
 } from '../core/run';
+import { MULT_CAP } from '../core/dishPrice';
 import { achievementItem } from '../core/collection';
 import { BOOK_TABS, RUN_KIND_NAME, helpLine, lossHint } from '../ui/runMode';
 import { esc, mark, yen, type Sheet } from './dom';
@@ -50,7 +51,7 @@ export function buildRunPick(ui: MobileUI, target: Sheet) {
   target.show(`runpick${p.slot}${p.swap ? 'swap' : ''}`, [p.offers, p.rerolled, p.swap?.id, p.chosen?.offer.id, run.rerolls, run.owned], (u) => {
     const items = r.menuItems();
     const head = p.swap ? `「${policyOf(p.swap.id).name}」を入れるために外す方針` : `${run.day + 1}日目・${SLOT[p.slot]}の方針`;
-    const lead = p.swap ? '外す方針を押す' : shop ? `いま ${yen(shop.score)}／目標 ${yen(goal)}・残り${Math.ceil(shop.timeLeft)}秒<br>営業は止まっています`
+    const lead = p.swap ? '外す方針を押す' : shop ? `いま ${yen(shop.score)}／目標 ${yen(goal)}・残り${Math.ceil(shop.timeLeft)}秒<br> 営業は止まっています`
       : p.slot === 0 && run.boost ? `${run.day === 0 && run.aid > 0 ? '常連の見舞い' : 'ごほうび'}：今朝の方針は、Lvが1つおまけ` : '1つ押して選ぶ。選ぶと、すぐ効き始める';
     const cards = p.swap ? run.owned.map((o, i) => {
       const pol = policyOf(o.id);
@@ -102,7 +103,7 @@ export function buildRun(ui: MobileUI) {
       ${run ? `<div class="panel hot"><b>挑戦の途中：のれん${run.loop}枚目・${run.day + 1}日目</b><p>ここまでの売上 ${yen(runTotal(run))}${run.aid > 0 ? '・常連の見舞いつき' : ''}</p>${build(run.owned)}</div>`
         : `<div class="panel"><b>つぎの挑戦</b><div class="turnpage">${u.btn('‹', () => r.pickKey('ArrowLeft'), { cls: 'step', off: m.pick <= 1, label: '下ののれん' })}<b>のれん${m.pick}枚目<small>${m.pick === m.loop ? `初クリアのご祝儀 +${yen(firstClearGift(m.pick))}` : 'ご祝儀なし'}</small></b>${u.btn('›', () => r.pickKey('ArrowRight'), { cls: 'step', off: m.pick >= m.loop, label: '上ののれん' })}</div>
           <div class="goals">${Array.from({ length: RUN_DAYS }, (_, d) => `<span><small>${d + 1}日目</small>${goalFor(d, m.pick, 'joren').toLocaleString()}</span>`).join('')}</div>${aid ? `<p class="ok">常連の見舞い：${AIDS.slice(0, aid).map((a) => esc(a.text)).join('／')}</p>` : ''}</div>`}
-      <div class="panel"><b>あそびかた</b><ul><li>毎日の売上目標に届かないと、そこで店じまい</li><li>朝・昼・夜に「方針」を1つずつ選ぶ</li><li>同じ皿に効く方針は、倍率が掛け算で重なる</li></ul></div>
+      <div class="panel"><b>あそびかた</b><ul><li>毎日の売上目標に届かないと、そこで店じまい</li><li>朝・昼・夜に「方針」を1つずつ選ぶ</li><li>同じ皿に効く方針は、倍率が掛け算で重なる（全部込みで×${MULT_CAP}まで）</li></ul></div>
       ${run ? u.btn('この挑戦をやめて、さいしょから', tap(g, () => ui.ask('さいしょから始める？', `のれん${run.loop}枚目・${run.day + 1}日目までの挑戦と、集めた方針が消えます。元には戻せません。`, 'さいしょから', act('さいしょから'))), { cls: 'b small wide' }) : ''}
       ${trials.length ? `<div class="panel"><b class="bad">のれん${loop}枚目の試練</b>${trials.map((t) => `<p><b>${t.name}</b>　${T(t.text(loop))}</p>`).join('')}</div>` : ''}
       <div class="panel"><b>これまでの記録</b><dl>${[

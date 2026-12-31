@@ -1,3 +1,4 @@
+import { splitKana } from '../src/mobile/kana';
 import { describe, expect, it } from 'vitest';
 import { DISHES, TRIPS } from '../src/core/shopConfig';
 import { inputMode } from '../src/mobile/inputMode';
@@ -105,5 +106,19 @@ describe('どちらの版を開くか', () => {
     expect(inputMode('', false, 'flick')).toBe('flick');
     expect(inputMode('?input=flick', true, 'keyboard')).toBe('flick');
     expect(inputMode('', true, 'こわれた値')).toBe('flick');
+  });
+});
+
+describe('読みの2行分け', () => {
+  it('どの料理も、2行にしても字が欠けず、言葉の途中で切れない', () => {
+    for (const d of DISHES) {
+      const lines = splitKana(d.kana, 5);
+      expect(lines.join('')).toBe(d.kana);
+      expect(Math.max(...lines.map((l) => l.length)), d.kana).toBeLessThanOrEqual(6);
+      for (const l of lines) expect(l, d.kana).not.toMatch(/^[ぁぃぅぇぉゃゅょっーん]/);
+    }
+    expect(splitKana('とりのからあげ', 5)).toEqual(['とりの', 'からあげ']);
+    expect(splitKana('くんせいにく', 5)).toEqual(['くんせい', 'にく']);
+    expect(splitKana('くんせいにく', 6)).toEqual(['くんせいにく']);
   });
 });
