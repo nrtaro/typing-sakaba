@@ -4,6 +4,7 @@ import { DAY_LENGTH, DISHES, INGREDIENT_NAME, INGREDIENT_ORDER, PHASES, TRIPS, t
 import type { FlickMatcher } from '../core/flick';
 import { MOD } from '../core/flick';
 import { SKILL_KANA } from '../core/shop';
+import { pixel, type PixelName } from './pixels';
 import { ICON_INDEX } from '../ui/amber/layout';
 import { paceState } from '../core/pace';
 import { esc, type Icons } from './dom';
@@ -27,6 +28,11 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60))
 /** 打ち進んだ量（かなの数＋打ちかけの操作。続けて押している途中は、まだ数えない） */
 const score = (m: FlickMatcher) => m.kanaPos + (m.needsMod ? 1 : 0);
 
+/** 時間帯の絵（朝・昼・夜） */
+const SKY: PixelName[] = ['dawn', 'sun', 'moon'];
+/** 【ちょうちんが明るくなるコンボ数】 */
+const LANTERN = [10, 30];
+
 interface Named { text: string; kana: string }
 
 export class Hud {
@@ -35,6 +41,9 @@ export class Hud {
   readonly voice = div('voice');
   readonly trips = div('trips');
   readonly typed = div('typed');
+  /** 残り時間の看板：時間帯の絵・残り時間・1日の進み */
+  private readonly clock = div('clock');
+  private readonly sky = div('sky');
   private readonly time = div('time');
   private readonly yen = div('yen');
   private readonly combo = div('combo');
@@ -55,12 +64,13 @@ export class Hud {
     pause.addEventListener('click', () => { g.sound.select(); g.autoPause(); });
     let acc = 0;
     this.phases.innerHTML = PHASES.map((p, i) => {
-      const s = `<span class="p${i}" style="left:${(acc / DAY_LENGTH) * 100}%;width:${(p.length / DAY_LENGTH) * 100}%">${p.name}</span>`;
+      const s = `<span class="p${i}" style="left:${(acc / DAY_LENGTH) * 100}%;width:${(p.length / DAY_LENGTH) * 100}%"></span>`;
       acc += p.length;
       return s;
     }).join('');
     this.phases.append(this.mark);
-    this.bar.append(this.time, this.yen, this.combo, pause, this.phases);
+    this.clock.append(this.sky, this.time, this.phases);
+    this.bar.append(this.clock, this.yen, this.combo, pause);
     for (const t of TRIPS) {
       // 押すボタンではなく、読みを打って出発する札
       const b = div(`trip ${t.id}`);
@@ -83,22 +93,29 @@ export class Hud {
     const trip = g.trip;
     const inTrip = trip?.phase === 'game' || trip?.phase === 'outro';
     const left = shop.timeLeft;
-    put(this.time, `<small>残り</small>${clock(left)}`);
-    cls(this.time, 'late', left < 20);
-    cls(this.time, 'beat', left <= 10 && left > 0);
+    put(this.time, clock(left));
+    cls(this.clock, 'late', left < 20);
+    cls(this.clock, 'beat', left <= 10 && left > 0);
     const pace = g.view.run ? null : g.view.pace;
     const st = pace === null ? 'even' : paceState(pace, g.view.paceBest);
-    put(this.yen, `${shop.score.toLocaleString()}<small>円</small>${pace !== null && st !== 'even' ? `<em class="${st}">ベスト${st === 'ahead' ? '+' : '−'}${Math.round(Math.abs(pace)).toLocaleString()}</em>` : ''}`);
+    const yen = shop.score.toLocaleString();
+    cls(this.yen, 'long', yen.length > 6);
+    put(this.yen, `<span>${pixel('coin')}<b aria-label="売上 ${yen}円">${yen}</b></span>${pace !== null && st !== 'even' ? `<em class="${st}">ベスト${st === 'ahead' ? '+' : '−'}${Math.round(Math.abs(pace)).toLocaleString()}</em>` : ''}`);
     const allow = shop.comboMissAllowance;
     put(this.combo, shop.combo > 1
-      ? `<b>${shop.combo}</b>コンボ${shop.multiplier > 1 ? `<em>×${shop.multiplier.toFixed(1)}</em>` : ''}<span class="life" aria-label="ミス猶予あと${shop.comboMissesLeft}回">${allow <= 6 ? Array.from({ length: allow }, (_, i) => `<i class="${i < shop.comboMissesLeft ? 'on' : ''}"></i>`).join('') : ''}</span>`
+      ? `<b>${shop.combo}</b><em>${shop.multiplier > 1 ? `×${shop.multiplier.toFixed(1)}` : 'コンボ'}</em><span class="life" aria-label="ミス猶予あと${shop.comboMissesLeft}回">${allow <= 6 ? Array.from({ length: allow }, (_, i) => `<i class="${i < shop.comboMissesLeft ? 'on' : ''}"></i>`).join('') : ''}</span>`
       : '');
-    cls(this.combo, 'hot', shop.combo >= 10);
+    // コンボが続くほど、ちょうちんが明るくなる（消えている → 灯る → 明るい → まぶしい）
+    const lit = String(shop.combo > 1 ? 1 + LANTERN.filter((n) => shop.combo >= n).length : 0);
+    if (this.combo.dataset.lit !== lit) this.combo.dataset.lit = lit;
     // 0.5%（約1秒）ごとにだけ動かす（毎コマ動かすと、そのたびに配置の計算が走る）
     const at = `${Math.round(Math.min(100, (shop.clock / DAY_LENGTH) * 100) * 2) / 2}%`;
     if (at !== this.markAt) { this.markAt = at; this.mark.style.left = at; }
     const ph = String(shop.phaseIndex);
     if (this.phases.dataset.ph !== ph) this.phases.dataset.ph = ph;
+    put(this.sky, pixel(SKY[shop.phaseIndex] ?? 'moon'));
+    const name = PHASES[shop.phaseIndex]?.name ?? '';
+    if (this.sky.getAttribute('aria-label') !== name) this.sky.setAttribute('aria-label', name);
 
     // 調達の札：在庫と、足りない素材
     cls(this.trips, 'out', inTrip);
@@ -118,7 +135,7 @@ export class Hud {
         const live = !!at;
         const lucky = shop.luckyTrip() === t.id;
         const note = this.stockNote(t.gives);
-        put(b, `<b><s>${at ? this.word(t.kana, at) : t.kana}</s>${t.act}</b><span>${t.gives.map((id) => {
+        put(b, `<b><s>${at ? this.word(t.kana, at) : t.kana}</s></b><span>${t.gives.map((id) => {
           const n = shop.stock[id];
           return `<i class="${need.has(id) ? 'need' : n <= 2 ? 'low' : ''}">${this.icons.img('icons-dishes', ICON_INDEX[id], '', 1, INGREDIENT_NAME[id])}${n}</i>`;
         }).join('')}</span>${note ? `<u class="${note[1]}">${note[0]}</u>` : ''}${lucky ? `<em>当たり×${shop.rules.luckyMult}</em>` : ''}`);

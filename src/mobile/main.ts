@@ -1,6 +1,7 @@
 // スマホ版の入口。席の数や難易度の切り替え（useFlick）は、読み込む前に src/main.ts が済ませている。
 import './style.css';
 import './skin.css';
+import './play.css';
 import { FONT_TEXT } from '../ui/fontText';
 import { MobileGame } from './game';
 import { MobileUI } from './ui';

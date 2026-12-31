@@ -1,4 +1,5 @@
 // 自作のフリックキー。指ごとに動きを追い、文字が決まったら onKey を呼ぶ。
+import { pixel } from './pixels';
 import { KEYS, MOD, flickDir, type Dir } from '../core/flick';
 
 /** 【はじいたとみなす距離】px（仮の値。実機で決める） */
@@ -38,8 +39,8 @@ export class Keypad {
     this.pop.hidden = true;
     const kana = (i: number) => this.button(KEYS[i], KEYS[i][0] === MOD ? '小゛゜' : KEYS[i][0]);
     // どちらの手でも届くように、「1文字消す」と「全消し」は左右の両方に置く
-    const back = (side: string) => this.command('⌫', '1文字消す', `del ${side}`, () => on.onBack());
-    const clear = (side: string) => this.command('全消し', '打ちかけを全部消す', `clear ${side}`, () => on.onClear());
+    const back = (side: string) => this.command(pixel('del'), '1文字消す', `del ${side}`, () => on.onBack());
+    const clear = (side: string) => this.command(`${pixel('broom')}<small>全消し</small>`, '打ちかけを全部消す', `clear ${side}`, () => on.onClear());
     const mod = this.modKey = kana(9);
     mod.classList.add('mod');
     // 「ー」は料理名によく出るので、1回押すだけのキーも置く（わ行の右はじきでも打てる）
@@ -80,7 +81,7 @@ export class Keypad {
     if (want === this.marked) return;
     this.marked = want;
     this.modKey.classList.toggle('call', !!m);
-    this.modKey.querySelector('b')!.innerHTML = m ? `${m.mark}${m.left > 1 ? `<i>×${m.left}</i>` : ''}` : '小゛゜';
+    this.modKey.querySelector('b')!.innerHTML = m ? `<span class="${m.mark === '小' ? '' : 'dm'}">${m.mark}</span>${m.left > 1 ? `<i>×${m.left}</i>` : ''}` : '小゛゜';
   }
 
   private button(chars: string[], label: string) {
