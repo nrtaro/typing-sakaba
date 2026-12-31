@@ -36,7 +36,7 @@ try {
     await fast(2.6, 'g.shop.phaseIndex===1&&!g.trip&&g.shop.timeLeft<110'); await snap('昼');
     await fast(2.6, 'g.shop.phaseIndex===2&&!g.trip&&g.shop.timeLeft<45'); await snap('夜');
     await fast(2.6, '!g.trip&&g.shop.timeLeft<9'); await snap('ラストスパート');
-    await fast(2.6); await sleep(700); await snap('結果1'); await sleep(2600); await snap('結果2');
+    await fast(2.6); await sleep(700); await snap('結果1'); await sleep(2600); await p.until('[...document.querySelectorAll(".mb button")].some((b)=>b.textContent.includes("もういちど"))', 15000); await snap('結果2');
     say('売上', await p.js('JSON.stringify([__game.result.score,__game.result.rank,__game.result.best])'));
     await p.press('もういちど'); await opened(); await p.press('Ⅱ').catch(async () => p.js('__game.autoPause()')); await snap('一時停止'); await p.press('営業にもどる'); await sleep(300);
     say('再開', await p.js('__game.paused+" "+__game.mode')); await p.js('__game.autoPause()'); await sleep(200); await p.press('タイトルへ'); await sleep(200); await p.press('やめてタイトルへ'); await sleep(200); say('やめた後', await p.mode());

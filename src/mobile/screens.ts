@@ -109,7 +109,7 @@ function title({ g, sheet }: MobileUI) {
       <div class="front"><div class="sign wood"><h1 class="logo">タイピング酒場</h1><p>～おやじと女将と看板娘～</p></div>
       <div class="board"><b>自己ベスト</b>${best.map(({ d, b }) => `<div class="${d.id === g.settings.difficulty ? 'cur' : ''}"><span>${d.name}</span><span>${b ? b.score.toLocaleString() : '―'}</span><em>${b ? rankFor(b.score, d).name : ''}</em></div>`).join('')}</div>
       <div class="gap"></div>
-      <div class="info">${top ? `<span>今日の1位 ${top}</span>` : ''}<span>${pixel('coin', 'coin')}貯金箱 ${yen(g.coinsNow())}</span></div>
+      <div class="info">${top ? `<span class="first"><b>今日の1位 </b>${top}</span>` : ''}<span class="purse-s">${pixel('coin', 'coin')}貯金箱 ${yen(g.coinsNow())}</span></div>
       </div><div class="counter">
         ${u.btn('<i>は</i><i>じ</i><i>め</i><i>る</i>', tap(g, start.act), { cls: 'enter-noren', label: 'はじめる' })}
         <div class="shelf">

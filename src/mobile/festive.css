@@ -179,6 +179,11 @@
 .title .info { flex-wrap: nowrap; gap: 6px; padding: 0 8px 6px; }
 .title .info span { min-width: 0; height: 28px; display: flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; overflow: hidden; }
 .title .info .coin { margin: 0; }
+.title .info { box-sizing: border-box; max-width: 100%; }
+.title .info .first { flex: 0 1 auto; display: block; line-height: 24px; text-overflow: ellipsis; }
+.title .info .purse-s { flex: none; }
+@media (max-width: 340px) { .title .info .first b { display: none; } }
+.title .info b { font-weight: normal; }
 /* 薄い字を読める濃さに */
 .item, .links .legal { color: #f3dcb0; }
 .mb button[aria-disabled=true] { opacity: .6; }
