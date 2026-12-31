@@ -52,6 +52,8 @@ export class Hud {
   private readonly mark = div('mark');
   private readonly cards = new Map<string, HTMLElement>();
   private readonly home = document.createElement('button');
+  /** 調達から「店に戻る」ボタン */
+  get homeButton() { return this.home; }
   private missAt = -10;
   private markAt = '';
   /** 怒って帰った客の分だけ売上が減ったことを、売上の看板の下に短く出す */
@@ -148,7 +150,7 @@ export class Hud {
         const live = !!at;
         const lucky = shop.luckyTrip() === t.id;
         const note = this.stockNote(t.gives);
-        put(b, `<b><s>${at ? this.word(t.kana, at) : t.kana}</s></b><span>${t.gives.map((id) => {
+        put(b, `<b><s>${at ? this.word(t.kana, at) : t.kana}</s>${t.act}</b><span>${t.gives.map((id) => {
           const n = shop.stock[id];
           return `<i class="${need.has(id) ? 'need' : n <= 2 ? 'low' : ''}">${this.icons.img('icons-dishes', ICON_INDEX[id], '', 1, INGREDIENT_NAME[id])}${n}</i>`;
         }).join('')}</span>${note ? `<u class="${note[1]}">${note[0]}</u>` : ''}${lucky ? `<em>当たり×${shop.rules.luckyMult}</em>` : ''}`);

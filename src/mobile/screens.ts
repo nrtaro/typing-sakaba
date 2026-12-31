@@ -111,7 +111,7 @@ function title({ g, sheet }: MobileUI) {
       <div class="gap"></div>
       <div class="info">${top ? `<span class="first"><b>今日の1位 </b>${top}</span>` : ''}<span class="purse-s">${pixel('coin', 'coin')}貯金箱 ${yen(g.coinsNow())}</span></div>
       </div><div class="counter">
-        ${u.btn('<i>は</i><i>じ</i><i>め</i><i>る</i>', tap(g, start.act), { cls: 'enter-noren', label: 'はじめる' })}
+        ${u.btn(`${pixel('mug')}<span>はじめる</span><i></i>`, tap(g, start.act), { cls: 'enter-sign', label: 'はじめる' })}
         <div class="shelf">
           ${u.btn(`${pixel('book')}<span>遊び方</span>`, tap(g, help.act), { cls: 'item' })}
           ${u.btn(`${pixel('trophy')}<span>ランキング</span>`, tap(g, rank.act), { cls: 'item' })}

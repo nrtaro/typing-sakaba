@@ -21,10 +21,17 @@ export function drawKana(sc: Screen, line: string, from: number, m: FlickMatcher
   });
 }
 
-/** 言葉1つぶんの寸法。漢字を大きく、読みをその上に小さく置く（かなだけの言葉は1段で大きく） */
+/**
+ * 【打つ言葉の字の大きさ】どの札でも「正式な表記を大きく、その上に読みを小さく」にそろえる。
+ * card=いくつも並ぶ札（注文・かり・さいしゅ）／solo=1枚だけの札（つり・しいれ）
+ */
+export const WORD = { card: { main: 12.5, read: 8.6 }, solo: { main: 21, read: 12 } } as const;
+
+/** 言葉1つぶんの寸法。かなだけの言葉（「いま！」など）は、読みを付けずに1段で大きく出す */
 export interface WordBox { text: string; kana: string; lines: string[]; k: number; t: number; h: number }
 /** one：読みを1行のまま縮めてよい下限（これより小さくなるなら2行に分ける） */
-export function wordBox(sc: Screen, text: string, kana: string, width: number, big: number, reading = 8.6, one = minSize(sc, 7)): WordBox {
+export function wordBox(sc: Screen, text: string, kana: string, width: number, size: { main: number; read: number }, one = minSize(sc, 7)): WordBox {
+  const { main: big, read: reading } = size;
   if (text.replace(/[！!]/g, '') === kana) {
     const k = Math.min(Math.max(big, reading), width / kana.length);
     return { text: '', kana, lines: [kana], k, t: 0, h: k + 2 };
@@ -32,8 +39,9 @@ export function wordBox(sc: Screen, text: string, kana: string, width: number, b
   const least = minSize(sc, 7);
   const want = Math.max(least, reading);
   const lines = width / kana.length >= one ? [kana] : splitKana(kana, Math.max(5, Math.floor(width / one)));
-  const k = fitKana(lines, want, width);
   const t = Math.min(big, (big * width) / sc.W(text, big));
+  // 長い名前で本文が縮んだときは、読みも一緒に縮めて、大小の差を保つ
+  const k = Math.min(fitKana(lines, want, width), Math.max(least, t * 0.74));
   return { text, kana, lines, k, t, h: lines.length * (k + 1.6) + t + 1.4 };
 }
 

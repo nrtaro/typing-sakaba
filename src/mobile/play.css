@@ -213,3 +213,41 @@
 /* 練習のつり：釣れるまでは「店に戻る」を押させない */
 [data-step=trip] .home:disabled { filter: saturate(.5) brightness(.8); }
 @media (orientation: portrait) { [data-step=trip] .coach { left: 38%; } }
+
+/* 調達の札：注文札と同じく、正式な表記を大きく、その上に小さく読み */
+.mb .trip { height: 58px; padding-top: 2px; }
+.mb .trip b { font-size: 16px; line-height: 17px; }
+.mb .trip b s { font-size: 12px; line-height: 13px; }
+.mb .trip > span { line-height: 20px; }
+@media (min-width: 700px) and (min-height: 700px) {
+  .mb .trip { height: 72px; }
+  .mb .trip b { font-size: 21px; line-height: 23px; }
+  .mb .trip b s { font-size: 15px; line-height: 17px; }
+  .mb .trip > span { line-height: 24px; }
+}
+@media (max-height: 530px) and (orientation: portrait) {
+  .mb .trip { height: 49px; padding-top: 0; }
+  .mb .trip b { font-size: 14px; line-height: 15px; }
+  .mb .trip b s { font-size: 11px; line-height: 12px; }
+}
+
+/* 打ちかけの欄も同じ決まり：上に小さく読み（打った所を示す）、下に大きく正式な表記 */
+.mb .typed em { grid-row: 2; font-size: 23px; line-height: 26px; color: #fff3d8; }
+.mb .typed em + span { grid-row: 1; font-size: 19px; line-height: 23px; }
+@media (max-height: 620px) and (orientation: portrait) {
+  .mb .typed em { font-size: 19px; line-height: 21px; }
+  .mb .typed em + span { font-size: 16px; line-height: 19px; }
+}
+@media (orientation: landscape) and (max-height: 600px) {
+  .mb .typed em { font-size: 18px; line-height: 20px; }
+  .mb .typed em + span { font-size: 15px; line-height: 18px; }
+}
+@media (min-width: 700px) and (min-height: 700px) {
+  .mb .typed em { font-size: 30px; line-height: 34px; }
+  .mb .typed em + span { font-size: 25px; line-height: 30px; }
+}
+@media (max-height: 530px) and (orientation: portrait) {
+  .mb .typed:has(> em) { flex-direction: row-reverse; gap: 12px; }
+  .mb .typed em { font-size: 17px; line-height: 28px; }
+  .mb .typed em + span { font-size: 15px; line-height: 28px; }
+}

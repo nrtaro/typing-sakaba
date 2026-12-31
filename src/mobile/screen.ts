@@ -41,6 +41,19 @@ export class PortraitScreen extends Screen {
   /** 測った文字の幅（基準の座標）。同じ札の字を毎コマ測り直さない */
   private readonly widths = new Map<string, number>();
 
+  /** 下端の中央をそろえたまま、k 倍に縮めて描く（低い画面で、場面を広く見せる）。中では ext も広がる */
+  zoomed(k: number, draw: () => void) {
+    if (k === 1) { draw(); return; }
+    const { S, vw, vh, DX, DY } = this;
+    const bottom = vh - DY;
+    this.S = S * k;
+    this.vw = vw / k;
+    this.vh = vh / k;
+    this.DX = (this.vw - MW) / 2;
+    this.DY = this.vh - bottom;
+    try { draw(); } finally { Object.assign(this, { S, vw, vh, DX, DY }); }
+  }
+
   override W(text: string, size: number) {
     const key = `${size}|${text}`;
     let w = this.widths.get(key);

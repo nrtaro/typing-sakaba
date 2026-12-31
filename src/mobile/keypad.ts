@@ -39,7 +39,7 @@ export class Keypad {
     this.pop.hidden = true;
     const kana = (i: number) => this.button(KEYS[i], KEYS[i][0] === MOD ? '小゛゜' : KEYS[i][0]);
     // どちらの手でも届くように、「1文字消す」と「全消し」は左右の両方に置く
-    const back = (side: string) => this.command(pixel('del'), '1文字消す', `del ${side}`, () => on.onBack());
+    const back = (side: string) => this.command(`${pixel('del')}<small>◀全消し</small>`, '1文字消す。左へはじくと全部消す', `del ${side}`, () => on.onBack(), () => on.onClear());
     const clear = (side: string) => this.command(`${pixel('broom')}<small>全消し</small>`, '打ちかけを全部消す', `clear ${side}`, () => on.onClear());
     const mod = this.modKey = kana(9);
     mod.classList.add('mod');
@@ -113,7 +113,8 @@ export class Keypad {
     this.show(t.btn, t.chars[t.dir]);
   }
 
-  private command(label: string, name: string, cls: string, run: () => void) {
+  /** flick：左へはじいたときの動き */
+  private command(label: string, name: string, cls: string, run: () => void, flick?: () => void) {
     const b = document.createElement('div');
     b.className = `key cmd ${cls}`;
     b.setAttribute('role', 'button');
@@ -123,9 +124,19 @@ export class Keypad {
       e.preventDefault();
       for (const id of [...this.touches.keys()]) this.commit(id);
       b.classList.add('on');
+      from = e.clientX;
+      if (flick) b.setPointerCapture(e.pointerId);
       run();
     });
-    for (const t of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(t, () => b.classList.remove('on'));
+    let from: number | null = null;
+    // 触れた瞬間に1文字消え、そのまま左へはじくと残りも消える
+    if (flick) b.addEventListener('pointermove', (e) => {
+      if (from === null || e.clientX - from > -FLICK_PX) return;
+      from = null;
+      b.classList.add('wipe');
+      flick();
+    });
+    for (const t of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(t, () => { from = null; b.classList.remove('on', 'wipe'); });
     return b;
   }
 

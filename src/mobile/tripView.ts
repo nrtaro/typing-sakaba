@@ -7,12 +7,13 @@ import { procurementReward, rewardKeys } from '../core/procurementRewards';
 import { TRIPS } from '../core/shopConfig';
 import type { Shop } from '../core/shop';
 import { AMBER, ICON_INDEX } from '../ui/amber/layout';
-import { huntLanes, placeRow, TAIL } from './huntLabels';
+import { HUNT_PAD, huntLanes, placeRow, TAIL } from './huntLabels';
 import { MinigameView } from '../ui/minigameView';
 import { C, TRIP_COLOR, type Color } from '../ui/palette';
 import type { Screen } from '../ui/screen';
-import { drawWord, minSize, wordBox } from './kana';
-import { MW } from './screen';
+import { drawCard, drawSeal, drawTail } from './card';
+import { WORD, drawWord, minSize, wordBox } from './kana';
+import { FLOOR_BOTTOM, MW, type PortraitScreen } from './screen';
 import { GARDEN, drawTripRoom } from './tripRoom';
 
 const CX = MW / 2;
@@ -73,6 +74,22 @@ export class MobileMinigameView extends MinigameView {
     return { x: 86 + (i % 5) * 16, y: 280 - Math.floor(i / 5) * 13 };
   }
 
+  /** つり：低い画面では場面ごと縮めて、女将の頭の上に空を残す（1 なら縮めない） */
+  private fishZoom = 1;
+
+  /** 【女将の頭の上に残す空】上の帯の下端からの高さ */
+  private fitFishing(y0: number, w: number) {
+    const f = this.L.fishing;
+    const want = FLOOR_BOTTOM - (y0 + 24 + 36);
+    // 背景の絵の幅（480）より外は見せない
+    const k = this.fishZoom = Math.min(1, Math.max(0.66, w / 478, want / (FLOOR_BOTTOM - (f.wife.y - 60))));
+    // 縮めきれない横に広い画面では、女将だけを少し小さくする
+    f.wife.h = Math.max(44, Math.min(60, want / k - (FLOOR_BOTTOM - f.wife.y)));
+    // 浮きは、打つ札の上に見える高さに置く
+    f.bobber.y = Math.min(200, FLOOR_BOTTOM - 86 / k);
+    return k;
+  }
+
   /** 店の絵（調達先の背景が届かないと art は空になるので、人物と素材の絵はこちらで描く） */
   base: Art | null = null;
 
@@ -89,11 +106,13 @@ export class MobileMinigameView extends MinigameView {
     const plain = !art.hasTrip(game.kind);
     const e = sc.ext;
     // 釣った魚が、上の帯に隠れない高さで弧を描く
-    const room = 146 - (e.y0 + 24);
+    const zoom = game instanceof FishingGame ? this.fitFishing(e.y0, e.w) : 1;
+    const room = 146 - (FLOOR_BOTTOM - (FLOOR_BOTTOM - e.y0 - 24) / zoom);
     this.catchRise = { big: Math.max(10, room - 19), small: Math.max(16, room - 9) };
     sc.clearScreen();
     if (game instanceof HuntingGame) {
       this.lanes = huntLanes(e.y0 + 24, 284, Math.max(8.6, minSize(sc, 7)));
+      this.L.hunting.rabbit.h = this.lanes.rabbit;
       this.huntRight = e.x1;
     }
     if (game instanceof GatheringGame) {
@@ -109,8 +128,15 @@ export class MobileMinigameView extends MinigameView {
       const [sky, ground] = PLAIN[game.kind];
       sc.PR(e.x0, e.y0, e.w, e.h, ground);
       sc.fade(e.x0, e.y0, e.w, e.h, sky, 1, 0, 'y');
-    } else drawTripRoom(sc, art, game.kind);
+    } else (sc as PortraitScreen).zoomed(zoom, () => drawTripRoom(sc, art, game.kind));
     if (shop.phaseIndex === 2) sc.PR(e.x0, e.y0, e.w, e.h, '#141032', 0.32);
+    (sc as PortraitScreen).zoomed(zoom, () => this.drawActors(sc, art, game, plain));
+    if (this.flashT > 0) sc.cover(this.flashCol, 0.5 * this.flashT / 0.22);
+    this.drawTexts(sc, game);
+  }
+
+  /** 人物・獲物・火花など、場面の中のもの */
+  private drawActors(sc: Screen, art: Art, game: Minigame<unknown>, plain: boolean) {
     if (plain && (game instanceof FishingGame || game instanceof HuntingGame)) { /* 人物と獲物の絵も届いていない */ }
     else if (game instanceof FishingGame) this.drawFishingArt(sc, art, game);
     else if (game instanceof HuntingGame) this.drawHuntingArt(sc, art, game);
@@ -118,7 +144,12 @@ export class MobileMinigameView extends MinigameView {
     else if (game instanceof TradingGame) this.drawTradingArt(sc, art, game);
     for (const f of this.fxs) art.drawAnim(sc, 'fx', f.anim, this.time - f.start, f.x, f.y, art.scaleFor('fx', f.anim === '水しぶき' ? 8 : 14, f.h));
     this.drawBursts(sc);
-    if (this.flashT > 0) sc.cover(this.flashCol, 0.5 * this.flashT / 0.22);
+  }
+
+  /** 打つ札・帯・知らせ */
+  private drawTexts(sc: Screen, game: Minigame<unknown>) {
+    const e = sc.ext;
+    const zoom = game instanceof FishingGame ? this.fishZoom : 1;
     if (game instanceof FishingGame) this.fishingUi(sc, game);
     else if (game instanceof HuntingGame) this.huntingUi(sc, game);
     else if (game instanceof GatheringGame) this.gatheringUi(sc, game);
@@ -127,7 +158,7 @@ export class MobileMinigameView extends MinigameView {
     // 取れた数：しいれは積んだ箱の上、かりは上の帯のすぐ下、さいしゅは畑の土に出し、打つ札と人の顔を隠さない
     this.pops.forEach((p, i) => {
       const at = game instanceof TradingGame ? { x: 118, y: 232 - (this.pops.length - 1 - i) * 16 }
-        : game instanceof HuntingGame ? { x: 34 + i * 58, y: e.y0 + 24 } : { x: p.x, y: p.y - Math.min(6, p.t * 18) };
+        : game instanceof HuntingGame ? { x: 34 + i * 58, y: e.y0 + 24 } : { x: CX + (p.x - CX) * zoom, y: FLOOR_BOTTOM - (FLOOR_BOTTOM - p.y) * zoom - Math.min(6, p.t * 18) };
       if (game instanceof HuntingGame) {
         // 当てた場所に少し出してから、上の帯の下へ飛ばす（手応えと、取れた数を結びつける）
         const f = Math.max(0, 1 - Math.max(0, p.t - 0.2) / 0.18) ** 2;
@@ -172,19 +203,13 @@ export class MobileMinigameView extends MinigameView {
     sc.TB(left > 0 ? left.toFixed(1) : game.finished ? '終了' : '延長！', e.x1 - 7, e.y0 + 5.5, 12, left > 0 ? C.w : C.gold3, 'right');
   }
 
-  /** 生成り色の札。注文札と同じ見え方にそろえる */
-  private card(sc: Screen, x: number, y: number, w: number, h: number, edge: Color, live: boolean, fill = '#f4e2ba', liveFill = '#fff6d8') {
-    if (live) { sc.PR(x + 1, y + 3, w, h, '#0c0604', 0.45); sc.glow(x, y, w, h, C.gold); }
-    sc.panel(x, y, w, h, live ? liveFill : fill, live ? C.gold : edge);
-  }
-
   /** 1語だけを大きく出す札（つり・しいれ） */
   private big(sc: Screen, text: string, kana: string, game: Minigame<unknown>, y: number, edge: Color, pad = 0) {
     const live = game.input.active[0];
-    const word = wordBox(sc, text, kana, 210 - pad, 21, 12);
+    const word = wordBox(sc, text, kana, 210 - pad, WORD.solo);
     const w = Math.max(150 + pad, Math.min(232, Math.max(sc.W(kana, word.k) + pad, sc.W(word.text, word.t)) + 20));
     const h = word.h + 13;
-    this.card(sc, CX - w / 2, y, w, h, edge, !!live);
+    drawCard(sc, CX - w / 2, y, w, h, { edge, live: !!live });
     drawWord(sc, word, live?.matcher as unknown as FlickMatcher | undefined, CX, y + 3.5);
     return { x: CX - w / 2, w, h };
   }
@@ -222,19 +247,20 @@ export class MobileMinigameView extends MinigameView {
   private huntingUi(sc: Screen, game: HuntingGame) {
     const e = sc.ext;
     const typing = game.input.typed.length > 0;
-    const { mode, font } = this.lanes;
+    const { mode, font, reading } = this.lanes;
+    const pad = HUNT_PAD[mode];
     // 体の半分が見えてから札を出す（姿の見えない獲物の言葉が、ほかの獲物の上に出ないように）
     const plans = game.prey.filter((p) => this.preyPos(p).x < e.x1 - 3).map((p) => {
       const pos = this.preyPos(p);
       const deer = p.kind === 'deer';
-      const word = wordBox(sc, mode === 'kana' ? p.word.kana : p.word.text, p.word.kana, 92, font);
+      const word = wordBox(sc, p.word.text, p.word.kana, 92, { main: font, read: reading }, 6);
       const n = huntMeat((deer ? p.rewardKeys ?? 0 : 0) + rewardKeys(p.word.kana), deer, game.difficulty);
       const head = deer ? (p.hp === 1 ? `大物 ×${n}` : `大物 あと${p.hp}発`) : `×${n}`;
       // 取れる数は、ふだんは札の左肩。低い画面の小物は、上の段の獲物にかからないように札の右に付ける
       const side = !deer && mode !== 'tall';
       const hw = sc.W(head, 8) + 16;
       const card = Math.max(...word.lines.map((l) => sc.W(l, word.k) + 10), sc.W(word.text, word.t) + 10, side ? 34 : Math.max(44, hw + 4));
-      const h = 5.5 + word.h;
+      const h = pad + word.h;
       const tall = deer ? this.L.hunting.deer.h : this.L.hunting.rabbit.h;
       // 大物は頭の横、小物は頭の上
       const y = deer ? Math.max(e.y0 + 34, pos.y - tall + 6) : pos.y - tall - TAIL - h;
@@ -244,23 +270,23 @@ export class MobileMinigameView extends MinigameView {
     for (const { p, pos, deer, word, head, hw, side, card, h, tall, x, y } of plans) {
       const live = game.input.active.find((l) => l.target.id === p.id);
       const dim = typing && !live;
-      const edge = live ? C.gold : deer ? '#c03a1a' : '#8a6232';
-      this.card(sc, x, y, card, h, edge, !!live, dim ? '#d3c09a' : undefined);
-      drawWord(sc, word, live?.matcher as unknown as FlickMatcher | undefined, x + card / 2, y + 3, { ink: dim ? '#6a5434' : undefined });
+      const edge = live ? C.gold : deer ? '#c8401e' : undefined;
+      drawCard(sc, x, y, card, h, { edge, live: !!live, paper: dim ? '#d3c09a' : undefined });
+      drawWord(sc, word, live?.matcher as unknown as FlickMatcher | undefined, x + card / 2, y + pad / 2 + 0.2, { ink: dim ? '#6a5434' : undefined });
       const hx = side ? x + card - 1 : x + 2;
       const hy = side ? y : y - 10;
-      sc.panel(hx, hy, hw, 12, deer ? '#7a1f14' : '#3a2414', deer ? '#ffb070' : '#c79a52');
+      drawSeal(sc, hx, hy, hw, 12, deer ? '#7a1f14' : '#3a2414', deer ? '#ffb070' : '#c79a52');
       this.art?.drawIcon(sc, 'icons-dishes', ICON_INDEX.meat, hx + 1.5, hy + 1.3, 9.5);
       sc.T(head, hx + 11.5, hy + 2, 8, '#fff0d8');
       // どの獲物の札かを示す短い三角。札のふちから獲物の手前までで止め、字にも体にもかけない
       if (!deer) {
         const cx = Math.max(x + 5, Math.min(x + card - 5, pos.x));
-        for (let k = 0; k < TAIL; k++) sc.PR(cx - (TAIL - k) + 0.5, y + h + k, (TAIL - k) * 2 - 1, 1, edge);
+        drawTail(sc, cx, y + h, TAIL, live ? C.gold : '#3a2012');
       } else {
         const right = x >= pos.x + 14;
         if (!right && x + card > pos.x - 18) continue; // 反対側へ移る途中
         const cy = Math.max(y + 7, Math.min(y + h - 7, pos.y - tall * 0.62));
-        for (let k = 0; k < TAIL; k++) sc.PR(right ? x - 1 - k : x + card + k, cy - (TAIL - k) + 0.5, 1, (TAIL - k) * 2 - 1, edge);
+        for (let k = 0; k < TAIL; k++) sc.PR(right ? x - 1 - k : x + card + k, cy - (TAIL - k) + 0.5, 1, (TAIL - k) * 2 - 1, edge ?? '#3a2012');
       }
     }
     if (!game.prey.length && !this.shout) this.hint(sc, '獲物が来るのを待とう…', e.y1 - 34);
@@ -294,19 +320,19 @@ export class MobileMinigameView extends MinigameView {
       const live = game.input.active.find((l) => l.target.id === s.id);
       const dim = typing && !live;
       const bad = !s.ing;
-      const word = wordBox(sc, s.word.text, s.word.kana, W - 6, 13);
+      const word = wordBox(sc, s.word.text, s.word.kana, W - 7, WORD.card);
       const h = 7.5 + word.h;
       const x = pos.x - W / 2;
       const y = pos.y - 25 - h;
-      this.card(sc, x, y, W, h, bad ? '#7a4ab0' : '#4f8a4a', !!live, bad ? '#dcc8f0' : dim ? '#d3c09a' : undefined, bad ? '#ecdcff' : undefined);
+      drawCard(sc, x, y, W, h, { edge: bad ? '#8a55c4' : '#5c9a52', live: !!live, paper: bad ? (live ? '#f0e2ff' : '#dcc8f0') : dim ? '#d3c09a' : undefined });
       drawWord(sc, word, live?.matcher as unknown as FlickMatcher | undefined, pos.x, y + 3, { ink: bad ? '#6a3a94' : dim ? '#6a5434' : undefined });
       // 取れる数（毒は注意）は、札の右肩に付ける
       const head = bad ? '毒！打たない' : `×${procurementReward('gathering', rewardKeys(s.word.kana), false, game.difficulty.id)}`;
       const hw = sc.W(head, 8) + 7;
-      sc.panel(x + W - hw - 1, y - 9, hw, 12, bad ? '#4a1f6a' : '#24482a', bad ? '#d8a8ff' : '#8fd08a');
+      drawSeal(sc, x + W - hw - 1, y - 9, hw, 12, bad ? '#4a1f6a' : '#24482a', bad ? '#d8a8ff' : '#8fd08a');
       sc.T(head, x + W - hw / 2 - 1, y - 7, 8, '#ffffff', 'center');
-      sc.PR(x + 3, y + h - 3, W - 6, 2, '#b99f70');
-      sc.PR(x + 3, y + h - 3, (W - 6) * Math.max(0, s.life / s.maxLife), 2, bad ? '#7a4ab0' : '#3f8a44');
+      sc.PR(x + 4, y + h - 4, W - 8, 2, '#b99f70');
+      sc.PR(x + 4, y + h - 4, (W - 8) * Math.max(0, s.life / s.maxLife), 2, bad ? '#7a4ab0' : '#3f8a44');
     }
   }
 

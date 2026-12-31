@@ -63,9 +63,20 @@ describe('フリックキー', () => {
     expect(typed).toEqual(['さ', 'BACK', 'CLEAR']);
   });
 
+  it('1文字消すキーを左へはじくと、全部消える（1回だけ）。ほかの向きでは消えない', () => {
+    const back = pad.el.querySelector<HTMLElement>('.cmd.del')!;
+    const at = (type: string, x: number, y = 0) => back.dispatchEvent(ev(type, 5, x, y));
+    at('pointerdown', 100); at('pointermove', 90); at('pointermove', 80); at('pointermove', 40); at('pointerup', 40);
+    expect(typed).toEqual(['BACK', 'CLEAR']);
+    typed.length = 0;
+    at('pointerdown', 100); at('pointermove', 140); at('pointermove', 100, 60); at('pointerup', 100, 60);
+    at('pointermove', 20);
+    expect(typed).toEqual(['BACK']);
+  });
+
   it('左右どちらにも、上に1文字消す・下に全消しがある', () => {
     const names = (side: string) => [...pad.el.querySelectorAll(`.cmd.${side}`)].map((b) => b.getAttribute('aria-label'));
-    expect(names('left')).toEqual(['1文字消す', '打ちかけを全部消す']);
+    expect(names('left')).toEqual(['1文字消す。左へはじくと全部消す', '打ちかけを全部消す']);
     expect(names('right')).toEqual(names('left'));
   });
 

@@ -12,15 +12,11 @@ import { ShopView, URGENT, CONFETTI, FINAL_SECONDS, cardBadge } from '../ui/shop
 import { FAMILY_COLOR } from '../core/build';
 import { COUNTER, Room, ROOM_H, ROOM_Y } from './room';
 import { MW } from './screen';
-import { drawWord, minSize, wordBox } from './kana';
+import { BRASS, drawCard, drawSeal, drawTail } from './card';
+import { WORD, drawWord, minSize, wordBox } from './kana';
 
 /** 【注文札の幅の目安（画面の px）】低い画面で店の絵が小さくなっても、札は横に広げて読みの字を守る */
 const CARD_PX = 113;
-/** 【怒った客を札より手前に出す秒数】 */
-const MAD_FRONT = 0.9;
-/** 【読みの大きさ（画面の px）】ねらい・1行で縮めてよい下限 */
-const READ_PX = 17;
-const READ_ONE = 14;
 const BADGE = { 1: '#dce4ee', 2: '#ffe27a', 3: '#ff9a5a' } as const;
 
 export class MobileShopView extends ShopView {
@@ -107,35 +103,31 @@ export class MobileShopView extends ShopView {
   protected override drawOrders(sc: Screen, shop: Shop) {
     // 席を立ったばかりの客のうち、怒った席から出た客に印を付ける
     for (const e of this.exits) {
-      const at = this.madSeats.findIndex((i) => Math.abs(TAVERN_SEATS[i].x - e.x) < 5 && Math.abs(TAVERN_SEATS[i].ty - e.y) < 6);
+      // コマ落ちで少し歩いたあとでも見つけられるよう、立ってからの時間の分だけ広く探す
+      const far = 6 + (this.time - e.start) * 90;
+      const at = this.mad.has(e) || this.time - e.start > 0.5 ? -1 : this.madSeats.findIndex((i) => Math.hypot(TAVERN_SEATS[i].x - e.x, TAVERN_SEATS[i].ty - 2 - e.y) < far);
       if (at >= 0) { this.mad.add(e); this.madSeats.splice(at, 1); }
       if (!this.mad.has(e)) continue;
-      if (this.time - e.start >= MAD_FRONT) this.drawMad(sc, e);
+      this.drawMad(sc, shop, e);
     }
     super.drawOrders(sc, shop);
-    // 席を立った直後だけは、札より手前に出す（だれが怒って帰ったかが分かるように）
-    const art = this.art;
-    for (const e of this.exits) {
-      if (!art || !this.mad.has(e) || this.time - e.start >= MAD_FRONT) continue;
-      this.drawWalker(sc, art, e.look, e.x, e.y, e.distance, true);
-      this.drawMad(sc, e);
-    }
   }
 
-  /** 怒って帰る客の吹き出し */
-  private drawMad(sc: Screen, e: { x: number; y: number }) {
+  /** 怒って帰る客の「プンプン」。札と重ならない所（頭の上 → 左右の横 → 足元）に出し、どこも空いていなければ出さない */
+  private drawMad(sc: Screen, shop: Shop, e: { x: number; y: number }) {
     const size = Math.max(10, minSize(sc, 7, 13));
-    const w = sc.W('プンプン', size) + 8;
-    const x = Math.max(sc.ext.x0 + 2, Math.min(sc.ext.x1 - w - 2, e.x - w / 2));
-    const y = e.y - 50 + Math.sin(this.time * 18) * 0.8;
-    sc.panel(x, y, w, size + 5, '#fff1d6', '#a8281a');
-    for (let r = 0; r < 4; r++) sc.PR(e.x - 3 + r, y + size + 4 + r, 6 - r * 1.6, 1.2, r ? '#fff1d6' : '#a8281a');
-    sc.T('プンプン', x + w / 2, y + 2.2, size, '#b3261a', 'center');
+    const w = sc.W('プンプン', size) + 3;
+    const cards = shop.seats.flatMap((s, i) => (s?.state === 'wait' ? [this.cardBox(sc, shop, i)] : []));
+    const { x0, x1 } = sc.ext;
+    const spots = [[e.x - w / 2, e.y - 40 - size], [e.x - w - 9, e.y - 30], [e.x + 10, e.y - 30], [e.x - w / 2, e.y + 2]].map(([x, y]) => [Math.max(x0 + 2, Math.min(x1 - w - 2, x)), y]);
+    // 肩の印の分だけ、札の上も空ける
+    const at = spots.find(([x, y]) => cards.every((c) => x + w < c.x || x > c.x + c.w || y + size + 2 < c.y - 12 || y > c.y + c.h + 3));
+    if (at) sc.TB('プンプン', at[0] + w / 2, at[1] + Math.sin(this.time * 18) * 0.8, size, '#ffe48a', 'center', '#5a0e08');
   }
 
   /**
-   * 注文札の置き場所と、中の字の大きさ。打つための読みをいちばん大きく、料理名はその下に小さく置く。
-   * 高さが足りない画面では、料理名 → 読みの大きさ の順に削る（料理名は打ちかけの欄にも出る）。
+   * 注文札の置き場所と、中の字の大きさ。調達の札と同じく、料理名を大きく、その上に読みを小さく置く。
+   * 高さが足りない画面では、料理名の字だけを縮める（読みは11px相当を守る）。
    */
   private cardBox(sc: Screen, shop: Shop, i: number) {
     const seat = TAVERN_SEATS[i];
@@ -145,16 +137,15 @@ export class MobileShopView extends ShopView {
     const w = pitch - 3;
     const cx = MW / 2 + ((i % 3) - 1) * pitch;
     const small = minSize(sc, 7);
-    const top = 2.6;
+    const top = 3.4;
     // 素材の段は、数の字が大きくなる小さい画面では、その分だけ高くする
     const row = Math.max(14.5, small + 7.5);
     // 上の段の客の顔を隠さない高さ。画面の上端より上へも出さない
     const room = Math.min(TAVERN_SEATS[3].ty - TAVERN_SEATS[0].ty - 22, i < 3 ? seat.ty - 24 - sc.ext.y0 - 1 : 999);
-    const make = (read: number, one: number) => wordBox(sc, dish.text, dish.kana, w - 6, Math.max(9, 12 * px), Math.max(read * px, read * 0.62), Math.max(one * px, one * 0.62));
-    let word = make(READ_PX, READ_ONE);
-    if (top + row + word.h > room) word = make(READ_ONE, 11);
-    if (top + row + word.h > room && word.text) word = { ...word, text: '', h: word.h - word.t - 0.4 };
-    if (top + row + word.h > room && word.lines.length > 1) word = wordBox(sc, dish.kana, dish.kana, w - 4, READ_ONE * px, 0);
+    const make = (main: number) => wordBox(sc, dish.text, dish.kana, w - 7, { main, read: Math.max(WORD.card.read, 13 * px) }, 10 * px);
+    let word = make(Math.max(WORD.card.main, 18 * px));
+    const over = top + row + word.h - room;
+    if (over > 0) word = make(Math.max(word.k, word.t - over));
     const h = top + row + word.h;
     return { x: cx - w / 2, cx, y: seat.ty - 24 - h, w, h, word, small, top, row };
   }
@@ -240,16 +231,14 @@ export class MobileShopView extends ShopView {
     const p = g.wait / g.maxWait;
     const urgent = p < URGENT && !g.refill;
     const badge = this.run && !also && !live && !short ? cardBadge(shop.quote(i, { chain: 0, clean: true, saved: false })) : null;
-    const edge = also ? FAMILY_COLOR.chain : live ? C.gold : urgent ? '#ff5a4a' : short ? C.red2 : badge ? BADGE[badge.tier] : '#8a6232';
+    const edge = also ? FAMILY_COLOR.chain : live ? C.gold : urgent ? '#ff5a4a' : short ? C.red2 : badge ? BADGE[badge.tier] : BRASS;
 
-    if (live) { sc.PR(x + 1, y + 3, w, h, '#0c0604', 0.45); sc.glow(x, y, w, h, C.gold); }
     if (also) sc.glow(x, y, w, h, FAMILY_COLOR.chain, 0.7);
     if (urgent) sc.glow(x, y, w, h, '#ff4a3a', 0.5 + 0.4 * Math.sin(this.time * 12));
     if (badge && badge.tier >= 2) sc.glow(x, y, w, h, BADGE[badge.tier], 0.4 + 0.2 * Math.sin(this.time * 4));
-    // 生成りの木札：縦画面では明るい札に濃い字の方が、屋外でも読める
-    sc.panel(x, y, w, h, live ? '#fff6d8' : dim ? '#cdb78e' : short ? '#e9d3b4' : '#f4e2ba', edge);
-    sc.PR(x + 1, y + 1, w - 2, 1, edge, a);
-    sc.PR(seat.x - 2, y + h, 4, 2, edge, a);
+    // 紙の札：縦画面では明るい札に濃い字の方が、屋外でも読める
+    drawCard(sc, x, y, w, h, { edge, live: !!live, paper: live ? undefined : dim ? '#cdb78e' : short ? '#eed9bd' : undefined, foot: row, footCol: dim ? '#bda679' : undefined });
+    drawTail(sc, seat.x, y + h - 0.2, 3, live ? C.gold : '#3a2012');
 
     // 読みと料理名
     drawWord(sc, word, live?.matcher as unknown as FlickMatcher | undefined, cx, y + top, { alpha: dim ? 0.85 : 1 });
@@ -272,8 +261,8 @@ export class MobileShopView extends ShopView {
       ix += cells[n] + gap;
     });
     // 待ち時間
-    sc.PR(x + 3, y + h - 3, w - 6, 2, '#b99f70', a);
-    sc.PR(x + 3, y + h - 3, (w - 6) * Math.max(0, p), 2, p > 0.5 ? '#3f8a44' : p > URGENT ? '#c98a16' : '#d2301c', a);
+    sc.PR(x + 4, y + h - 4, w - 8, 2, '#a98a58', a);
+    sc.PR(x + 4, y + h - 4, (w - 8) * Math.max(0, p), 2, p > 0.5 ? '#3f8a44' : p > URGENT ? '#c98a16' : '#d2301c', a);
 
     // 札の上の印：1つだけ出す（急ぎ ＞ 宴会 ＞ いっしょに ＞ おかわり ＞ 倍率）
     const plain = !g.big && !g.hasty && !g.extra;
@@ -281,7 +270,7 @@ export class MobileShopView extends ShopView {
       const tw = sc.W(text, small) + 7;
       // 右の列では右にそろえる（左にそろえると、低い画面で女将と看板娘の顔に重なる）
       const tx = i % 3 === 2 && plain ? x + w + 1 - tw : x - 1;
-      sc.panel(tx, y - small - 2.5, tw, small + 4, fill, line, dim ? 0.7 : 1);
+      drawSeal(sc, tx, y - small - 2.5, tw, small + 4, fill, line, dim ? 0.7 : 1);
       sc.T(text, tx + 3.5, y - small - 0.5, small, col, 'left', dim ? 0.8 : 1);
     };
     if (big && shop.combo >= 2) tag(`${shop.combo}コンボ`, '#2a1b26', '#ffe27a', '#ffd25c');
@@ -293,7 +282,7 @@ export class MobileShopView extends ShopView {
     else if (badge) tag(badge.text, '#2a1b26', BADGE[badge.tier], BADGE[badge.tier]);
     const right = (text: string, fill: string, col: string, off: number) => {
       const tw = sc.W(text, small) + 5;
-      sc.panel(x + w + 1 - tw - off, y - small - 2.5, tw, small + 4, fill, col, a);
+      drawSeal(sc, x + w + 1 - tw - off, y - small - 2.5, tw, small + 4, fill, col, a);
       sc.T(text, x + w + 1 - tw / 2 - off, y - small - 0.5, small, '#fff0d8', 'center', a);
       return off + tw + 1;
     };

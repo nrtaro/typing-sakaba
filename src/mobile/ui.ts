@@ -10,6 +10,7 @@ import type { PortraitScreen } from './screen';
 import type { MobileGame } from './game';
 import { buildScreen } from './screens';
 import { buildRunPick } from './screensRun';
+import { SwipeBack, type BackAct } from './swipe';
 
 export class MobileUI {
   readonly icons: Icons;
@@ -40,6 +41,7 @@ export class MobileUI {
     stage.append(this.hud.chips, this.hud.voice, this.coach);
     root.prepend(this.hud.bar);
     root.append(this.hud.orders, this.hud.trips, this.hud.typed, g.pad.el, this.sheet.el, this.dialog.el, this.turn);
+    new SwipeBack(root, (at) => this.swipeTo(at));
     // 選択・長押しのメニュー・2本指の拡大・引っぱっての更新を止める（送れる所は残す）
     root.addEventListener('contextmenu', (e) => e.preventDefault());
     document.addEventListener('gesturestart', (e) => e.preventDefault());
@@ -49,6 +51,17 @@ export class MobileUI {
       this.guarded = false;
       g.back();
     });
+  }
+
+  /** 右へなでたときの戻り先。見えている「もどる」「店に戻る」と同じ動きだけをする */
+  private swipeTo(at: HTMLElement): BackAct | null {
+    if (at.closest('.pad, input, textarea, a') || !this.dialog.el.hidden) return null;
+    if (this.view === 'play') {
+      const home = this.hud.homeButton;
+      return this.g.trip?.phase === 'game' && !home.disabled ? { label: '店に戻る', act: () => home.click() } : null;
+    }
+    const back = this.sheet.el.hidden ? null : this.sheet.el.querySelector<HTMLElement>('.back');
+    return back ? { label: 'もどる', act: () => back.click() } : null;
   }
 
   /** 取り消せない操作の前に確かめる */
