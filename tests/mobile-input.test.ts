@@ -210,10 +210,14 @@ describe('スマホ版の営業と保存', () => {
 });
 
 describe('版の切り替え', () => {
-  it('手で選んだ版を覚え、URLの指定がいちばん強い', () => {
-    expect(inputMode('', true, 'keyboard')).toBe('keyboard');
-    expect(inputMode('?input=flick', false, 'keyboard')).toBe('flick');
-    expect(inputMode('', true, 'こわれた値')).toBe('flick');
+  it('以前の保存値には影響されず、通常URLは端末で判定する', () => {
+    localStorage.setItem('lastorder2.input', 'keyboard');
+    expect(inputMode('', true)).toBe('flick');
+    localStorage.setItem('lastorder2.input', 'flick');
+    expect(inputMode('', false)).toBe('keyboard');
+    expect(inputMode('?input=flick', false)).toBe('flick');
+    expect(inputMode('', false, '#input=flick')).toBe('flick');
+    localStorage.removeItem('lastorder2.input');
   });
   it('PC版の切り替えリンクは、タイトルの利用規約リンクと一緒に出入りする', async () => {
     document.body.innerHTML = '<a id="legal-link" hidden></a>';
