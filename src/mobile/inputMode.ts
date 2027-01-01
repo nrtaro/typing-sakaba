@@ -1,16 +1,26 @@
 export type InputMode = 'flick' | 'keyboard';
+const SWITCH_KEY = 'lastorder2.input.once';
+
+/** 埋め込み先がURL指定を除去しても、切り替え直後の1回だけ選択を渡す。 */
+function consumeInputSwitch(): string | null {
+  try {
+    const value = sessionStorage.getItem(SWITCH_KEY);
+    sessionStorage.removeItem(SWITCH_KEY);
+    return value;
+  } catch { return null; }
+}
 /**
- * 通常アクセスは端末で判定し、明示的なURL指定だけを優先する。
+ * 通常アクセスは端末で判定し、URL指定や切り替え直後の一時指定だけを優先する。
  * フラグメントは埋め込み先でクエリが落ちた場合にも切り替えを維持する。
  */
-export function inputMode(search: string, touchOnly: boolean, hash = ''): InputMode {
+export function inputMode(search: string, touchOnly: boolean, hash = '', handoff = consumeInputSwitch()): InputMode {
   const ok = (v: string | null): v is InputMode => v === 'flick' || v === 'keyboard';
   const want = new URLSearchParams(search).get('input');
   const fragment = new URLSearchParams(hash.replace(/^#/, '')).get('input');
-  return ok(want) ? want : ok(fragment) ? fragment : touchOnly ? 'flick' : 'keyboard';
+  return ok(want) ? want : ok(fragment) ? fragment : ok(handoff) ? handoff : touchOnly ? 'flick' : 'keyboard';
 }
 
-/** 手動指定はこのURLだけに残す。セーブや入力方式をストレージに書かない。 */
+/** 手動指定をURLに残す。ゲームのセーブ情報には触れない。 */
 export function inputSwitchUrl(href: string, to: InputMode): string {
   const url = new URL(href);
   url.searchParams.set('input', to);
@@ -19,6 +29,7 @@ export function inputSwitchUrl(href: string, to: InputMode): string {
 }
 
 export function switchInput(to: InputMode) {
+  try { sessionStorage.setItem(SWITCH_KEY, to); } catch { /* URL指定に任せる */ }
   location.assign(inputSwitchUrl(location.href, to));
 }
 
