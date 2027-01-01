@@ -219,6 +219,18 @@ describe('版の切り替え', () => {
     expect(inputMode('', false, '#input=flick')).toBe('flick');
     localStorage.removeItem('lastorder2.input');
   });
+  it('URL指定が消される掲載先でも、手動切り替え直後の一度だけ指定を使用する', () => {
+    sessionStorage.setItem('lastorder2.input.once', 'flick');
+    expect(inputMode('', false)).toBe('flick');
+    expect(sessionStorage.getItem('lastorder2.input.once')).toBeNull();
+    expect(inputMode('', false)).toBe('keyboard');
+    sessionStorage.setItem('lastorder2.input.once', 'keyboard');
+    expect(inputMode('', true)).toBe('keyboard');
+    expect(inputMode('', true)).toBe('flick');
+    sessionStorage.setItem('lastorder2.input.once', 'flick');
+    expect(inputMode('?input=keyboard', false)).toBe('keyboard');
+    expect(sessionStorage.getItem('lastorder2.input.once')).toBeNull();
+  });
   it('PC版の切り替えリンクは、タイトルの利用規約リンクと一緒に出入りする', async () => {
     document.body.innerHTML = '<a id="legal-link" hidden></a>';
     flickLink();
