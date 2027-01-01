@@ -1,7 +1,7 @@
 import { splitKana } from '../src/mobile/kana';
 import { describe, expect, it } from 'vitest';
 import { DISHES, TRIPS } from '../src/core/shopConfig';
-import { inputMode } from '../src/mobile/inputMode';
+import { inputMode, inputSwitchUrl } from '../src/mobile/inputMode';
 import { CandidateInput } from '../src/core/candidates';
 import { deerLabelX, packRow } from '../src/mobile/huntLabels';
 import { FlickMatcher, MOD, flickDir, strokesFor } from '../src/core/flick';
@@ -103,11 +103,22 @@ describe('どちらの版を開くか', () => {
     expect(inputMode('?input=keyboard', true)).toBe('keyboard');
     expect(inputMode('?input=flick', false)).toBe('flick');
     expect(inputMode('?input=other', false)).toBe('keyboard');
-    // 手動で選んだ版は、端末の判定より優先し、URL の指定には負ける
-    expect(inputMode('', true, 'keyboard')).toBe('keyboard');
-    expect(inputMode('', false, 'flick')).toBe('flick');
-    expect(inputMode('?input=flick', true, 'keyboard')).toBe('flick');
-    expect(inputMode('', true, 'こわれた値')).toBe('flick');
+    expect(inputMode('', true, '#input=keyboard')).toBe('keyboard');
+    expect(inputMode('', false, '#input=flick')).toBe('flick');
+    expect(inputMode('?input=flick', true, '#input=keyboard')).toBe('flick');
+    expect(inputMode('', true, '#input=other')).toBe('flick');
+  });
+  it('切り替えURLだけに版を指定し、通常URLでは端末を判定する', () => {
+    const base = 'https://example.com/game/?ref=listing';
+    const mobile = new URL(inputSwitchUrl(base, 'flick'));
+    expect(mobile.searchParams.get('ref')).toBe('listing');
+    expect(inputMode(mobile.search, false, mobile.hash)).toBe('flick');
+    expect(inputMode('', false, mobile.hash)).toBe('flick');
+    const pc = new URL(inputSwitchUrl(mobile.href, 'keyboard'));
+    expect(inputMode(pc.search, true, pc.hash)).toBe('keyboard');
+    const normal = new URL(base);
+    expect(inputMode(normal.search, false, normal.hash)).toBe('keyboard');
+    expect(inputMode(normal.search, true, normal.hash)).toBe('flick');
   });
 });
 
